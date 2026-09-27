@@ -5,11 +5,15 @@ const publicEnvironmentSchema = z.object({
 });
 
 export function getPublicEnvironment() {
+  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
   const candidate =
-    process.env.NEXT_PUBLIC_APP_URL ??
+    configuredUrl ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : "http://localhost:3000");
+  const normalizedUrl = /^https?:\/\//i.test(candidate)
+    ? candidate
+    : `https://${candidate}`;
 
-  return publicEnvironmentSchema.parse({ appUrl: candidate });
+  return publicEnvironmentSchema.parse({ appUrl: normalizedUrl });
 }
