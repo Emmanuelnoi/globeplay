@@ -36,6 +36,8 @@ pnpm build
   prevent duplicate deployments.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for the complete workflow.
+Deployment operations are documented in the
+[Vercel CI/CD runbook](./docs/deployment/VERCEL_CI_CD.md).
 
 ## What was carried forward
 
