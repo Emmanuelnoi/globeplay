@@ -1,4 +1,15 @@
-# GlobePlay Design Language — Orbital Field Console
+---
+project: GlobePlay
+register: product
+aesthetic_direction: technical
+color_strategy: restrained
+design_system: Radix primitives + shadcn/ui structure
+design_variance: 7
+motion_intensity: 4
+visual_density: 6
+---
+
+# GlobePlay Design Language: Nocturne Orbital Console
 
 Status: locked for the Next.js rebuild  
 Register: product  
@@ -7,32 +18,44 @@ Last verified against: current Angular templates, SCSS, checked-in product GIF, 
 
 > Every screen must read as the same product if placed side by side.
 
+## Design Read
+
+Deep-space, cinematic, and instrument-precise. The black globe field owns the frame; electric blue appears only where the interface needs orientation or action.
+
 ## Product identity
 
 GlobePlay is an interactive geography observatory, not a generic dashboard. The globe is the primary workspace and the UI is a quiet field console placed around it. The visual language must feel spatial, precise, educational, and calm under prolonged use.
 
-The direction is **Orbital Field Console**:
+The locked direction is **Nocturne Orbital Console**:
 
-- near-black astronomical canvas;
-- a single mineral-teal product accent;
+- ink-black astronomical canvas with a cool midnight-blue surface ramp;
+- a single electric-blue product accent;
 - solid, legible instrument panels with limited translucency only where the globe must remain spatially visible;
 - compact controls, measured typography, and data-first hierarchy;
 - motion that communicates camera travel, selection, progress, and mode changes rather than decorating the interface.
 
-The signature element is the **orbital locator**: a thin teal meridian/latitude crosshair paired with a small coordinate or mode label. It appears in the selected-country marker, panel section markers, loading state, empty states, and marketing imagery. It must not become a repeated decorative badge.
+## Signature
+
+The signature element is the **orbital locator**: a thin electric-blue meridian/latitude crosshair paired with a small coordinate or mode label. It appears in the selected-country marker, panel section markers, loading state, empty states, and marketing imagery. It must not become a repeated decorative badge.
+
+## Inspiration
+
+- User reference, Image 1. Took: ink-black star field, blue-black panels, cool white type, sparse electric-blue edge light, and a globe that visually outweighs every control. Rejected: emoji icons, soft consumer-game typography, pill-heavy navigation, and copying the exact panel arrangement.
+- User reference, Image 2. Took only: the compact top boundary, targeting a 56px desktop header so the globe gains vertical room. Rejected: its green/teal palette, red annotation line, and placeholder globe treatment.
+- Synthesis: Image 1 defines color and atmosphere; Image 2 defines header proportion. GlobePlay keeps its technical rail, typography, accessibility, and orbital-locator signature.
 
 ## Non-negotiable consistency lock
 
 Use exactly:
 
-- one product accent family: mineral teal;
+- one product accent family: electric blue;
 - one interface icon family: Lucide;
 - two radii: 6px controls and 12px panels/modals;
 - one type pairing: Manrope for interface and editorial text, IBM Plex Mono for measurements, timers, coordinates, ranks, and debug/performance data;
 - one elevation model: border first, then a soft black shadow; glow only for globe selection/focus feedback;
 - one panel composition: title row, optional context row, action/content area, status/footer row.
 
-Do not introduce a second accent for individual features. Quiz, expeditions, comparison, leaderboard, passport, and auth share teal. Semantic colors are reserved for meaning: green success, amber warning, red error, blue informational data.
+Do not introduce a second accent for individual features. Quiz, expeditions, comparison, leaderboard, passport, and auth share electric blue. Semantic colors are reserved for meaning: green success, amber warning, rose error, and cyan informational data.
 
 ## Tokens
 
@@ -40,45 +63,59 @@ Do not introduce a second accent for individual features. Quiz, expeditions, com
 
 ```css
 :root {
-  --gp-bg: #050a12;
-  --gp-bg-elevated: #09121d;
-  --gp-surface: #0d1723;
-  --gp-surface-strong: #111e2c;
-  --gp-surface-hover: #162536;
-  --gp-border: #263748;
-  --gp-border-strong: #3b5267;
+  --gp-bg: #020617;
+  --gp-bg-elevated: #071127;
+  --gp-surface: #0b1730;
+  --gp-surface-strong: #102142;
+  --gp-surface-hover: #162b50;
+  --gp-border: #20345c;
+  --gp-border-strong: #345184;
 
-  --gp-text: #f4f8fc;
-  --gp-text-muted: #a8b3c2;
-  --gp-text-subtle: #7f8d9f;
-  --gp-text-inverse: #050a12;
+  --gp-text: #f5f7ff;
+  --gp-text-muted: #a8b4cc;
+  --gp-text-subtle: #7f8da8;
+  --gp-text-inverse: #020617;
 
-  --gp-accent: #2dd4bf;
-  --gp-accent-hover: #5eead4;
-  --gp-accent-active: #14b8a6;
-  --gp-accent-soft: rgba(45, 212, 191, 0.14);
+  --gp-accent: #4b8dff;
+  --gp-accent-hover: #79a9ff;
+  --gp-accent-active: #2f6fe4;
+  --gp-accent-soft: rgba(75, 141, 255, 0.15);
 
-  --gp-success: #4ade80;
+  --gp-success: #34d399;
   --gp-warning: #fbbf24;
   --gp-danger: #fb7185;
-  --gp-info: #60a5fa;
+  --gp-info: #38bdf8;
 
   --gp-globe-outline: #4b8dff;
-  --gp-globe-country-hover: #2dd4bf;
-  --gp-globe-country-selected: #4ade80;
-  --gp-globe-quiz-candidate: #60a5fa;
+  --gp-globe-country-hover: #79a9ff;
+  --gp-globe-country-selected: #4b8dff;
+  --gp-globe-quiz-candidate: #38bdf8;
 }
 ```
+
+OKLCH equivalents:
+
+| Role | OKLCH | Hex |
+|---|---|---|
+| Background | `oklch(12.9% 0.041 264.7)` | `#020617` |
+| Elevated | `oklch(18.3% 0.048 263.5)` | `#071127` |
+| Surface | `oklch(20.9% 0.053 263.3)` | `#0b1730` |
+| Strong surface | `oklch(25.3% 0.066 262.2)` | `#102142` |
+| Text | `oklch(97.7% 0.011 274.9)` | `#f5f7ff` |
+| Muted text | `oklch(76.8% 0.037 264.3)` | `#a8b4cc` |
+| Subtle text | `oklch(64.2% 0.044 263.5)` | `#7f8da8` |
+| Accent | `oklch(65.7% 0.183 260.5)` | `#4b8dff` |
 
 Measured contrast targets:
 
 | Pair | Ratio | Use |
 |---|---:|---|
-| `--gp-text` / `--gp-bg` | 18.59:1 | primary text |
-| `--gp-text-muted` / `--gp-bg` | 9.34:1 | supporting text |
-| `--gp-text` / `--gp-surface` | 16.91:1 | panel text |
-| `--gp-text-muted` / `--gp-surface` | 8.50:1 | panel metadata |
-| `--gp-text-inverse` / `--gp-accent` | 10.66:1 | filled primary actions |
+| `--gp-text` / `--gp-bg` | 18.86:1 | primary text |
+| `--gp-text-muted` / `--gp-bg` | 9.67:1 | supporting text |
+| `--gp-text-subtle` / `--gp-bg` | 6.03:1 | quiet metadata |
+| `--gp-text` / `--gp-surface` | 16.64:1 | panel text |
+| `--gp-text-muted` / `--gp-surface` | 8.53:1 | panel metadata |
+| `--gp-text-inverse` / `--gp-accent` | 6.30:1 | filled primary actions |
 
 Semantic colors may not be used as small text without a contrast check. Pair state icons with labels; never rely on color alone.
 
@@ -106,6 +143,8 @@ No all-caps headings except short coordinate/debug labels. Never use emoji as a 
 - Panel gap: 12px.
 - Maximum readable form width: 440px.
 - Desktop side rail: 72px collapsed, 240px expanded.
+- Desktop stage header: exactly 56px, with title and orbital label sharing one horizontal line. No second title row.
+- Narrow stage header: 52px. Hide secondary status text before reducing the globe viewport.
 - Desktop bottom workbench: `min(92vw, 1180px)`.
 - Radius: 6px controls; 12px panels/dialogs. Pills only for tags, status, segmented controls, or avatars.
 
@@ -133,7 +172,7 @@ No all-caps headings except short coordinate/debug labels. Never use emoji as a 
 
 ### Navigation rail
 
-Use icon + text on desktop, icon-only collapsed with tooltips, and a four-item bottom navigation on small screens. Active state is a teal left rule/underline and stronger surface—not a floating pill around every item. The four modes are Explore & Compare, Quiz Arcade, World Expeditions, and Rankings. Passport and account progress are supporting destinations inside the account/progress surface, not a fifth primary mode.
+Use icon + text on desktop, icon-only collapsed with tooltips, and a four-item bottom navigation on small screens. Active state is an electric-blue left rule/underline and stronger surface, not a floating pill around every item. The four modes are Explore & Compare, Quiz Arcade, World Expeditions, and Rankings. Passport and account progress are supporting destinations inside the account/progress surface, not a fifth primary mode.
 
 ### Workbench panels
 
@@ -145,7 +184,7 @@ Labels remain visible. Placeholders are examples, not labels. Validation is inli
 
 ### Data tables
 
-Use a strong header row, tabular numerals, sticky first column on narrow widths, explicit units, and horizontal overflow rather than shrinking text. Selected countries use a 3px teal row marker. Sorting communicates field and direction in text and iconography.
+Use a strong header row, tabular numerals, sticky first column on narrow widths, explicit units, and horizontal overflow rather than shrinking text. Selected countries use a 3px electric-blue row marker. Sorting communicates field and direction in text and iconography.
 
 ### Feedback
 

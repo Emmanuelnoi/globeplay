@@ -9,7 +9,7 @@ Design system: Radix UI primitives composed through shadcn/ui and themed with th
 
 ## Design read
 
-World Expeditions should feel like plotting a purposeful route across an illuminated field atlas: focused, tactile, and curious, never like watching a screensaver or browsing a generic course catalog. It stays within the locked **Orbital Field Console** direction. The orbital locator becomes the active-stop marker; completed route legs form the visual memory of the journey.
+World Expeditions should feel like plotting a purposeful route across an illuminated field atlas: focused, tactile, and curious, never like watching a screensaver or browsing a generic course catalog. It stays within the locked **Nocturne Orbital Console** direction. The orbital locator becomes the active-stop marker; completed route legs form the visual memory of the journey.
 
 Taste dials: design variance 6/10, motion intensity 5/10, visual density 6/10. Motion supports geographic orientation and stops immediately under reduced-motion preferences.
 
@@ -288,4 +288,3 @@ Total: 31/32. No axis is 2 or lower. No corrective redesign was required; copy r
 Target agent: `nextjs-senior-engineer`.
 
 Implement exactly this spec. Theme Radix/shadcn components with the locked tokens in `DESIGN.md`; do not redesign or re-implement their primitives. Build the expedition content schema and runner before authoring pack-specific presentation. Reuse generic legacy route/camera techniques only behind `GlobeEngine`; do not port Bird Migration, GBIF clients, species caches, or bird-specific UI into production.
-
