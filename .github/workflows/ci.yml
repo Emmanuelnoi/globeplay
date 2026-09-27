@@ -150,13 +150,10 @@ jobs:
           --git-branch="${{ github.head_ref }}"
           --token="$VERCEL_TOKEN"
 
-      - name: Build Vercel artifacts
-        run: vercel build --token="$VERCEL_TOKEN"
-
       - name: Deploy Preview
         id: deploy
         run: |
-          deployment_url="$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")"
+          deployment_url="$(vercel deploy --token="$VERCEL_TOKEN")"
           echo "url=$deployment_url" >> "$GITHUB_OUTPUT"
 
   deploy-production:
@@ -211,11 +208,8 @@ jobs:
           vercel pull --yes --environment=production
           --token="$VERCEL_TOKEN"
 
-      - name: Build Vercel artifacts
-        run: vercel build --prod --token="$VERCEL_TOKEN"
-
       - name: Deploy Production
         id: deploy
         run: |
-          deployment_url="$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")"
+          deployment_url="$(vercel deploy --prod --token="$VERCEL_TOKEN")"
           echo "url=$deployment_url" >> "$GITHUB_OUTPUT"
