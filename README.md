@@ -26,6 +26,17 @@ pnpm lint
 pnpm build
 ```
 
+## Delivery workflow
+
+- `main` is the protected production branch.
+- Work happens on short-lived `feat/`, `fix/`, `chore/`, or `docs/` branches.
+- Pull requests must pass the GitHub Actions `Quality checks` job before merge.
+- GitHub Actions deploys pull requests to Vercel Preview and `main` to Vercel
+  Production after CI succeeds. Vercel Git auto-deployments are disabled to
+  prevent duplicate deployments.
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for the complete workflow.
+
 ## What was carried forward
 
 - Reusable runtime assets are in `public/`.
