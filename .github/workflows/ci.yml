@@ -49,8 +49,53 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Run unit and component tests
+        run: pnpm test:run
+
       - name: Build production application
         run: pnpm build
+
+  browser-smoke:
+    name: Browser and accessibility smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build production application
+        run: pnpm build
+
+      - name: Run browser smoke tests
+        run: pnpm e2e
+
+      - name: Upload Playwright evidence on failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-evidence
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   deploy-preview:
     name: Deploy Vercel preview
@@ -58,7 +103,7 @@ jobs:
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       vars.VERCEL_DEPLOYMENTS_ENABLED == 'true'
-    needs: quality
+    needs: [quality, browser-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -120,7 +165,7 @@ jobs:
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       vars.VERCEL_DEPLOYMENTS_ENABLED == 'true'
-    needs: quality
+    needs: [quality, browser-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:

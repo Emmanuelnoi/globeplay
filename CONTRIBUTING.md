@@ -30,11 +30,13 @@ Run this before opening a pull request:
 pnpm format:check
 pnpm typecheck
 pnpm lint
+pnpm test:run
 pnpm build
+pnpm e2e
 ```
 
 GitHub Actions repeats the same checks. A pull request should not merge while
-the `Quality checks` job is failing.
+the `Quality checks` or `Browser and accessibility smoke tests` job is failing.
 
 ## Vercel environments
 
