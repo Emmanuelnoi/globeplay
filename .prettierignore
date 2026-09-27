@@ -1,0 +1,8 @@
+.next
+node_modules
+.ulpi
+legacy-reference
+docs
+public
+src/data/country-data.ts
+pnpm-lock.yaml

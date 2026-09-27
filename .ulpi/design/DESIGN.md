@@ -1,0 +1,200 @@
+# GlobePlay Design Language — Orbital Field Console
+
+Status: locked for the Next.js rebuild  
+Register: product  
+Foundation: Radix UI primitives + shadcn/ui structure, fully themed by these tokens  
+Last verified against: current Angular templates, SCSS, checked-in product GIF, accessibility tests, and product documentation
+
+> Every screen must read as the same product if placed side by side.
+
+## Product identity
+
+GlobePlay is an interactive geography observatory, not a generic dashboard. The globe is the primary workspace and the UI is a quiet field console placed around it. The visual language must feel spatial, precise, educational, and calm under prolonged use.
+
+The direction is **Orbital Field Console**:
+
+- near-black astronomical canvas;
+- a single mineral-teal product accent;
+- solid, legible instrument panels with limited translucency only where the globe must remain spatially visible;
+- compact controls, measured typography, and data-first hierarchy;
+- motion that communicates camera travel, selection, progress, and mode changes rather than decorating the interface.
+
+The signature element is the **orbital locator**: a thin teal meridian/latitude crosshair paired with a small coordinate or mode label. It appears in the selected-country marker, panel section markers, loading state, empty states, and marketing imagery. It must not become a repeated decorative badge.
+
+## Non-negotiable consistency lock
+
+Use exactly:
+
+- one product accent family: mineral teal;
+- one interface icon family: Lucide;
+- two radii: 6px controls and 12px panels/modals;
+- one type pairing: Manrope for interface and editorial text, IBM Plex Mono for measurements, timers, coordinates, ranks, and debug/performance data;
+- one elevation model: border first, then a soft black shadow; glow only for globe selection/focus feedback;
+- one panel composition: title row, optional context row, action/content area, status/footer row.
+
+Do not introduce a second accent for individual features. Quiz, expeditions, comparison, leaderboard, passport, and auth share teal. Semantic colors are reserved for meaning: green success, amber warning, red error, blue informational data.
+
+## Tokens
+
+### Color
+
+```css
+:root {
+  --gp-bg: #050a12;
+  --gp-bg-elevated: #09121d;
+  --gp-surface: #0d1723;
+  --gp-surface-strong: #111e2c;
+  --gp-surface-hover: #162536;
+  --gp-border: #263748;
+  --gp-border-strong: #3b5267;
+
+  --gp-text: #f4f8fc;
+  --gp-text-muted: #a8b3c2;
+  --gp-text-subtle: #7f8d9f;
+  --gp-text-inverse: #050a12;
+
+  --gp-accent: #2dd4bf;
+  --gp-accent-hover: #5eead4;
+  --gp-accent-active: #14b8a6;
+  --gp-accent-soft: rgba(45, 212, 191, 0.14);
+
+  --gp-success: #4ade80;
+  --gp-warning: #fbbf24;
+  --gp-danger: #fb7185;
+  --gp-info: #60a5fa;
+
+  --gp-globe-outline: #4b8dff;
+  --gp-globe-country-hover: #2dd4bf;
+  --gp-globe-country-selected: #4ade80;
+  --gp-globe-quiz-candidate: #60a5fa;
+}
+```
+
+Measured contrast targets:
+
+| Pair | Ratio | Use |
+|---|---:|---|
+| `--gp-text` / `--gp-bg` | 18.59:1 | primary text |
+| `--gp-text-muted` / `--gp-bg` | 9.34:1 | supporting text |
+| `--gp-text` / `--gp-surface` | 16.91:1 | panel text |
+| `--gp-text-muted` / `--gp-surface` | 8.50:1 | panel metadata |
+| `--gp-text-inverse` / `--gp-accent` | 10.66:1 | filled primary actions |
+
+Semantic colors may not be used as small text without a contrast check. Pair state icons with labels; never rely on color alone.
+
+### Typography
+
+- Interface/display: Manrope, variable, fallback `ui-sans-serif, system-ui, sans-serif`.
+- Data/utility: IBM Plex Mono, fallback `ui-monospace, SFMono-Regular, monospace`.
+- Page/product title: 28/34, weight 700, tracking -0.02em.
+- Panel title: 18/24, weight 650.
+- Section title: 14/20, weight 650.
+- Body: 14/21, weight 450.
+- Label: 12/16, weight 650, tracking 0.02em; sentence case.
+- Data: 12/18 or 14/20, weight 500, tabular numerals.
+- Minimum body size: 14px desktop, 15px on narrow touch layouts.
+
+No all-caps headings except short coordinate/debug labels. Never use emoji as a functional icon. Country flags are content, not icons.
+
+### Space, size, and geometry
+
+- Base spacing unit: 4px.
+- Allowed spacing steps: 4, 8, 12, 16, 24, 32, 48.
+- Control height: 40px desktop; 44px touch.
+- Compact icon button: 40×40 desktop; 44×44 touch.
+- Panel padding: 16px compact, 24px standard.
+- Panel gap: 12px.
+- Maximum readable form width: 440px.
+- Desktop side rail: 72px collapsed, 240px expanded.
+- Desktop bottom workbench: `min(92vw, 1180px)`.
+- Radius: 6px controls; 12px panels/dialogs. Pills only for tags, status, segmented controls, or avatars.
+
+### Borders, elevation, and translucency
+
+- Default control: 1px `--gp-border`.
+- Selected/focused control: 1px `--gp-accent` plus a 2px focus ring with 2px offset.
+- Panel shadow: `0 18px 48px rgba(0,0,0,.42)`.
+- Popover shadow: `0 12px 32px rgba(0,0,0,.48)`.
+- Default panel background is solid `--gp-surface` at 96–100% opacity.
+- Backdrop blur is allowed only for the navigation rail, floating country tooltip, transient HUD, and modal scrim. It is not the default card treatment.
+- No accent glow on cards or buttons. A restrained glow is allowed for the selected country on the globe and the keyboard focus locator.
+
+### Motion
+
+- Control feedback: 120ms, ease-out.
+- Panel enter/exit: 180ms, opacity + 8px translation.
+- Mode workbench transition: 220ms; the globe never unmounts or fades out.
+- Camera travel: 550–900ms based on angular distance, ease-in-out cubic; cancelable on direct manipulation.
+- Success/error confirmation: one 180ms scale/opacity event, no looping.
+- Expedition route playback is data motion and may continue while an expedition is active.
+- `prefers-reduced-motion`: disable auto-rotation, particle trails, animated camera travel, parallax, and nonessential transitions; replace with instantaneous state changes and static path/selection rendering.
+
+## Component language
+
+### Navigation rail
+
+Use icon + text on desktop, icon-only collapsed with tooltips, and a four-item bottom navigation on small screens. Active state is a teal left rule/underline and stronger surface—not a floating pill around every item. The four modes are Explore & Compare, Quiz Arcade, World Expeditions, and Rankings. Passport and account progress are supporting destinations inside the account/progress surface, not a fifth primary mode.
+
+### Workbench panels
+
+One primary workbench is visible at a time. Desktop placement is bottom center so the globe remains dominant. On mobile it becomes a bottom sheet with collapsed, half, and full-height snap points. Panel titles stay visible when collapsed.
+
+### Forms and filters
+
+Labels remain visible. Placeholders are examples, not labels. Validation is inline and announced. Selects, dialogs, tooltips, tabs, and menus use Radix behavior; visual styling comes from this document.
+
+### Data tables
+
+Use a strong header row, tabular numerals, sticky first column on narrow widths, explicit units, and horizontal overflow rather than shrinking text. Selected countries use a 3px teal row marker. Sorting communicates field and direction in text and iconography.
+
+### Feedback
+
+Loading uses the orbital locator plus a plain-language stage: “Loading country boundaries,” not an indefinite spinner alone. Errors state impact, retain user progress, and offer Retry plus a safe fallback. Empty states teach the next action. Offline and sync status live in a persistent but quiet status area.
+
+## Responsive behavior
+
+Breakpoints describe layout changes, not device brands:
+
+- `< 640px`: bottom navigation; workbench is a bottom sheet; auth/profile inside an account sheet; globe controls align above the sheet; tables scroll horizontally.
+- `640–1023px`: compact rail; bottom workbench up to 720px; two-column content only where each column remains at least 280px.
+- `>= 1024px`: expandable left rail, floating account control, bottom workbench up to 1180px.
+- `>= 1440px`: globe remains centered in the free viewport, not the whole screen; panel line lengths and widths remain capped.
+
+Landscape mobile must preserve at least 45% of viewport height for the globe. If a panel needs more room, its content scrolls internally.
+
+## Accessibility lock
+
+- Target WCAG 2.2 AA.
+- Every interaction is reachable by keyboard; no `role="menu"` for ordinary site navigation—use links/buttons in a `nav` landmark.
+- Provide a “Skip to controls” link and a text/table alternative to canvas-only geographic information.
+- Canvas has an accessible name and description; the currently focused/selected country is mirrored in an ARIA live region.
+- Focus must be visible over both panels and the globe.
+- Dialogs trap focus, restore focus, close on Escape unless doing so would lose unsaved work, and expose title/description.
+- Pointer targets are at least 24×24 CSS px under WCAG 2.2, with a product target of 40×40 desktop and 44×44 touch.
+- Dragging, pinching, and globe gestures always have keyboard/button alternatives.
+- Timers expose text and do not announce every decrement. Announce thresholds and state changes only.
+- Never make success, correctness, expedition progress, rank, rarity, or selection understandable by color alone.
+
+## Explicit anti-patterns
+
+- No generic glass card on every block.
+- No purple/blue marketing gradient.
+- No oversized hero typography inside the application workspace.
+- No excessive rounded cards, floating pills, emoji controls, or decorative badges.
+- No nested cards when spacing, a divider, or a heading creates sufficient hierarchy.
+- No route transition that destroys/recreates the globe for a mode change.
+- No direct Three.js scene mutation from presentational React components.
+- No visual redesign that reduces the globe below the primary hierarchy level.
+
+## Design preflight
+
+| Axis | Score (0–4) | Evidence |
+|---|---:|---|
+| Product identity | 4 | named direction, product register, globe-first invariant, signature locator |
+| Design-system fit | 4 | Radix/shadcn behavior mapped to locked product tokens |
+| Information architecture | 4 | one persistent globe, one active mode, explicit panel hierarchy |
+| Interaction completeness | 4 | keyboard, pointer, touch, reduced-motion, loading/error/offline behavior |
+| Responsive design | 4 | concrete rail, sheet, table, and landscape rules |
+| Accessibility | 4 | WCAG 2.2 AA targets and canvas alternatives defined |
+| Anti-slop compliance | 4 | specific bans and disciplined use of translucency, radius, accent, icons |
+| Implementation readiness | 4 | exact tokens, dimensions, motion timings, and component rules |
