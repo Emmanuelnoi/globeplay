@@ -76,6 +76,19 @@ jobs:
       - name: Install Vercel CLI on the runner
         run: npm install --global vercel@59.16.0
 
+      - name: Verify Vercel project access
+        run: |
+          response_file="$RUNNER_TEMP/vercel-project-response.json"
+          status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \
+            --header "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID")"
+
+          if [ "$status" != "200" ]; then
+            message="$(jq -r '.error.message // .message // "Unknown Vercel API error"' "$response_file")"
+            echo "::error::Vercel project access failed with HTTP $status: $message"
+            exit 1
+          fi
+
       - name: Pull Preview environment configuration
         run: >-
           vercel pull --yes --environment=preview
@@ -114,6 +127,19 @@ jobs:
 
       - name: Install Vercel CLI on the runner
         run: npm install --global vercel@59.16.0
+
+      - name: Verify Vercel project access
+        run: |
+          response_file="$RUNNER_TEMP/vercel-project-response.json"
+          status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \
+            --header "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID")"
+
+          if [ "$status" != "200" ]; then
+            message="$(jq -r '.error.message // .message // "Unknown Vercel API error"' "$response_file")"
+            echo "::error::Vercel project access failed with HTTP $status: $message"
+            exit 1
+          fi
 
       - name: Pull Production environment configuration
         run: >-

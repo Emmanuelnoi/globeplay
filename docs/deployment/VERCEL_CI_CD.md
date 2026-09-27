@@ -15,6 +15,10 @@ deployment.
 The deployment URL is attached to the corresponding GitHub environment in the
 workflow run.
 
+Before building, each deployment job verifies that the configured token can
+read the configured project under the configured team. This produces a clear
+authentication or ownership error without printing credential values.
+
 ## Required GitHub configuration
 
 The Actions secrets below must exist in the repository:
