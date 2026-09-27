@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#050a12",
-    theme_color: "#050a12",
+    background_color: "#020617",
+    theme_color: "#020617",
     categories: ["education", "games"],
     icons: [{ src: "/favicon.ico", sizes: "48x48", type: "image/x-icon" }],
     shortcuts: [

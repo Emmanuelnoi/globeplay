@@ -6,13 +6,13 @@ export function GlobePlaceholder() {
   return (
     <section className="globe-stage" aria-labelledby="globe-stage-title">
       <div className="stage-heading">
-        <div>
+        <div className="stage-heading__identity">
           <p className="eyebrow">Orbital field / 00.00° N</p>
           <h1 id="globe-stage-title">World workspace</h1>
         </div>
         <div className="stage-status">
           <span aria-hidden="true" className="status-dot" />
-          Shell online
+          <span className="stage-status__label">Shell online</span>
         </div>
       </div>
 
