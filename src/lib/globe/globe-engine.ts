@@ -27,12 +27,17 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
+import {
+  detectGlobeCapabilities,
+  type GlobeCapabilities,
+} from "./globe-capabilities";
 import type {
   GlobeEngineController,
   GlobeEngineOptions,
   GlobeViewSnapshot,
 } from "./globe-engine.types";
 import { WebGLUnavailableError } from "./globe-engine.types";
+import { GlobeResourceRegistry } from "./globe-resource-registry";
 
 export { WebGLUnavailableError } from "./globe-engine.types";
 
@@ -52,7 +57,7 @@ function supportsWebGL() {
   }
 }
 
-function createStarfield() {
+function createStarfield(registry: GlobeResourceRegistry, starCount: number) {
   const positions: number[] = [];
   const colors: number[] = [];
   const color = new Color();
@@ -63,7 +68,7 @@ function createStarfield() {
     return seed / 0x1_0000_0000;
   };
 
-  for (let index = 0; index < 720; index += 1) {
+  for (let index = 0; index < starCount; index += 1) {
     const radius = 14 + random() * 18;
     const theta = random() * Math.PI * 2;
     const phi = Math.acos(2 * random() - 1);
@@ -76,12 +81,11 @@ function createStarfield() {
     colors.push(color.r, color.g, color.b);
   }
 
-  const geometry = new BufferGeometry();
+  const geometry = registry.track(new BufferGeometry());
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
 
-  return new Points(
-    geometry,
+  const material = registry.track(
     new PointsMaterial({
       size: 0.045,
       sizeAttenuation: true,
@@ -90,16 +94,18 @@ function createStarfield() {
       vertexColors: true,
     }),
   );
+  return new Points(geometry, material);
 }
 
-function createOrbitalGrid() {
+function createOrbitalGrid(registry: GlobeResourceRegistry, segments: number) {
   const group = new Group();
-  const material = new LineBasicMaterial({
-    color: 0x79a9ff,
-    transparent: true,
-    opacity: 0.13,
-  });
-  const segments = 96;
+  const material = registry.track(
+    new LineBasicMaterial({
+      color: 0x79a9ff,
+      transparent: true,
+      opacity: 0.13,
+    }),
+  );
 
   for (let latitude = -60; latitude <= 60; latitude += 30) {
     const latitudeRadians = (latitude * Math.PI) / 180;
@@ -116,7 +122,8 @@ function createOrbitalGrid() {
         ),
       );
     }
-    group.add(new Line(new BufferGeometry().setFromPoints(points), material));
+    const geometry = registry.track(new BufferGeometry().setFromPoints(points));
+    group.add(new Line(geometry, material));
   }
 
   for (let longitude = 0; longitude < 180; longitude += 30) {
@@ -132,15 +139,25 @@ function createOrbitalGrid() {
         ),
       );
     }
-    group.add(new Line(new BufferGeometry().setFromPoints(points), material));
+    const geometry = registry.track(new BufferGeometry().setFromPoints(points));
+    group.add(new Line(geometry, material));
   }
 
   return group;
 }
 
-function createAtmosphere() {
-  return new Mesh(
-    new SphereGeometry(EARTH_RADIUS * 1.045, 64, 64),
+function createAtmosphere(
+  registry: GlobeResourceRegistry,
+  capabilities: GlobeCapabilities,
+) {
+  const geometry = registry.track(
+    new SphereGeometry(
+      EARTH_RADIUS * 1.045,
+      capabilities.sphereSegments,
+      capabilities.sphereRows,
+    ),
+  );
+  const material = registry.track(
     new ShaderMaterial({
       transparent: true,
       side: BackSide,
@@ -171,18 +188,21 @@ function createAtmosphere() {
       `,
     }),
   );
+  return new Mesh(geometry, material);
 }
 
 export class GlobeEngine implements GlobeEngineController {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(42, 1, 0.1, 100);
   private readonly textureLoader = new TextureLoader();
+  private readonly resources = new GlobeResourceRegistry();
   private renderer: WebGLRenderer | null = null;
   private controls: OrbitControls | null = null;
   private animationFrame: number | null = null;
   private disposed = false;
+  private initialized = false;
   private needsRender = true;
-  private earthTexture: Texture | null = null;
+  private recoveringContext = false;
 
   constructor(
     private readonly container: HTMLElement,
@@ -190,15 +210,21 @@ export class GlobeEngine implements GlobeEngineController {
   ) {}
 
   async initialize() {
+    if (this.disposed) throw new Error("Cannot initialize a disposed globe");
+    if (this.initialized) return;
+    this.initialized = true;
     if (!supportsWebGL()) throw new WebGLUnavailableError();
 
-    const renderer = new WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: "high-performance",
-    });
+    const capabilities = detectGlobeCapabilities();
+    const renderer = this.resources.track(
+      new WebGLRenderer({
+        antialias: capabilities.antialias,
+        alpha: true,
+        powerPreference: "high-performance",
+      }),
+    );
     this.renderer = renderer;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(capabilities.pixelRatio);
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -210,12 +236,38 @@ export class GlobeEngine implements GlobeEngineController {
       "Interactive 3D globe centered on Africa and Europe",
     );
     renderer.domElement.setAttribute("aria-describedby", "globe-instructions");
+    renderer.domElement.dataset.qualityTier = capabilities.tier;
+    this.container
+      .querySelectorAll(":scope > canvas.globe-canvas")
+      .forEach((canvas) => canvas.remove());
     this.container.appendChild(renderer.domElement);
+    renderer.domElement.addEventListener(
+      "webglcontextlost",
+      this.handleContextLost,
+    );
+    renderer.domElement.addEventListener(
+      "webglcontextrestored",
+      this.handleContextRestored,
+    );
+    this.resources.addCleanup(() => {
+      renderer.domElement.removeEventListener(
+        "webglcontextlost",
+        this.handleContextLost,
+      );
+      renderer.domElement.removeEventListener(
+        "webglcontextrestored",
+        this.handleContextRestored,
+      );
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    });
 
-    this.scene.add(createStarfield());
+    this.scene.add(createStarfield(this.resources, capabilities.starCount));
     this.camera.position.set(0, 0.15, INITIAL_CAMERA_DISTANCE);
 
-    const controls = new OrbitControls(this.camera, renderer.domElement);
+    const controls = this.resources.track(
+      new OrbitControls(this.camera, renderer.domElement),
+    );
     this.controls = controls;
     controls.enableDamping = true;
     controls.dampingFactor = 0.055;
@@ -228,30 +280,37 @@ export class GlobeEngine implements GlobeEngineController {
     controls.autoRotateSpeed = 0.32;
     controls.addEventListener("change", this.requestRender);
     controls.addEventListener("end", this.publishView);
+    this.resources.addCleanup(() => {
+      controls.removeEventListener("change", this.requestRender);
+      controls.removeEventListener("end", this.publishView);
+    });
 
-    const earthGeometry = new SphereGeometry(EARTH_RADIUS, 96, 64);
+    const earthGeometry = this.resources.track(
+      new SphereGeometry(
+        EARTH_RADIUS,
+        capabilities.sphereSegments,
+        capabilities.sphereRows,
+      ),
+    );
     let earthTexture: Texture | null = null;
     try {
-      earthTexture = await this.textureLoader.loadAsync(
-        "/assets/textures/earthbump1k.jpg",
+      earthTexture = this.resources.track(
+        await this.textureLoader.loadAsync("/assets/textures/earthbump1k.jpg"),
       );
       earthTexture.colorSpace = LinearSRGBColorSpace;
       earthTexture.anisotropy = Math.min(
         8,
         renderer.capabilities.getMaxAnisotropy(),
       );
-      this.earthTexture = earthTexture;
     } catch {
       // The procedural material still provides a usable globe without texture.
     }
 
     if (this.disposed) {
-      earthTexture?.dispose();
       return;
     }
 
-    const earth = new Mesh(
-      earthGeometry,
+    const earthMaterial = this.resources.track(
       new MeshStandardMaterial({
         map: earthTexture,
         bumpMap: earthTexture,
@@ -263,8 +322,13 @@ export class GlobeEngine implements GlobeEngineController {
         metalness: 0.04,
       }),
     );
+    const earth = new Mesh(earthGeometry, earthMaterial);
     earth.rotation.y = -1.94;
-    this.scene.add(earth, createOrbitalGrid(), createAtmosphere());
+    this.scene.add(
+      earth,
+      createOrbitalGrid(this.resources, capabilities.sphereSegments),
+      createAtmosphere(this.resources, capabilities),
+    );
 
     this.scene.add(new AmbientLight(0x8ca9d8, 0.72));
     const sunlight = new DirectionalLight(0xdce8ff, 3.2);
@@ -274,10 +338,11 @@ export class GlobeEngine implements GlobeEngineController {
     rimLight.position.set(4, -2, -4);
     this.scene.add(rimLight);
 
+    this.observeContainer();
     this.resize();
     this.options.onReady?.();
     this.publishView();
-    this.animate();
+    this.startLoop();
   }
 
   resize() {
@@ -317,43 +382,71 @@ export class GlobeEngine implements GlobeEngineController {
   }
 
   dispose() {
+    if (this.disposed) return;
     this.disposed = true;
-    if (this.animationFrame !== null) {
-      cancelAnimationFrame(this.animationFrame);
-      this.animationFrame = null;
-    }
-    this.controls?.removeEventListener("change", this.requestRender);
-    this.controls?.removeEventListener("end", this.publishView);
-    this.controls?.dispose();
-    this.scene.traverse((object) => {
-      if (!(
-        object instanceof Mesh ||
-        object instanceof Line ||
-        object instanceof Points
-      )) {
-        return;
-      }
-      object.geometry.dispose();
-      const materials = Array.isArray(object.material)
-        ? object.material
-        : [object.material];
-      materials.forEach((material) => material.dispose());
-    });
-    this.earthTexture?.dispose();
-    this.renderer?.dispose();
-    this.renderer?.domElement.remove();
+    this.stopLoop();
+    this.scene.clear();
+    this.resources.dispose();
     this.renderer = null;
     this.controls = null;
   }
 
   private readonly animate = () => {
+    this.animationFrame = null;
     if (this.disposed || !this.renderer || !this.controls) return;
-    this.animationFrame = requestAnimationFrame(this.animate);
     const cameraChanged = this.controls.update();
     if (this.needsRender || cameraChanged || this.controls.autoRotate) {
       this.renderer.render(this.scene, this.camera);
       this.needsRender = false;
+      if (this.recoveringContext) {
+        this.recoveringContext = false;
+        this.options.onLifecycleChange?.("ready");
+      }
     }
+    this.startLoop();
+  };
+
+  private startLoop() {
+    if (this.animationFrame !== null || this.disposed) return;
+    this.animationFrame = requestAnimationFrame(this.animate);
+  }
+
+  private stopLoop() {
+    if (this.animationFrame === null) return;
+    cancelAnimationFrame(this.animationFrame);
+    this.animationFrame = null;
+  }
+
+  private observeContainer() {
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(() => this.resize());
+      observer.observe(this.container);
+      this.resources.addCleanup(() => observer.disconnect());
+      return;
+    }
+
+    const handleResize = () => this.resize();
+    window.addEventListener("resize", handleResize, { passive: true });
+    this.resources.addCleanup(() =>
+      window.removeEventListener("resize", handleResize),
+    );
+  }
+
+  private readonly handleContextLost = (event: Event) => {
+    event.preventDefault();
+    if (this.disposed) return;
+    this.stopLoop();
+    this.options.onLifecycleChange?.("context-lost");
+  };
+
+  private readonly handleContextRestored = () => {
+    if (this.disposed || !this.renderer) return;
+    this.options.onLifecycleChange?.("recovering");
+    this.recoveringContext = true;
+    this.renderer.resetState();
+    this.resize();
+    this.requestRender();
+    this.startLoop();
   };
 
   private readonly requestRender = () => {

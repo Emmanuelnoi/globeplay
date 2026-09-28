@@ -20,7 +20,7 @@ interface GlobeStageProps {
   onAccountOpen: () => void;
 }
 
-type GlobeStatus = "loading" | "ready" | "unavailable" | "error";
+type GlobeStatus = "loading" | "ready" | "recovering" | "unavailable" | "error";
 
 const initialView: GlobeViewSnapshot = {
   latitude: 0,
@@ -72,7 +72,6 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     if (!host) return;
 
     let active = true;
-    let resizeObserver: ResizeObserver | null = null;
     const reducedMotion =
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -87,6 +86,10 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
               setStatus("ready");
             }
           },
+          onLifecycleChange: (lifecycleState) => {
+            if (!active) return;
+            setStatus(lifecycleState === "ready" ? "ready" : "recovering");
+          },
           onViewChange: (nextView) => {
             if (active) setView(nextView);
           },
@@ -95,9 +98,6 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
 
         try {
           await engine.initialize();
-          if (!active) return;
-          resizeObserver = new ResizeObserver(() => engine.resize());
-          resizeObserver.observe(host);
         } catch (error) {
           if (!active) return;
           engine.dispose();
@@ -113,7 +113,6 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
 
     return () => {
       active = false;
-      resizeObserver?.disconnect();
       engineRef.current?.dispose();
       engineRef.current = null;
     };
@@ -134,7 +133,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       ? "Globe ready"
       : status === "loading"
         ? "Loading globe"
-        : "Static view";
+        : status === "recovering"
+          ? "Restoring globe"
+          : "Static view";
 
   return (
     <section className="globe-stage" aria-labelledby="globe-stage-title">
@@ -144,7 +145,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           <h1 id="globe-stage-title">World workspace</h1>
         </div>
         <div className="stage-heading__actions">
-          <div className="stage-status">
+          <div className="stage-status" role="status">
             <span
               aria-hidden="true"
               className={`status-dot status-dot--${status}`}
@@ -167,7 +168,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           ref={hostRef}
           className="globe-canvas-host"
           data-status={status}
-          aria-busy={status === "loading"}
+          aria-busy={status === "loading" || status === "recovering"}
         >
           {isReady ? null : <GlobeFallback status={status} />}
         </div>
@@ -190,7 +191,13 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
             {Math.round(view.distance * 2_300).toLocaleString()} KM
           </strong>
           <span>STATE</span>
-          <strong>{isReady ? "READY" : "STANDBY"}</strong>
+          <strong>
+            {isReady
+              ? "READY"
+              : status === "recovering"
+                ? "RECOVERING"
+                : "STANDBY"}
+          </strong>
         </div>
       </div>
 
