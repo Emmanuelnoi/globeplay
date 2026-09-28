@@ -57,7 +57,7 @@ Deployment operations are documented in the
 - Server-rendered App Router shell with a persistent React workspace.
 - Responsive desktop navigation rail and mobile bottom navigation.
 - URL-backed mode state with browser back/forward restoration.
-- Locked Orbital Field Console tokens, self-hosted fonts, Radix primitives, and
+- Locked Nocturne Orbital Console tokens, self-hosted fonts, Radix primitives, and
   Lucide icons.
 - Accessible live regions, skip navigation, error/offline/not-found states, and
   explicitly non-production legal placeholders.
