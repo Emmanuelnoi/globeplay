@@ -7,7 +7,7 @@ export const productEventSchema = z.discriminatedUnion("name", [
   }),
   z.object({
     name: z.literal("account_prompt_opened"),
-    source: z.enum(["workspace_header", "mobile_navigation"]),
+    source: z.enum(["workspace_header", "navigation_rail"]),
   }),
 ]);
 

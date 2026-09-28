@@ -144,8 +144,9 @@ No all-caps headings except short coordinate/debug labels. Never use emoji as a 
 - Maximum readable form width: 440px.
 - Desktop side rail: 72px collapsed, 240px expanded.
 - Desktop stage header: exactly 56px, with title and orbital label sharing one horizontal line. No second title row.
-- Narrow stage header: 52px. Hide secondary status text before reducing the globe viewport.
-- Desktop bottom workbench: `min(92vw, 1180px)`.
+- Narrow stage header: 52px. Below 440px hide the coordinate eyebrow and visual status copy before truncating the full `World workspace` title; expose Account as a 44px header action.
+- Desktop bottom workbench: `min(92vw, 1180px)` wide and exactly 148px tall at widths above 1000px. Use 16px vertical padding and retain the three-column information strip. Tablet and mobile remain content-driven.
+- Workbench collapse: 56px desktop and 64px mobile, with the title and 44px toggle retained. Persist this preference per mode locally and default first visits to expanded.
 - Radius: 6px controls; 12px panels/dialogs. Pills only for tags, status, segmented controls, or avatars.
 
 ### Borders, elevation, and translucency
@@ -172,11 +173,11 @@ No all-caps headings except short coordinate/debug labels. Never use emoji as a 
 
 ### Navigation rail
 
-Use icon + text on desktop, icon-only collapsed with tooltips, and a four-item bottom navigation on small screens. Active state is an electric-blue left rule/underline and stronger surface, not a floating pill around every item. The four modes are Explore & Compare, Quiz Arcade, World Expeditions, and Rankings. Passport and account progress are supporting destinations inside the account/progress surface, not a fifth primary mode.
+Use icon + text on desktop, icon-only collapsed with tooltips, and a four-item bottom navigation on small screens. Active state is an electric-blue left rule/underline and stronger surface, not a floating pill around every item. The four modes are Explore & Compare, Quiz Arcade, World Expeditions, and Rankings; narrow visual labels may shorten them to Explore, Quiz, Expeditions, and Rankings while accessible names stay complete. Passport and account progress are supporting destinations inside the account/progress surface, not a fifth primary mode. Account moves to the stage header on mobile.
 
 ### Workbench panels
 
-One primary workbench is visible at a time. Desktop placement is bottom center so the globe remains dominant. On mobile it becomes a bottom sheet with collapsed, half, and full-height snap points. Panel titles stay visible when collapsed.
+One primary workbench is visible at a time. Desktop placement is bottom center so the globe remains dominant. The initial implementation provides expanded and collapsed states; the mobile sheet may add half/full snap points when its content becomes interactive. Panel titles stay visible when collapsed, and state is remembered independently for each mode.
 
 ### Forms and filters
 

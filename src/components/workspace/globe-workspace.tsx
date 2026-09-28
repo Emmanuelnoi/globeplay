@@ -56,26 +56,32 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
     [activeMode, setActiveMode],
   );
 
-  const handleAccountOpen = useCallback(() => {
-    setAccountOpen(true);
-    captureProductEvent({
-      name: "account_prompt_opened",
-      source: window.matchMedia("(max-width: 720px)").matches
-        ? "mobile_navigation"
-        : "workspace_header",
-    });
-  }, []);
+  const handleAccountOpen = useCallback(
+    (source: "workspace_header" | "navigation_rail") => {
+      setAccountOpen(true);
+      captureProductEvent({ name: "account_prompt_opened", source });
+    },
+    [],
+  );
+
+  const handleHeaderAccountOpen = useCallback(() => {
+    handleAccountOpen("workspace_header");
+  }, [handleAccountOpen]);
+
+  const handleNavigationAccountOpen = useCallback(() => {
+    handleAccountOpen("navigation_rail");
+  }, [handleAccountOpen]);
 
   return (
     <div className="workspace-shell">
       <PrimaryNavigation
         activeMode={activeMode}
         onModeChange={handleModeChange}
-        onAccountOpen={handleAccountOpen}
+        onAccountOpen={handleNavigationAccountOpen}
       />
 
       <main id="workspace-content" className="workspace-content" tabIndex={-1}>
-        <GlobePlaceholder />
+        <GlobePlaceholder onAccountOpen={handleHeaderAccountOpen} />
         <ModeWorkbench mode={activeMode} onAction={setAnnouncement} />
       </main>
 

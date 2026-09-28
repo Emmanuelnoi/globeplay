@@ -25,20 +25,16 @@ export function AccountDialog({ open, onOpenChange }: AccountDialogProps) {
           Your progress stays yours.
         </DialogTitle>
         <DialogDescription className="dialog-description">
-          Accounts and cloud sync arrive in Sprint 6. GlobePlay will remain
-          fully usable without signing in, with a clear migration path for local
-          progress.
+          GlobePlay works without signing in. Your learning progress stays on
+          this device unless you choose to connect an account.
         </DialogDescription>
         <div className="dialog-callout">
           <Icon icon={ShieldCheck} size={20} />
-          <p>
-            Analytics and error reporting adapters are disabled by default in
-            this foundation.
-          </p>
+          <p>Optional diagnostics stay off unless you choose to share them.</p>
         </div>
         <div className="dialog-links">
-          <Link href="/privacy">Privacy placeholder</Link>
-          <Link href="/accessibility">Accessibility placeholder</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/accessibility">Accessibility</Link>
         </div>
       </DialogContent>
     </Dialog>
