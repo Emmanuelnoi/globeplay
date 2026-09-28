@@ -5,7 +5,10 @@ test("switches modes in place and restores browser history", async ({
   page,
 }) => {
   await page.goto("/");
-  const globe = page.getByRole("img", { name: /stylized globe preview/i });
+  await expect(
+    page.locator('.globe-canvas-host[data-status="ready"]'),
+  ).toBeVisible({ timeout: 15_000 });
+  const globe = page.getByRole("img", { name: /interactive 3d globe/i });
   await expect(globe).toBeVisible();
 
   await page.getByRole("button", { name: "Quiz Arcade" }).click();
@@ -25,11 +28,38 @@ test("has no serious or critical automated accessibility violations", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(
+    page.locator('.globe-canvas-host[data-status="ready"]'),
+  ).toBeVisible({ timeout: 15_000 });
   const results = await new AxeBuilder({ page }).analyze();
   const blockingViolations = results.violations.filter(
     ({ impact }) => impact === "serious" || impact === "critical",
   );
   expect(blockingViolations).toEqual([]);
+});
+
+test("exposes keyboard-operable globe camera controls", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.locator('.globe-canvas-host[data-status="ready"]'),
+  ).toBeVisible({ timeout: 15_000 });
+
+  const altitude = page.locator(".stage-readout--right strong").first();
+  const initialAltitude = await altitude.textContent();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(altitude).not.toHaveText(initialAltitude ?? "");
+
+  await page.getByRole("button", { name: "Start globe rotation" }).click();
+  await expect(
+    page.getByRole("button", { name: "Pause globe rotation" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Pause globe rotation" }).click();
+  await expect(
+    page.getByRole("button", { name: "Start globe rotation" }),
+  ).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByRole("button", { name: "Reset globe view" }).click();
+  await expect(altitude).toHaveText(initialAltitude ?? "");
 });
 
 test("uses the locked blue theme and compact desktop geometry", async ({
@@ -47,7 +77,7 @@ test("uses the locked blue theme and compact desktop geometry", async ({
       headingHeight: heading?.getBoundingClientRect().height,
       workbenchHeight: workbench?.getBoundingClientRect().height,
       globeWidth: document
-        .querySelector<HTMLElement>(".globe-visual")
+        .querySelector<HTMLElement>(".globe-canvas-host")
         ?.getBoundingClientRect().width,
     };
   });
@@ -59,6 +89,9 @@ test("uses the locked blue theme and compact desktop geometry", async ({
   await expect(
     page.getByRole("button", { name: "Search countries" }),
   ).toHaveCSS("background-color", "rgb(75, 141, 255)");
+  await expect(
+    page.getByRole("button", { name: "Start globe rotation" }),
+  ).toBeEnabled();
 });
 
 test("keeps the compact stage heading on a narrow viewport", async ({
@@ -71,7 +104,9 @@ test("keeps the compact stage heading on a narrow viewport", async ({
   await expect(
     page.getByRole("heading", { name: "World workspace", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByText("Shell online")).toBeAttached();
+  await expect(
+    page.getByText(/Loading globe|Globe ready|Static view/),
+  ).toBeAttached();
   await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 });
 

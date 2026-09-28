@@ -1,0 +1,241 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CircleUserRound,
+  Crosshair,
+  Pause,
+  Play,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+
+import { Icon } from "@/components/ui/icon";
+import type {
+  GlobeEngineController,
+  GlobeViewSnapshot,
+} from "@/lib/globe/globe-engine.types";
+
+interface GlobeStageProps {
+  onAccountOpen: () => void;
+}
+
+type GlobeStatus = "loading" | "ready" | "unavailable" | "error";
+
+const initialView: GlobeViewSnapshot = {
+  latitude: 0,
+  longitude: 0,
+  distance: 6.05,
+};
+
+function GlobeFallback({ status }: { status: GlobeStatus }) {
+  return (
+    <div
+      className="globe-fallback"
+      role="img"
+      aria-label={
+        status === "loading"
+          ? "Globe loading preview"
+          : "Static globe preview centered on Africa and Europe"
+      }
+    >
+      <span className="globe-fallback__grid" aria-hidden="true" />
+      <span
+        className="globe-fallback__land globe-fallback__land--one"
+        aria-hidden="true"
+      />
+      <span
+        className="globe-fallback__land globe-fallback__land--two"
+        aria-hidden="true"
+      />
+      <span
+        className="globe-fallback__land globe-fallback__land--three"
+        aria-hidden="true"
+      />
+      <span className="globe-fallback__terminator" aria-hidden="true" />
+      <span className="globe-fallback__orbit" aria-hidden="true" />
+      <span className="globe-fallback__node" aria-hidden="true" />
+    </div>
+  );
+}
+
+export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const engineRef = useRef<GlobeEngineController | null>(null);
+  const [status, setStatus] = useState<GlobeStatus>("loading");
+  const [view, setView] = useState(initialView);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [motionAllowed, setMotionAllowed] = useState(true);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    let active = true;
+    let resizeObserver: ResizeObserver | null = null;
+    const reducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+    void import("@/lib/globe/globe-engine")
+      .then(async ({ GlobeEngine, WebGLUnavailableError }) => {
+        if (!active) return;
+        const engine = new GlobeEngine(host, {
+          reducedMotion,
+          onReady: () => {
+            if (active) {
+              setMotionAllowed(!reducedMotion);
+              setStatus("ready");
+            }
+          },
+          onViewChange: (nextView) => {
+            if (active) setView(nextView);
+          },
+        });
+        engineRef.current = engine;
+
+        try {
+          await engine.initialize();
+          if (!active) return;
+          resizeObserver = new ResizeObserver(() => engine.resize());
+          resizeObserver.observe(host);
+        } catch (error) {
+          if (!active) return;
+          engine.dispose();
+          engineRef.current = null;
+          setStatus(
+            error instanceof WebGLUnavailableError ? "unavailable" : "error",
+          );
+        }
+      })
+      .catch(() => {
+        if (active) setStatus("error");
+      });
+
+    return () => {
+      active = false;
+      resizeObserver?.disconnect();
+      engineRef.current?.dispose();
+      engineRef.current = null;
+    };
+  }, []);
+
+  const toggleRotation = useCallback(() => {
+    if (!motionAllowed) return;
+    setAutoRotate((current) => {
+      const next = !current;
+      engineRef.current?.setAutoRotate(next);
+      return next;
+    });
+  }, [motionAllowed]);
+
+  const isReady = status === "ready";
+  const statusLabel =
+    status === "ready"
+      ? "Globe ready"
+      : status === "loading"
+        ? "Loading globe"
+        : "Static view";
+
+  return (
+    <section className="globe-stage" aria-labelledby="globe-stage-title">
+      <div className="stage-heading">
+        <div className="stage-heading__identity">
+          <p className="eyebrow">Orbital field / 00.00° N</p>
+          <h1 id="globe-stage-title">World workspace</h1>
+        </div>
+        <div className="stage-heading__actions">
+          <div className="stage-status">
+            <span
+              aria-hidden="true"
+              className={`status-dot status-dot--${status}`}
+            />
+            <span className="stage-status__label">{statusLabel}</span>
+          </div>
+          <button
+            type="button"
+            className="stage-account-action"
+            aria-label="Account"
+            onClick={onAccountOpen}
+          >
+            <Icon icon={CircleUserRound} size={20} />
+          </button>
+        </div>
+      </div>
+
+      <div className="globe-viewport">
+        <div
+          ref={hostRef}
+          className="globe-canvas-host"
+          data-status={status}
+          aria-busy={status === "loading"}
+        >
+          {isReady ? null : <GlobeFallback status={status} />}
+        </div>
+
+        <p id="globe-instructions" className="sr-only">
+          Drag to rotate and use the globe controls to zoom or reset the view.
+          Country selection becomes available in Explore and Compare.
+        </p>
+
+        <div className="stage-readout stage-readout--left" aria-hidden="true">
+          <span>LAT</span>
+          <strong>{view.latitude.toFixed(3)}</strong>
+          <span>LON</span>
+          <strong>{view.longitude.toFixed(3)}</strong>
+        </div>
+
+        <div className="stage-readout stage-readout--right" aria-hidden="true">
+          <span>ALT</span>
+          <strong>
+            {Math.round(view.distance * 2_300).toLocaleString()} KM
+          </strong>
+          <span>STATE</span>
+          <strong>{isReady ? "READY" : "STANDBY"}</strong>
+        </div>
+      </div>
+
+      <div className="globe-controls" role="group" aria-label="Globe controls">
+        <button
+          type="button"
+          disabled={!isReady || !motionAllowed}
+          aria-label={
+            !motionAllowed
+              ? "Automatic rotation disabled by motion preference"
+              : autoRotate
+                ? "Pause globe rotation"
+                : "Start globe rotation"
+          }
+          aria-pressed={autoRotate}
+          onClick={toggleRotation}
+        >
+          <Icon icon={autoRotate ? Pause : Play} />
+        </button>
+        <button
+          type="button"
+          disabled={!isReady}
+          aria-label="Zoom in"
+          onClick={() => engineRef.current?.zoomBy(0.86)}
+        >
+          <Icon icon={ZoomIn} />
+        </button>
+        <button
+          type="button"
+          disabled={!isReady}
+          aria-label="Zoom out"
+          onClick={() => engineRef.current?.zoomBy(1.16)}
+        >
+          <Icon icon={ZoomOut} />
+        </button>
+        <button
+          type="button"
+          disabled={!isReady}
+          aria-label="Reset globe view"
+          onClick={() => engineRef.current?.resetView()}
+        >
+          <Icon icon={Crosshair} />
+        </button>
+        <span>{isReady ? "3D globe" : "Static globe"}</span>
+      </div>
+    </section>
+  );
+}
