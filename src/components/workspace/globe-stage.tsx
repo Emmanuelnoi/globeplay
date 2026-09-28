@@ -15,6 +15,10 @@ import type {
   GlobeEngineController,
   GlobeViewSnapshot,
 } from "@/lib/globe/globe-engine.types";
+import type {
+  GlobeLoadProgress,
+  GlobePerformanceSample,
+} from "@/lib/globe/globe-geography.types";
 
 interface GlobeStageProps {
   onAccountOpen: () => void;
@@ -66,6 +70,11 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const [view, setView] = useState(initialView);
   const [autoRotate, setAutoRotate] = useState(false);
   const [motionAllowed, setMotionAllowed] = useState(true);
+  const [loadProgress, setLoadProgress] = useState<GlobeLoadProgress | null>(
+    null,
+  );
+  const [performanceSample, setPerformanceSample] =
+    useState<GlobePerformanceSample | null>(null);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -90,6 +99,15 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
             if (!active) return;
             setStatus(lifecycleState === "ready" ? "ready" : "recovering");
           },
+          onLoadProgress: (progress) => {
+            if (active) setLoadProgress(progress);
+          },
+          onPerformanceSample:
+            process.env.NODE_ENV === "development"
+              ? (sample) => {
+                  if (active) setPerformanceSample(sample);
+                }
+              : undefined,
           onViewChange: (nextView) => {
             if (active) setView(nextView);
           },
@@ -132,7 +150,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     status === "ready"
       ? "Globe ready"
       : status === "loading"
-        ? "Loading globe"
+        ? loadProgress
+          ? `Loading country boundaries ${Math.round(loadProgress.progress * 100)}%`
+          : "Loading globe"
         : status === "recovering"
           ? "Restoring globe"
           : "Static view";
@@ -172,6 +192,19 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         >
           {isReady ? null : <GlobeFallback status={status} />}
         </div>
+
+        {process.env.NODE_ENV === "development" && performanceSample ? (
+          <output
+            className="globe-performance"
+            aria-label="Development globe performance"
+          >
+            <span>{performanceSample.mode}</span>
+            <span>{performanceSample.framesPerSecond} FPS</span>
+            <span>{performanceSample.frameTimeMs.toFixed(1)} MS</span>
+            <span>{performanceSample.drawCalls} CALLS</span>
+            <span>{performanceSample.qualityTier}</span>
+          </output>
+        ) : null}
 
         <p id="globe-instructions" className="sr-only">
           Drag to rotate and use the globe controls to zoom or reset the view.

@@ -8,6 +8,8 @@ export interface GlobeEngineOptions {
   reducedMotion: boolean;
   onReady?: () => void;
   onLifecycleChange?: (state: GlobeLifecycleState) => void;
+  onLoadProgress?: (progress: GlobeLoadProgress) => void;
+  onPerformanceSample?: (sample: GlobePerformanceSample) => void;
   onViewChange?: (view: GlobeViewSnapshot) => void;
 }
 
@@ -28,3 +30,7 @@ export class WebGLUnavailableError extends Error {
     this.name = "WebGLUnavailableError";
   }
 }
+import type {
+  GlobeLoadProgress,
+  GlobePerformanceSample,
+} from "./globe-geography.types";

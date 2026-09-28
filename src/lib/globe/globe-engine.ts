@@ -10,6 +10,7 @@ import {
   Group,
   Line,
   LineBasicMaterial,
+  LineSegments,
   LinearSRGBColorSpace,
   Mesh,
   MeshStandardMaterial,
@@ -20,7 +21,6 @@ import {
   ShaderMaterial,
   SphereGeometry,
   SRGBColorSpace,
-  Texture,
   TextureLoader,
   Vector3,
   WebGLRenderer,
@@ -38,6 +38,12 @@ import type {
 } from "./globe-engine.types";
 import { WebGLUnavailableError } from "./globe-engine.types";
 import { GlobeResourceRegistry } from "./globe-resource-registry";
+import { loadGlobeBoundaries } from "./globe-geography-loader";
+import type {
+  GlobeBoundaryData,
+  GlobePerformanceSample,
+} from "./globe-geography.types";
+import { GlobeRenderScheduler } from "./globe-render-scheduler";
 
 export { WebGLUnavailableError } from "./globe-engine.types";
 
@@ -191,6 +197,26 @@ function createAtmosphere(
   return new Mesh(geometry, material);
 }
 
+function createCountryBoundaries(
+  registry: GlobeResourceRegistry,
+  boundaryData: GlobeBoundaryData,
+) {
+  const geometry = registry.track(new BufferGeometry());
+  geometry.setAttribute(
+    "position",
+    new Float32BufferAttribute(boundaryData.positions, 3),
+  );
+  const material = registry.track(
+    new LineBasicMaterial({
+      color: 0x9bbcff,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    }),
+  );
+  return new LineSegments(geometry, material);
+}
+
 export class GlobeEngine implements GlobeEngineController {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(42, 1, 0.1, 100);
@@ -198,11 +224,18 @@ export class GlobeEngine implements GlobeEngineController {
   private readonly resources = new GlobeResourceRegistry();
   private renderer: WebGLRenderer | null = null;
   private controls: OrbitControls | null = null;
-  private animationFrame: number | null = null;
+  private scheduler: GlobeRenderScheduler | null = null;
   private disposed = false;
   private initialized = false;
   private needsRender = true;
   private recoveringContext = false;
+  private contextLost = false;
+  private documentHidden = document.hidden;
+  private renderCount = 0;
+  private sampleStartedAt = 0;
+  private sampleFrames = 0;
+  private lastFrameTimeMs = 0;
+  private qualityTier = "unknown";
 
   constructor(
     private readonly container: HTMLElement,
@@ -216,6 +249,7 @@ export class GlobeEngine implements GlobeEngineController {
     if (!supportsWebGL()) throw new WebGLUnavailableError();
 
     const capabilities = detectGlobeCapabilities();
+    this.qualityTier = capabilities.tier;
     const renderer = this.resources.track(
       new WebGLRenderer({
         antialias: capabilities.antialias,
@@ -237,6 +271,7 @@ export class GlobeEngine implements GlobeEngineController {
     );
     renderer.domElement.setAttribute("aria-describedby", "globe-instructions");
     renderer.domElement.dataset.qualityTier = capabilities.tier;
+    renderer.domElement.dataset.renderCount = "0";
     this.container
       .querySelectorAll(":scope > canvas.globe-canvas")
       .forEach((canvas) => canvas.remove());
@@ -285,6 +320,11 @@ export class GlobeEngine implements GlobeEngineController {
       controls.removeEventListener("end", this.publishView);
     });
 
+    const scheduler = new GlobeRenderScheduler(this.renderFrame);
+    this.scheduler = scheduler;
+    this.resources.addCleanup(() => scheduler.dispose());
+    this.observeVisibility();
+
     const earthGeometry = this.resources.track(
       new SphereGeometry(
         EARTH_RADIUS,
@@ -292,18 +332,29 @@ export class GlobeEngine implements GlobeEngineController {
         capabilities.sphereRows,
       ),
     );
-    let earthTexture: Texture | null = null;
-    try {
-      earthTexture = this.resources.track(
-        await this.textureLoader.loadAsync("/assets/textures/earthbump1k.jpg"),
-      );
+    const geographyAbortController = new AbortController();
+    this.resources.addCleanup(() => geographyAbortController.abort());
+    const earthTexturePromise = this.textureLoader
+      .loadAsync("/assets/textures/earthbump1k.jpg")
+      .then((texture) => this.resources.track(texture))
+      .catch(() => null);
+    const boundariesPromise = loadGlobeBoundaries({
+      url: "/data/world-50m.topo.json",
+      radius: EARTH_RADIUS * 1.0025,
+      signal: geographyAbortController.signal,
+      onProgress: this.options.onLoadProgress,
+    }).catch(() => null);
+    const [earthTexture, boundaryData] = await Promise.all([
+      earthTexturePromise,
+      boundariesPromise,
+    ]);
+
+    if (earthTexture) {
       earthTexture.colorSpace = LinearSRGBColorSpace;
       earthTexture.anisotropy = Math.min(
         8,
         renderer.capabilities.getMaxAnisotropy(),
       );
-    } catch {
-      // The procedural material still provides a usable globe without texture.
     }
 
     if (this.disposed) {
@@ -323,9 +374,23 @@ export class GlobeEngine implements GlobeEngineController {
       }),
     );
     const earth = new Mesh(earthGeometry, earthMaterial);
-    earth.rotation.y = -1.94;
+    const earthGroup = new Group();
+    earthGroup.rotation.y = -1.94;
+    earthGroup.add(earth);
+    if (boundaryData) {
+      earthGroup.add(createCountryBoundaries(this.resources, boundaryData));
+      renderer.domElement.dataset.boundarySource = boundaryData.source;
+      renderer.domElement.dataset.countryCount = String(
+        boundaryData.countryCount,
+      );
+      renderer.domElement.dataset.boundarySegments = String(
+        boundaryData.segmentCount,
+      );
+    } else {
+      renderer.domElement.dataset.boundarySource = "unavailable";
+    }
     this.scene.add(
-      earth,
+      earthGroup,
       createOrbitalGrid(this.resources, capabilities.sphereSegments),
       createAtmosphere(this.resources, capabilities),
     );
@@ -340,9 +405,10 @@ export class GlobeEngine implements GlobeEngineController {
 
     this.observeContainer();
     this.resize();
+    this.options.onLoadProgress?.({ stage: "ready", progress: 1 });
     this.options.onReady?.();
     this.publishView();
-    this.startLoop();
+    this.requestRender();
   }
 
   resize() {
@@ -384,38 +450,33 @@ export class GlobeEngine implements GlobeEngineController {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.stopLoop();
     this.scene.clear();
     this.resources.dispose();
     this.renderer = null;
     this.controls = null;
+    this.scheduler = null;
   }
 
-  private readonly animate = () => {
-    this.animationFrame = null;
-    if (this.disposed || !this.renderer || !this.controls) return;
+  private readonly renderFrame = (time: number) => {
+    if (this.disposed || !this.renderer || !this.controls) return false;
+    const frameStartedAt = performance.now();
     const cameraChanged = this.controls.update();
     if (this.needsRender || cameraChanged || this.controls.autoRotate) {
       this.renderer.render(this.scene, this.camera);
+      this.renderCount += 1;
+      this.renderer.domElement.dataset.renderCount = String(this.renderCount);
       this.needsRender = false;
+      this.lastFrameTimeMs = performance.now() - frameStartedAt;
+      this.sampleFrames += 1;
       if (this.recoveringContext) {
         this.recoveringContext = false;
         this.options.onLifecycleChange?.("ready");
       }
     }
-    this.startLoop();
+    const continueRendering = cameraChanged || this.controls.autoRotate;
+    this.publishPerformanceSample(time, continueRendering ? "active" : "idle");
+    return continueRendering;
   };
-
-  private startLoop() {
-    if (this.animationFrame !== null || this.disposed) return;
-    this.animationFrame = requestAnimationFrame(this.animate);
-  }
-
-  private stopLoop() {
-    if (this.animationFrame === null) return;
-    cancelAnimationFrame(this.animationFrame);
-    this.animationFrame = null;
-  }
 
   private observeContainer() {
     if (typeof ResizeObserver === "function") {
@@ -432,26 +493,86 @@ export class GlobeEngine implements GlobeEngineController {
     );
   }
 
+  private observeVisibility() {
+    document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    this.resources.addCleanup(() =>
+      document.removeEventListener(
+        "visibilitychange",
+        this.handleVisibilityChange,
+      ),
+    );
+    this.updateSchedulerSuspension();
+  }
+
   private readonly handleContextLost = (event: Event) => {
     event.preventDefault();
     if (this.disposed) return;
-    this.stopLoop();
+    this.contextLost = true;
+    this.updateSchedulerSuspension();
     this.options.onLifecycleChange?.("context-lost");
   };
 
   private readonly handleContextRestored = () => {
     if (this.disposed || !this.renderer) return;
+    this.contextLost = false;
+    this.updateSchedulerSuspension();
     this.options.onLifecycleChange?.("recovering");
     this.recoveringContext = true;
     this.renderer.resetState();
     this.resize();
     this.requestRender();
-    this.startLoop();
   };
 
   private readonly requestRender = () => {
     this.needsRender = true;
+    this.scheduler?.invalidate();
   };
+
+  private readonly handleVisibilityChange = () => {
+    this.documentHidden = document.hidden;
+    this.updateSchedulerSuspension();
+    if (!this.documentHidden) this.requestRender();
+  };
+
+  private updateSchedulerSuspension() {
+    const suspended = this.documentHidden || this.contextLost;
+    this.scheduler?.setSuspended(suspended);
+    if (suspended) this.publishSuspendedSample();
+  }
+
+  private publishPerformanceSample(
+    time: number,
+    mode: GlobePerformanceSample["mode"],
+  ) {
+    if (!this.options.onPerformanceSample || !this.renderer) return;
+    if (this.sampleStartedAt === 0) this.sampleStartedAt = time;
+    const elapsed = time - this.sampleStartedAt;
+    if (mode === "active" && elapsed < 750) return;
+
+    this.options.onPerformanceSample({
+      mode,
+      framesPerSecond:
+        elapsed > 0 ? Math.round((this.sampleFrames * 1_000) / elapsed) : 0,
+      frameTimeMs: this.lastFrameTimeMs,
+      drawCalls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+      qualityTier: this.qualityTier,
+    });
+    this.sampleStartedAt = time;
+    this.sampleFrames = 0;
+  }
+
+  private publishSuspendedSample() {
+    if (!this.options.onPerformanceSample || !this.renderer) return;
+    this.options.onPerformanceSample({
+      mode: "suspended",
+      framesPerSecond: 0,
+      frameTimeMs: this.lastFrameTimeMs,
+      drawCalls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+      qualityTier: this.qualityTier,
+    });
+  }
 
   private readonly publishView = () => {
     if (!this.options.onViewChange) return;

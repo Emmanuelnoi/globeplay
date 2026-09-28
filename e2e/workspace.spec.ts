@@ -94,6 +94,37 @@ test("recovers a lost WebGL context without creating another canvas", async ({
   await expect(host.locator("canvas.globe-canvas")).toHaveCount(1);
 });
 
+test("renders country boundaries and becomes idle between interactions", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  const host = page.locator(".globe-canvas-host");
+  await expect(host).toHaveAttribute("data-status", "ready", {
+    timeout: 15_000,
+  });
+  const canvas = host.locator("canvas.globe-canvas");
+  await expect(canvas).toHaveAttribute("data-boundary-source", "topojson");
+  await expect(canvas).toHaveAttribute("data-country-count", "241");
+  await expect(canvas).toHaveAttribute("data-boundary-segments", /[1-9]\d{3,}/);
+  await expect(page.locator(".globe-performance")).toHaveCount(0);
+
+  await page.waitForTimeout(300);
+  const idleRenderCount = Number(
+    await canvas.getAttribute("data-render-count"),
+  );
+  await page.waitForTimeout(400);
+  await expect(canvas).toHaveAttribute(
+    "data-render-count",
+    String(idleRenderCount),
+  );
+
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-render-count")))
+    .toBeGreaterThan(idleRenderCount);
+});
+
 test("uses the locked blue theme and compact desktop geometry", async ({
   page,
 }) => {
