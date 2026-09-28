@@ -21,10 +21,10 @@ export const modeContent: Record<WorkspaceMode, ModeContent> = {
     description:
       "Move across the world, inspect country signals, and build meaningful side-by-side comparisons.",
     action: "Search countries",
-    status: "Country interaction arrives with the globe and domain layers.",
+    status: "Select countries on the globe or search by name.",
     icon: Binoculars,
     metric: "239",
-    metricLabel: "country records staged",
+    metricLabel: "country profiles",
   },
   quiz: {
     eyebrow: "Field 02 / Prepared",
@@ -32,10 +32,10 @@ export const modeContent: Record<WorkspaceMode, ModeContent> = {
     description:
       "Practice capitals, flags, facts, and country locations with immediate explanations and review.",
     action: "Preview quiz modes",
-    status: "Four quiz modes are planned for Sprint 5.",
+    status: "Choose a quiz format and difficulty.",
     icon: Gamepad2,
     metric: "04",
-    metricLabel: "learning modes planned",
+    metricLabel: "quiz formats",
   },
   expeditions: {
     eyebrow: "Field 03 / Charted",
@@ -43,10 +43,10 @@ export const modeContent: Record<WorkspaceMode, ModeContent> = {
     description:
       "Follow curated routes through places, stories, comparisons, and short interactive challenges.",
     action: "View expedition map",
-    status: "Five launch journeys are charted for Sprint 7.",
+    status: "Choose a journey to explore its stops.",
     icon: Route,
     metric: "05",
-    metricLabel: "launch routes designed",
+    metricLabel: "curated routes",
   },
   rankings: {
     eyebrow: "Field 04 / Calibrating",
@@ -54,9 +54,9 @@ export const modeContent: Record<WorkspaceMode, ModeContent> = {
     description:
       "Compare verified geography performance across daily, weekly, and all-time fields.",
     action: "View ranking periods",
-    status: "Server-authoritative rankings arrive in Sprint 8.",
+    status: "Compare daily, weekly, and all-time results.",
     icon: Medal,
     metric: "03",
-    metricLabel: "ranking periods defined",
+    metricLabel: "ranking periods",
   },
 };

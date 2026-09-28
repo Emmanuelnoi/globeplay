@@ -1,8 +1,18 @@
-import { Crosshair, MousePointer2, Orbit, ZoomIn } from "lucide-react";
+import {
+  CircleUserRound,
+  Crosshair,
+  MousePointer2,
+  Orbit,
+  ZoomIn,
+} from "lucide-react";
 
 import { Icon } from "@/components/ui/icon";
 
-export function GlobePlaceholder() {
+interface GlobePlaceholderProps {
+  onAccountOpen: () => void;
+}
+
+export function GlobePlaceholder({ onAccountOpen }: GlobePlaceholderProps) {
   return (
     <section className="globe-stage" aria-labelledby="globe-stage-title">
       <div className="stage-heading">
@@ -10,9 +20,19 @@ export function GlobePlaceholder() {
           <p className="eyebrow">Orbital field / 00.00° N</p>
           <h1 id="globe-stage-title">World workspace</h1>
         </div>
-        <div className="stage-status">
-          <span aria-hidden="true" className="status-dot" />
-          <span className="stage-status__label">Shell online</span>
+        <div className="stage-heading__actions">
+          <div className="stage-status">
+            <span aria-hidden="true" className="status-dot" />
+            <span className="stage-status__label">Shell online</span>
+          </div>
+          <button
+            type="button"
+            className="stage-account-action"
+            aria-label="Account"
+            onClick={onAccountOpen}
+          >
+            <Icon icon={CircleUserRound} size={20} />
+          </button>
         </div>
       </div>
 
@@ -20,7 +40,7 @@ export function GlobePlaceholder() {
         <div
           className="globe-visual"
           role="img"
-          aria-label="Globe engine placeholder. Interactive Earth rendering is scheduled for Sprint 2."
+          aria-label="Stylized globe preview centered on Africa and Europe"
         >
           <span className="globe-visual__grid" aria-hidden="true" />
           <span
@@ -58,7 +78,7 @@ export function GlobePlaceholder() {
       <div
         className="globe-controls"
         role="group"
-        aria-label="Globe controls unavailable"
+        aria-label="Globe preview controls"
       >
         <button type="button" disabled aria-label="Rotate globe">
           <Icon icon={Orbit} />
@@ -72,7 +92,7 @@ export function GlobePlaceholder() {
         <button type="button" disabled aria-label="Reset globe view">
           <Icon icon={Crosshair} />
         </button>
-        <span>Engine connects in Sprint 2</span>
+        <span>World view</span>
       </div>
     </section>
   );

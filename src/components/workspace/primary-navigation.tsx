@@ -20,11 +20,15 @@ import { cn } from "@/lib/cn";
 import { modeLabels, type WorkspaceMode } from "@/stores/workspace-store";
 
 const modes = [
-  { id: "explore", icon: Binoculars },
-  { id: "quiz", icon: Gamepad2 },
-  { id: "expeditions", icon: Route },
-  { id: "rankings", icon: Medal },
-] satisfies ReadonlyArray<{ id: WorkspaceMode; icon: typeof Binoculars }>;
+  { id: "explore", icon: Binoculars, shortLabel: "Explore" },
+  { id: "quiz", icon: Gamepad2, shortLabel: "Quiz" },
+  { id: "expeditions", icon: Route, shortLabel: "Expeditions" },
+  { id: "rankings", icon: Medal, shortLabel: "Rankings" },
+] satisfies ReadonlyArray<{
+  id: WorkspaceMode;
+  icon: typeof Binoculars;
+  shortLabel: string;
+}>;
 
 interface PrimaryNavigationProps {
   activeMode: WorkspaceMode;
@@ -48,7 +52,7 @@ export function PrimaryNavigation({
         </Link>
 
         <div className="primary-navigation__modes">
-          {modes.map(({ id, icon }) => (
+          {modes.map(({ id, icon, shortLabel }) => (
             <Tooltip key={id}>
               <TooltipTrigger asChild>
                 <button
@@ -57,12 +61,19 @@ export function PrimaryNavigation({
                     "navigation-item",
                     activeMode === id && "navigation-item--active",
                   )}
+                  aria-label={modeLabels[id]}
                   aria-current={activeMode === id ? "page" : undefined}
                   onClick={() => onModeChange(id)}
                 >
                   <Icon icon={icon} size={20} />
-                  <span className="navigation-item__label">
+                  <span className="navigation-item__label navigation-item__label--full">
                     {modeLabels[id]}
+                  </span>
+                  <span
+                    className="navigation-item__label navigation-item__label--compact"
+                    aria-hidden="true"
+                  >
+                    {shortLabel}
                   </span>
                 </button>
               </TooltipTrigger>

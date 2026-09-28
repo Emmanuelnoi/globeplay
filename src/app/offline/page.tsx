@@ -9,8 +9,8 @@ export default function OfflinePage() {
         <p className="eyebrow">Connection / Offline</p>
         <h1>You are off the grid.</h1>
         <p>
-          The offline product cache arrives with local-first persistence. For
-          now, reconnect and return to the workspace.
+          GlobePlay needs a connection to load this view. Reconnect, then retry
+          the workspace.
         </p>
         <nav>
           <Link href="/">Retry GlobePlay</Link>

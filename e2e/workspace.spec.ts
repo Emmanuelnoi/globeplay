@@ -5,7 +5,7 @@ test("switches modes in place and restores browser history", async ({
   page,
 }) => {
   await page.goto("/");
-  const globe = page.getByRole("img", { name: /globe engine placeholder/i });
+  const globe = page.getByRole("img", { name: /stylized globe preview/i });
   await expect(globe).toBeVisible();
 
   await page.getByRole("button", { name: "Quiz Arcade" }).click();
@@ -32,7 +32,7 @@ test("has no serious or critical automated accessibility violations", async ({
   expect(blockingViolations).toEqual([]);
 });
 
-test("uses the locked blue theme and compact stage heading", async ({
+test("uses the locked blue theme and compact desktop geometry", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -41,13 +41,24 @@ test("uses the locked blue theme and compact stage heading", async ({
   const theme = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement);
     const heading = document.querySelector<HTMLElement>(".stage-heading");
+    const workbench = document.querySelector<HTMLElement>(".mode-workbench");
     return {
       accent: root.getPropertyValue("--gp-accent").trim(),
       headingHeight: heading?.getBoundingClientRect().height,
+      workbenchHeight: workbench?.getBoundingClientRect().height,
+      globeWidth: document
+        .querySelector<HTMLElement>(".globe-visual")
+        ?.getBoundingClientRect().width,
     };
   });
 
-  expect(theme).toEqual({ accent: "#4b8dff", headingHeight: 56 });
+  expect(theme.accent).toBe("#4b8dff");
+  expect(theme.headingHeight).toBe(56);
+  expect(theme.workbenchHeight).toBe(148);
+  expect(theme.globeWidth).toBeGreaterThanOrEqual(570);
+  await expect(
+    page.getByRole("button", { name: "Search countries" }),
+  ).toHaveCSS("background-color", "rgb(75, 141, 255)");
 });
 
 test("keeps the compact stage heading on a narrow viewport", async ({
@@ -61,9 +72,12 @@ test("keeps the compact stage heading on a narrow viewport", async ({
     page.getByRole("heading", { name: "World workspace", level: 1 }),
   ).toBeVisible();
   await expect(page.getByText("Shell online")).toBeAttached();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 });
 
-test("keeps every mode reachable at a 320px viewport", async ({ page }) => {
+test("keeps four primary modes and Account reachable at 320px", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
 
@@ -72,14 +86,52 @@ test("keeps every mode reachable at a 320px viewport", async ({ page }) => {
     "Quiz Arcade",
     "World Expeditions",
     "Rankings",
-    "Account",
   ]) {
-    await expect(page.getByRole("button", { name: label })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: label, exact: true }),
+    ).toBeVisible();
   }
+  await expect(page.locator(".primary-navigation__modes button")).toHaveCount(
+    4,
+  );
+  await expect(
+    page.getByText("World workspace", { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Your progress stays yours." }),
   ).toBeVisible();
+});
+
+test("collapses the workbench per mode and persists the preference", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+
+  await page
+    .getByRole("button", { name: "Collapse Explore & Compare workbench" })
+    .click();
+  await expect(page.locator(".mode-workbench")).toHaveCSS("height", "56px");
+
+  await page.getByRole("button", { name: "Quiz Arcade" }).click();
+  await expect(page.locator(".mode-workbench")).toHaveCSS("height", "148px");
+
+  await page.getByRole("button", { name: "Explore & Compare" }).click();
+  await expect(page.locator(".mode-workbench")).toHaveCSS("height", "56px");
+
+  await page.reload();
+  await expect(page.locator(".mode-workbench")).toHaveCSS("height", "56px");
+  await expect(
+    page.getByRole("button", { name: "Expand Explore & Compare workbench" }),
+  ).toHaveAttribute("aria-expanded", "false");
+});
+
+test("does not expose roadmap language in the workspace", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("body")).not.toContainText(
+    /sprint|planned|staged|engine connects/i,
+  );
 });

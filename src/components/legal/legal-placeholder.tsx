@@ -18,11 +18,10 @@ export function LegalPlaceholder({
         <h1>{title}</h1>
         <p>{summary}</p>
         <div className="legal-notice" role="note">
-          <p className="eyebrow">Not production legal copy</p>
+          <p className="eyebrow">Review notice</p>
           <p>
-            This route is an explicit Sprint 1 placeholder. It must receive
-            product and legal approval after account, analytics, monitoring,
-            retention, export, and deletion behavior is finalized.
+            This information is under review and may change as account,
+            diagnostics, retention, export, and deletion options evolve.
           </p>
         </div>
         <nav aria-label="Legal pages">
