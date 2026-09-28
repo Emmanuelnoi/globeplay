@@ -15,7 +15,7 @@ describe("GlobeWorkspace", () => {
   it("changes modes without replacing the globe stage", async () => {
     render(<GlobeWorkspace initialMode="explore" />);
     const globe = screen.getByRole("img", {
-      name: /stylized globe preview/i,
+      name: /globe loading preview/i,
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Quiz Arcade" }));
@@ -23,7 +23,7 @@ describe("GlobeWorkspace", () => {
     expect(
       await screen.findByRole("heading", { name: "Quiz Arcade" }),
     ).toBeVisible();
-    expect(screen.getByRole("img", { name: /stylized globe preview/i })).toBe(
+    expect(screen.getByRole("img", { name: /globe loading preview/i })).toBe(
       globe,
     );
     expect(window.location.search).toBe("?mode=quiz");

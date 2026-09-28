@@ -10,7 +10,7 @@ import {
 } from "@/stores/workspace-store";
 
 import { AccountDialog } from "./account-dialog";
-import { GlobePlaceholder } from "./globe-placeholder";
+import { GlobeStage } from "./globe-stage";
 import { ModeWorkbench } from "./mode-workbench";
 import { PrimaryNavigation } from "./primary-navigation";
 
@@ -81,7 +81,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
       />
 
       <main id="workspace-content" className="workspace-content" tabIndex={-1}>
-        <GlobePlaceholder onAccountOpen={handleHeaderAccountOpen} />
+        <GlobeStage onAccountOpen={handleHeaderAccountOpen} />
         <ModeWorkbench mode={activeMode} onAction={setAnnouncement} />
       </main>
 
