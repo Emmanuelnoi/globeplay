@@ -10,6 +10,7 @@ test("switches modes in place and restores browser history", async ({
   ).toBeVisible({ timeout: 15_000 });
   const globe = page.getByRole("img", { name: /interactive 3d globe/i });
   await expect(globe).toBeVisible();
+  await expect(page.locator("canvas.globe-canvas")).toHaveCount(1);
 
   await page.getByRole("button", { name: "Quiz Arcade" }).click();
   await expect(
@@ -17,6 +18,7 @@ test("switches modes in place and restores browser history", async ({
   ).toBeVisible();
   await expect(page).toHaveURL(/mode=quiz/);
   await expect(globe).toBeVisible();
+  await expect(page.locator("canvas.globe-canvas")).toHaveCount(1);
 
   await page.goBack();
   await expect(
@@ -60,6 +62,36 @@ test("exposes keyboard-operable globe camera controls", async ({ page }) => {
 
   await page.getByRole("button", { name: "Reset globe view" }).click();
   await expect(altitude).toHaveText(initialAltitude ?? "");
+});
+
+test("recovers a lost WebGL context without creating another canvas", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  const host = page.locator(".globe-canvas-host");
+  await expect(host).toHaveAttribute("data-status", "ready", {
+    timeout: 15_000,
+  });
+  const canvas = host.locator("canvas.globe-canvas");
+  await expect(canvas).toHaveCount(1);
+
+  await canvas.evaluate((element) => {
+    element.dispatchEvent(
+      new Event("webglcontextlost", { bubbles: false, cancelable: true }),
+    );
+  });
+  await expect(host).toHaveAttribute("data-status", "recovering");
+  await expect(page.locator(".stage-status")).toContainText("Restoring globe");
+  await expect(host.locator(".globe-fallback")).toBeVisible();
+
+  await canvas.evaluate((element) => {
+    element.dispatchEvent(new Event("webglcontextrestored"));
+  });
+  await expect(host).toHaveAttribute("data-status", "ready", {
+    timeout: 15_000,
+  });
+  await expect(host.locator("canvas.globe-canvas")).toHaveCount(1);
 });
 
 test("uses the locked blue theme and compact desktop geometry", async ({

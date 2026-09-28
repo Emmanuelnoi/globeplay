@@ -382,6 +382,7 @@ a {
   background: var(--accent);
   box-shadow: 0 0 12px rgba(75, 141, 255, 0.64);
 }
+.status-dot--recovering,
 .status-dot--unavailable,
 .status-dot--error {
   background: var(--warning);
@@ -411,6 +412,7 @@ a {
 }
 .globe-fallback {
   position: absolute;
+  z-index: 2;
   inset: 0;
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--accent) 60%, var(--border));
@@ -542,6 +544,7 @@ a {
 }
 .globe-controls {
   position: absolute;
+  z-index: 3;
   left: 50%;
   bottom: 20px;
   display: flex;

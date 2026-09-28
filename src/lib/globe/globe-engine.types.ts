@@ -7,8 +7,11 @@ export interface GlobeViewSnapshot {
 export interface GlobeEngineOptions {
   reducedMotion: boolean;
   onReady?: () => void;
+  onLifecycleChange?: (state: GlobeLifecycleState) => void;
   onViewChange?: (view: GlobeViewSnapshot) => void;
 }
+
+export type GlobeLifecycleState = "ready" | "context-lost" | "recovering";
 
 export interface GlobeEngineController {
   initialize(): Promise<void>;
