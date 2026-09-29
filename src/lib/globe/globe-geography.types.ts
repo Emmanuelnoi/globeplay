@@ -16,6 +16,7 @@ export interface GlobeBoundaryData {
 export interface GlobePerformanceSample {
   mode: "active" | "idle" | "suspended";
   framesPerSecond: number;
+  lastActiveFramesPerSecond: number;
   frameTimeMs: number;
   drawCalls: number;
   triangles: number;

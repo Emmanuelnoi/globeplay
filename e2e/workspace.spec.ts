@@ -50,6 +50,20 @@ test("exposes keyboard-operable globe camera controls", async ({ page }) => {
   const initialAltitude = await altitude.textContent();
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(altitude).not.toHaveText(initialAltitude ?? "");
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    await page.getByRole("button", { name: "Zoom in" }).click();
+  }
+  const closestAltitude = await altitude.textContent();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(altitude).toHaveText(closestAltitude ?? "");
+  const hostBox = await page.locator(".globe-canvas-host").boundingBox();
+  const closestDistance = Number(closestAltitude?.replace(/\D/g, ""));
+  expect(hostBox).not.toBeNull();
+  if ((hostBox?.width ?? 0) / (hostBox?.height ?? 1) > 1.05) {
+    expect(closestDistance).toBeLessThan(13_600);
+  } else {
+    expect(closestDistance).toBeGreaterThanOrEqual(13_600);
+  }
 
   await page.getByRole("button", { name: "Start globe rotation" }).click();
   await expect(
@@ -64,7 +78,7 @@ test("exposes keyboard-operable globe camera controls", async ({ page }) => {
   await expect(altitude).toHaveText(initialAltitude ?? "");
 });
 
-test("recovers a lost WebGL context without creating another canvas", async ({
+test("survives repeated WebGL recovery without leaking render resources", async ({
   page,
 }) => {
   await page.goto("/");
@@ -75,23 +89,74 @@ test("recovers a lost WebGL context without creating another canvas", async ({
   });
   const canvas = host.locator("canvas.globe-canvas");
   await expect(canvas).toHaveCount(1);
+  await expect(canvas).toHaveAttribute("data-geometry-count", /[1-9]\d*/);
+  const initialGeometryCount = await canvas.getAttribute("data-geometry-count");
+  const initialTextureCount = await canvas.getAttribute("data-texture-count");
 
-  await canvas.evaluate((element) => {
-    element.dispatchEvent(
-      new Event("webglcontextlost", { bubbles: false, cancelable: true }),
+  for (let cycle = 0; cycle < 20; cycle += 1) {
+    await canvas.evaluate((element) => {
+      element.dispatchEvent(
+        new Event("webglcontextlost", { bubbles: false, cancelable: true }),
+      );
+    });
+    await expect(host).toHaveAttribute("data-status", "recovering");
+    await expect(page.locator(".stage-status")).toContainText(
+      "Restoring globe",
     );
-  });
-  await expect(host).toHaveAttribute("data-status", "recovering");
-  await expect(page.locator(".stage-status")).toContainText("Restoring globe");
-  await expect(host.locator(".globe-fallback")).toBeVisible();
+    await expect(host.locator(".globe-fallback")).toBeVisible();
 
-  await canvas.evaluate((element) => {
-    element.dispatchEvent(new Event("webglcontextrestored"));
+    await canvas.evaluate((element) => {
+      element.dispatchEvent(new Event("webglcontextrestored"));
+    });
+    await expect(host).toHaveAttribute("data-status", "ready", {
+      timeout: 15_000,
+    });
+  }
+
+  await expect(host.locator("canvas.globe-canvas")).toHaveCount(1);
+  await expect(canvas).toHaveAttribute(
+    "data-geometry-count",
+    initialGeometryCount ?? "",
+  );
+  await expect(canvas).toHaveAttribute(
+    "data-texture-count",
+    initialTextureCount ?? "",
+  );
+});
+
+test("keeps the globe usable and retries unavailable boundaries", async ({
+  page,
+}) => {
+  let allowBoundaryRequest = false;
+  await page.route("**/data/world-50m.topo.json", async (route) => {
+    if (allowBoundaryRequest) {
+      await route.continue();
+      return;
+    }
+    await route.abort("failed");
   });
-  await expect(host).toHaveAttribute("data-status", "ready", {
+  await page.goto("/");
+
+  const host = page.locator(".globe-canvas-host");
+  await expect(host).toHaveAttribute("data-status", "degraded", {
     timeout: 15_000,
   });
   await expect(host.locator("canvas.globe-canvas")).toHaveCount(1);
+  await expect(page.getByText("Country boundaries unavailable.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
+
+  allowBoundaryRequest = true;
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(host).toHaveAttribute("data-status", "ready", {
+    timeout: 15_000,
+  });
+  await expect(host.locator("canvas.globe-canvas")).toHaveAttribute(
+    "data-boundary-source",
+    "topojson",
+  );
+  await expect(
+    page.getByRole("button", { name: "Retry", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("renders country boundaries and becomes idle between interactions", async ({
@@ -155,6 +220,13 @@ test("uses the locked blue theme and compact desktop geometry", async ({
   await expect(
     page.getByRole("button", { name: "Start globe rotation" }),
   ).toBeEnabled();
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const viewportHeight = await page.evaluate(() => ({
+    inner: window.innerHeight,
+    scroll: document.documentElement.scrollHeight,
+  }));
+  expect(viewportHeight.scroll).toBeLessThanOrEqual(viewportHeight.inner);
 });
 
 test("keeps the compact stage heading on a narrow viewport", async ({
@@ -167,10 +239,13 @@ test("keeps the compact stage heading on a narrow viewport", async ({
   await expect(
     page.getByRole("heading", { name: "World workspace", level: 1 }),
   ).toBeVisible();
-  await expect(
-    page.getByText(/Loading globe|Globe ready|Static view/),
-  ).toBeAttached();
+  await expect(page.locator(".stage-status__label")).toBeAttached();
   await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+  const globeWidth = await page
+    .locator(".globe-canvas-host")
+    .evaluate((element) => element.getBoundingClientRect().width);
+  expect(globeWidth).toBeGreaterThanOrEqual(312);
+  expect(globeWidth).toBeLessThanOrEqual(322);
 });
 
 test("keeps four primary modes and Account reachable at 320px", async ({
@@ -196,11 +271,69 @@ test("keeps four primary modes and Account reachable at 320px", async ({
     page.getByText("World workspace", { exact: true }),
   ).toBeVisible();
 
+  const action = page.getByRole("button", { name: "Search countries" });
+  const navigation = page.locator(".primary-navigation");
+  await expect(action).toBeVisible();
+  const [actionBox, navigationBox] = await Promise.all([
+    action.boundingBox(),
+    navigation.boundingBox(),
+  ]);
+  expect(actionBox).not.toBeNull();
+  expect(navigationBox).not.toBeNull();
+  expect((actionBox?.y ?? 0) + (actionBox?.height ?? 0)).toBeLessThanOrEqual(
+    navigationBox?.y ?? 0,
+  );
+  await action.click();
+  await expect(
+    page.locator('.workspace-shell > [role="status"]'),
+  ).toContainText(/select countries on the globe/i);
+
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Your progress stays yours." }),
   ).toBeVisible();
+});
+
+test("suspends active rendering while the document is hidden", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const canvas = page.locator("canvas.globe-canvas");
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Start globe rotation" }).click();
+
+  const beforeRotation = Number(await canvas.getAttribute("data-render-count"));
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-render-count")))
+    .toBeGreaterThan(beforeRotation);
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(100);
+  const suspendedCount = await canvas.getAttribute("data-render-count");
+  await page.waitForTimeout(300);
+  await expect(canvas).toHaveAttribute(
+    "data-render-count",
+    suspendedCount ?? "",
+  );
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: false,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-render-count")))
+    .toBeGreaterThan(Number(suspendedCount));
+  await page.getByRole("button", { name: "Pause globe rotation" }).click();
 });
 
 test("collapses the workbench per mode and persists the preference", async ({

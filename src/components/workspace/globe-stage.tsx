@@ -13,6 +13,7 @@ import {
 import { Icon } from "@/components/ui/icon";
 import type {
   GlobeEngineController,
+  GlobeGeographyState,
   GlobeViewSnapshot,
 } from "@/lib/globe/globe-engine.types";
 import type {
@@ -24,13 +25,31 @@ interface GlobeStageProps {
   onAccountOpen: () => void;
 }
 
-type GlobeStatus = "loading" | "ready" | "recovering" | "unavailable" | "error";
+type GlobeStatus =
+  "loading" | "ready" | "degraded" | "recovering" | "unavailable" | "error";
 
 const initialView: GlobeViewSnapshot = {
   latitude: 0,
   longitude: 0,
   distance: 6.05,
 };
+
+const loadStageLabels: Record<GlobeLoadProgress["stage"], string> = {
+  fetching: "Downloading country boundaries",
+  parsing: "Parsing country boundaries",
+  building: "Building globe geometry",
+  fallback: "Preparing country boundaries",
+  ready: "Preparing globe",
+};
+
+function formatCoordinate(
+  value: number,
+  positiveDirection: string,
+  negativeDirection: string,
+) {
+  const direction = value >= 0 ? positiveDirection : negativeDirection;
+  return `${Math.abs(value).toFixed(2)}° ${direction}`;
+}
 
 function GlobeFallback({ status }: { status: GlobeStatus }) {
   return (
@@ -66,7 +85,10 @@ function GlobeFallback({ status }: { status: GlobeStatus }) {
 export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GlobeEngineController | null>(null);
+  const geographyStateRef = useRef<GlobeGeographyState>("loading");
   const [status, setStatus] = useState<GlobeStatus>("loading");
+  const [geographyState, setGeographyState] =
+    useState<GlobeGeographyState>("loading");
   const [view, setView] = useState(initialView);
   const [autoRotate, setAutoRotate] = useState(false);
   const [motionAllowed, setMotionAllowed] = useState(true);
@@ -92,12 +114,36 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           onReady: () => {
             if (active) {
               setMotionAllowed(!reducedMotion);
-              setStatus("ready");
+              setStatus(
+                geographyStateRef.current === "unavailable"
+                  ? "degraded"
+                  : "ready",
+              );
+            }
+          },
+          onGeographyState: (nextState) => {
+            if (!active) return;
+            geographyStateRef.current = nextState;
+            setGeographyState(nextState);
+            if (nextState === "ready") {
+              setStatus((current) =>
+                current === "degraded" ? "ready" : current,
+              );
+            } else if (nextState === "unavailable") {
+              setStatus((current) =>
+                current === "ready" ? "degraded" : current,
+              );
             }
           },
           onLifecycleChange: (lifecycleState) => {
             if (!active) return;
-            setStatus(lifecycleState === "ready" ? "ready" : "recovering");
+            setStatus(
+              lifecycleState === "ready"
+                ? geographyStateRef.current === "unavailable"
+                  ? "degraded"
+                  : "ready"
+                : "recovering",
+            );
           },
           onLoadProgress: (progress) => {
             if (active) setLoadProgress(progress);
@@ -145,23 +191,36 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     });
   }, [motionAllowed]);
 
-  const isReady = status === "ready";
+  const isInteractive = status === "ready" || status === "degraded";
+  const isBusy = status === "loading" || status === "recovering";
   const statusLabel =
     status === "ready"
       ? "Globe ready"
-      : status === "loading"
-        ? loadProgress
-          ? `Loading country boundaries ${Math.round(loadProgress.progress * 100)}%`
-          : "Loading globe"
-        : status === "recovering"
-          ? "Restoring globe"
-          : "Static view";
+      : status === "degraded"
+        ? geographyState === "loading"
+          ? "Retrying country boundaries"
+          : "Globe ready · boundaries unavailable"
+        : status === "loading"
+          ? loadProgress
+            ? loadStageLabels[loadProgress.stage]
+            : "Loading globe"
+          : status === "recovering"
+            ? "Restoring globe"
+            : "Static view";
+  const latitudeLabel = formatCoordinate(view.latitude, "N", "S");
+  const longitudeLabel = formatCoordinate(view.longitude, "E", "W");
 
   return (
-    <section className="globe-stage" aria-labelledby="globe-stage-title">
+    <section
+      className="globe-stage"
+      aria-labelledby="globe-stage-title"
+      data-status={status}
+    >
       <div className="stage-heading">
         <div className="stage-heading__identity">
-          <p className="eyebrow">Orbital field / 00.00° N</p>
+          <p className="eyebrow">
+            View orbit / {latitudeLabel} · {longitudeLabel}
+          </p>
           <h1 id="globe-stage-title">World workspace</h1>
         </div>
         <div className="stage-heading__actions">
@@ -186,12 +245,35 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       <div className="globe-viewport">
         <div
           ref={hostRef}
-          className="globe-canvas-host"
+          className="globe-canvas-host globe-canvas-host--wide"
           data-status={status}
-          aria-busy={status === "loading" || status === "recovering"}
+          aria-busy={isBusy}
         >
-          {isReady ? null : <GlobeFallback status={status} />}
+          {isInteractive ? null : <GlobeFallback status={status} />}
         </div>
+
+        {isBusy ? (
+          <p className="globe-load-label" aria-hidden="true">
+            {statusLabel}
+          </p>
+        ) : null}
+
+        {status === "degraded" ? (
+          <div className="globe-degraded" role="status">
+            <span>
+              {geographyState === "loading"
+                ? "Retrying country boundaries…"
+                : "Country boundaries unavailable."}
+            </span>
+            <button
+              type="button"
+              disabled={geographyState === "loading"}
+              onClick={() => void engineRef.current?.retryGeography()}
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
 
         {process.env.NODE_ENV === "development" && performanceSample ? (
           <output
@@ -200,6 +282,11 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           >
             <span>{performanceSample.mode}</span>
             <span>{performanceSample.framesPerSecond} FPS</span>
+            {performanceSample.lastActiveFramesPerSecond > 0 ? (
+              <span>
+                LAST {performanceSample.lastActiveFramesPerSecond} FPS
+              </span>
+            ) : null}
             <span>{performanceSample.frameTimeMs.toFixed(1)} MS</span>
             <span>{performanceSample.drawCalls} CALLS</span>
             <span>{performanceSample.qualityTier}</span>
@@ -212,10 +299,10 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         </p>
 
         <div className="stage-readout stage-readout--left" aria-hidden="true">
-          <span>LAT</span>
-          <strong>{view.latitude.toFixed(3)}</strong>
-          <span>LON</span>
-          <strong>{view.longitude.toFixed(3)}</strong>
+          <span>VIEW LAT</span>
+          <strong>{latitudeLabel}</strong>
+          <span>VIEW LON</span>
+          <strong>{longitudeLabel}</strong>
         </div>
 
         <div className="stage-readout stage-readout--right" aria-hidden="true">
@@ -225,11 +312,13 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           </strong>
           <span>STATE</span>
           <strong>
-            {isReady
+            {status === "ready"
               ? "READY"
-              : status === "recovering"
-                ? "RECOVERING"
-                : "STANDBY"}
+              : status === "degraded"
+                ? "DEGRADED"
+                : status === "recovering"
+                  ? "RECOVERING"
+                  : "STANDBY"}
           </strong>
         </div>
       </div>
@@ -237,7 +326,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       <div className="globe-controls" role="group" aria-label="Globe controls">
         <button
           type="button"
-          disabled={!isReady || !motionAllowed}
+          disabled={!isInteractive || !motionAllowed}
           aria-label={
             !motionAllowed
               ? "Automatic rotation disabled by motion preference"
@@ -252,7 +341,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         </button>
         <button
           type="button"
-          disabled={!isReady}
+          disabled={!isInteractive}
           aria-label="Zoom in"
           onClick={() => engineRef.current?.zoomBy(0.86)}
         >
@@ -260,7 +349,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         </button>
         <button
           type="button"
-          disabled={!isReady}
+          disabled={!isInteractive}
           aria-label="Zoom out"
           onClick={() => engineRef.current?.zoomBy(1.16)}
         >
@@ -268,13 +357,13 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         </button>
         <button
           type="button"
-          disabled={!isReady}
+          disabled={!isInteractive}
           aria-label="Reset globe view"
           onClick={() => engineRef.current?.resetView()}
         >
           <Icon icon={Crosshair} />
         </button>
-        <span>{isReady ? "3D globe" : "Static globe"}</span>
+        <span>{isInteractive ? "3D globe" : "Static globe"}</span>
       </div>
     </section>
   );
