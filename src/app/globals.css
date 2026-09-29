@@ -268,6 +268,7 @@ a {
 .workspace-content {
   grid-column: 2;
   min-width: 0;
+  height: 100dvh;
   min-height: 100dvh;
   display: grid;
   grid-template-rows: minmax(460px, 1fr) auto;
@@ -383,6 +384,7 @@ a {
   box-shadow: 0 0 12px rgba(75, 141, 255, 0.64);
 }
 .status-dot--recovering,
+.status-dot--degraded,
 .status-dot--unavailable,
 .status-dot--error {
   background: var(--warning);
@@ -408,7 +410,7 @@ a {
   height: 100% !important;
   display: block;
   touch-action: none;
-  filter: drop-shadow(0 0 42px rgba(75, 141, 255, 0.2));
+  filter: drop-shadow(0 0 42px rgba(75, 141, 255, 0.16));
 }
 .globe-fallback {
   position: absolute;
@@ -588,6 +590,63 @@ a {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+.globe-load-label {
+  display: none;
+}
+.globe-degraded {
+  position: absolute;
+  z-index: 4;
+  top: 16px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transform: translateX(-50%);
+  border: 1px solid color-mix(in srgb, var(--warning) 38%, var(--border));
+  border-radius: var(--radius-control);
+  background: rgba(7, 17, 39, 0.94);
+  color: var(--muted);
+  padding: 7px 8px 7px 12px;
+  font-size: 0.72rem;
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(12px);
+  white-space: nowrap;
+}
+.globe-degraded button {
+  min-height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-strong);
+  color: var(--foreground);
+  padding: 0 12px;
+  cursor: pointer;
+}
+.globe-degraded button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+.globe-degraded button:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+.globe-performance {
+  position: absolute;
+  z-index: 3;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(2, 6, 23, 0.86);
+  color: var(--subtle);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
 }
 
 .mode-workbench {
@@ -898,6 +957,7 @@ a {
     display: none;
   }
   .workspace-content {
+    height: auto;
     min-height: calc(100dvh - 72px);
     grid-template-rows: minmax(400px, 58dvh) auto;
   }
@@ -934,8 +994,28 @@ a {
     padding: 24px 12px 62px;
   }
   .globe-canvas-host {
-    width: min(76vw, 390px);
+    width: min(82vw, 390px);
     min-width: 230px;
+  }
+  .globe-load-label {
+    position: absolute;
+    z-index: 3;
+    top: 12px;
+    left: 50%;
+    display: block;
+    transform: translateX(-50%);
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .globe-degraded {
+    top: 10px;
+    max-width: calc(100% - 24px);
+    white-space: normal;
   }
   .globe-controls {
     bottom: 12px;
@@ -979,6 +1059,12 @@ a {
   .navigation-item__label--compact {
     display: none;
   }
+  .globe-canvas-host--wide {
+    width: min(calc(100% - 48px), 980px);
+    height: min(64dvh, 58vw, 680px);
+    min-width: 0;
+    aspect-ratio: auto;
+  }
 }
 
 @media (max-width: 439px) {
@@ -1002,12 +1088,42 @@ a {
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 380px) and (min-height: 761px) {
   .mode-workbench {
     grid-template-columns: 1fr;
   }
   .workbench-action {
     justify-items: stretch;
+  }
+}
+
+@media (max-width: 380px) and (max-height: 760px) {
+  .workspace-content {
+    grid-template-rows: 370px auto;
+  }
+  .globe-viewport {
+    min-height: 0;
+    padding: 10px 8px 60px;
+  }
+  .globe-canvas-host {
+    width: min(76vw, 244px);
+    min-width: 220px;
+  }
+  .mode-workbench {
+    grid-template-columns: 1fr auto;
+    gap: 12px 10px;
+    padding: 14px 18px 16px;
+  }
+  .workbench-title-row {
+    margin-top: 4px;
+  }
+  .workbench-copy > p:last-child {
+    margin-top: 6px;
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+  .workbench-action {
+    justify-items: end;
   }
 }
 

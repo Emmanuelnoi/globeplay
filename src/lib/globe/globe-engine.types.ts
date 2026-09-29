@@ -1,3 +1,8 @@
+import type {
+  GlobeLoadProgress,
+  GlobePerformanceSample,
+} from "./globe-geography.types";
+
 export interface GlobeViewSnapshot {
   latitude: number;
   longitude: number;
@@ -7,17 +12,22 @@ export interface GlobeViewSnapshot {
 export interface GlobeEngineOptions {
   reducedMotion: boolean;
   onReady?: () => void;
+  onGeographyState?: (state: GlobeGeographyState) => void;
   onLifecycleChange?: (state: GlobeLifecycleState) => void;
+  onLoadProgress?: (progress: GlobeLoadProgress) => void;
+  onPerformanceSample?: (sample: GlobePerformanceSample) => void;
   onViewChange?: (view: GlobeViewSnapshot) => void;
 }
 
 export type GlobeLifecycleState = "ready" | "context-lost" | "recovering";
+export type GlobeGeographyState = "loading" | "ready" | "unavailable";
 
 export interface GlobeEngineController {
   initialize(): Promise<void>;
   dispose(): void;
   resize(): void;
   resetView(): void;
+  retryGeography(): Promise<void>;
   setAutoRotate(enabled: boolean): void;
   zoomBy(factor: number): void;
 }
