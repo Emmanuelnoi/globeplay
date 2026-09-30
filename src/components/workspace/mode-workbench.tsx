@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   LockKeyhole,
+  Search,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { modeContent } from "./mode-content";
 interface ModeWorkbenchProps {
   mode: WorkspaceMode;
   onAction: (message: string) => void;
+  onSearch: () => void;
 }
 
 const collapseStorageKey = "globeplay-workbench-collapse-v1";
@@ -61,7 +63,11 @@ function subscribeToCollapsedState(onStoreChange: () => void) {
   };
 }
 
-export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
+export function ModeWorkbench({
+  mode,
+  onAction,
+  onSearch,
+}: ModeWorkbenchProps) {
   const content = modeContent[mode];
   const getCollapsedSnapshot = useCallback(
     () => readCollapsedState(mode),
@@ -108,10 +114,16 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
 
       <div id={detailsId} className="workbench-action" hidden={collapsed}>
         <p>
-          <Icon icon={LockKeyhole} size={15} />
+          <Icon icon={mode === "explore" ? Search : LockKeyhole} size={15} />
           {content.status}
         </p>
-        <Button variant="primary" onClick={() => onAction(content.status)}>
+        <Button
+          variant="primary"
+          id={mode === "explore" ? "country-search-trigger" : undefined}
+          onClick={() =>
+            mode === "explore" ? onSearch() : onAction(content.status)
+          }
+        >
           {content.action}
           <Icon icon={ArrowUpRight} size={15} />
         </Button>

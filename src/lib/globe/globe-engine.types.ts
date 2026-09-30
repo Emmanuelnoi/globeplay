@@ -17,6 +17,9 @@ export interface GlobeEngineOptions {
   onLoadProgress?: (progress: GlobeLoadProgress) => void;
   onPerformanceSample?: (sample: GlobePerformanceSample) => void;
   onViewChange?: (view: GlobeViewSnapshot) => void;
+  onCountrySelect?: (countryId: string | null) => void;
+  onCountryHover?: (countryId: string | null) => void;
+  onAutoRotateChange?: (enabled: boolean) => void;
 }
 
 export type GlobeLifecycleState = "ready" | "context-lost" | "recovering";
@@ -30,6 +33,9 @@ export interface GlobeEngineController {
   retryGeography(): Promise<void>;
   setAutoRotate(enabled: boolean): void;
   zoomBy(factor: number): void;
+  setSelectedCountry(countryId: string | null): void;
+  focusCountry(countryId: string): void;
+  setCountryInteractionEnabled(enabled: boolean): void;
 }
 
 export class WebGLUnavailableError extends Error {

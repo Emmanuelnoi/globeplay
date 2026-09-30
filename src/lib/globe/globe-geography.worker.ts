@@ -34,6 +34,7 @@ worker.onmessage = async (event: MessageEvent<GeographyWorkerRequest>) => {
         countryCount: result.countryCount,
         segmentCount: result.segmentCount,
         source: result.source,
+        countries: result.countries,
       },
       [positions],
     );

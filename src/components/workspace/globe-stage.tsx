@@ -20,6 +20,10 @@ import type {
   GlobeLoadProgress,
   GlobePerformanceSample,
 } from "@/lib/globe/globe-geography.types";
+import { getCountryById } from "@/lib/countries/country-catalog";
+import { useCountryStore } from "@/stores/country-store";
+import { useWorkspaceStore } from "@/stores/workspace-store";
+import { CountryFactsDialog, CountryPreview } from "./country-facts";
 
 interface GlobeStageProps {
   onAccountOpen: () => void;
@@ -97,6 +101,13 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   );
   const [performanceSample, setPerformanceSample] =
     useState<GlobePerformanceSample | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [factsOpen, setFactsOpen] = useState(false);
+  const selectedId = useCountryStore((state) => state.selectedCountryId);
+  const focusVersion = useCountryStore((state) => state.focusVersion);
+  const activeMode = useWorkspaceStore((state) => state.activeMode);
+  const focusedVersionRef = useRef(0);
+  const hoveredCountry = hoveredId ? getCountryById(hoveredId) : undefined;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -157,6 +168,16 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           onViewChange: (nextView) => {
             if (active) setView(nextView);
           },
+          onCountrySelect: (id) => {
+            if (!active) return;
+            useCountryStore.getState().selectCountry(id);
+          },
+          onCountryHover: (id) => {
+            if (active) setHoveredId(id);
+          },
+          onAutoRotateChange: (enabled) => {
+            if (active) setAutoRotate(enabled);
+          },
         });
         engineRef.current = engine;
 
@@ -182,14 +203,25 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     };
   }, []);
 
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || (status !== "ready" && status !== "degraded")) return;
+    engine.setCountryInteractionEnabled(activeMode === "explore");
+    engine.setSelectedCountry(activeMode === "explore" ? selectedId : null);
+    if (
+      activeMode === "explore" &&
+      selectedId &&
+      focusedVersionRef.current !== focusVersion
+    ) {
+      focusedVersionRef.current = focusVersion;
+      engine.focusCountry(selectedId);
+    }
+  }, [selectedId, focusVersion, activeMode, status]);
+
   const toggleRotation = useCallback(() => {
     if (!motionAllowed) return;
-    setAutoRotate((current) => {
-      const next = !current;
-      engineRef.current?.setAutoRotate(next);
-      return next;
-    });
-  }, [motionAllowed]);
+    engineRef.current?.setAutoRotate(!autoRotate);
+  }, [autoRotate, motionAllowed]);
 
   const isInteractive = status === "ready" || status === "degraded";
   const isBusy = status === "loading" || status === "recovering";
@@ -295,8 +327,17 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
 
         <p id="globe-instructions" className="sr-only">
           Drag to rotate and use the globe controls to zoom or reset the view.
-          Country selection becomes available in Explore and Compare.
+          Click or tap a country in Explore and Compare to inspect it. Use
+          Search countries for the keyboard and non-WebGL alternative.
         </p>
+        {activeMode === "explore" && hoveredCountry ? (
+          <div className="globe-country-tooltip" role="tooltip">
+            {hoveredCountry.name}
+          </div>
+        ) : null}
+        {activeMode === "explore" ? (
+          <CountryPreview onDetails={() => setFactsOpen(true)} />
+        ) : null}
 
         <div className="stage-readout stage-readout--left" aria-hidden="true">
           <span>VIEW LAT</span>
@@ -365,6 +406,10 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         </button>
         <span>{isInteractive ? "3D globe" : "Static globe"}</span>
       </div>
+      <CountryFactsDialog
+        open={factsOpen && activeMode === "explore"}
+        onOpenChange={setFactsOpen}
+      />
     </section>
   );
 }

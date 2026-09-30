@@ -25,6 +25,11 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { getCountryById } from "@/lib/countries/country-catalog";
+import {
+  countryPosition,
+  GlobeCountryInteraction,
+} from "./globe-country-interaction";
 
 import {
   detectGlobeCapabilities,
@@ -256,6 +261,7 @@ export class GlobeEngine implements GlobeEngineController {
   private lastFrameTimeMs = 0;
   private lastActiveFramesPerSecond = 0;
   private qualityTier = "unknown";
+  private countryInteraction: GlobeCountryInteraction | null = null;
 
   constructor(
     private readonly container: HTMLElement,
@@ -301,7 +307,7 @@ export class GlobeEngine implements GlobeEngineController {
     renderer.domElement.setAttribute("role", "img");
     renderer.domElement.setAttribute(
       "aria-label",
-      "Interactive 3D globe centered on Africa and Europe",
+      "Interactive 3D globe. Select a country or use search to inspect its facts.",
     );
     renderer.domElement.setAttribute("aria-describedby", "globe-instructions");
     renderer.domElement.dataset.qualityTier = capabilities.tier;
@@ -406,7 +412,7 @@ export class GlobeEngine implements GlobeEngineController {
         bumpScale: 0.055,
         color: 0x6683b8,
         emissive: 0x07152b,
-        emissiveIntensity: 0.34,
+        emissiveIntensity: 0.42,
         roughness: 0.84,
         metalness: 0.02,
       }),
@@ -416,6 +422,16 @@ export class GlobeEngine implements GlobeEngineController {
     this.earthGroup = earthGroup;
     earthGroup.rotation.y = -1.94;
     earthGroup.add(earth);
+    this.countryInteraction = new GlobeCountryInteraction({
+      canvas: renderer.domElement,
+      camera: this.camera,
+      earth,
+      group: earthGroup,
+      resources: this.resources,
+      invalidate: this.requestRender,
+      onSelect: this.options.onCountrySelect,
+      onHover: this.options.onCountryHover,
+    });
     if (boundaryData) {
       this.attachCountryBoundaries(boundaryData);
       this.options.onGeographyState?.("ready");
@@ -429,8 +445,9 @@ export class GlobeEngine implements GlobeEngineController {
       createAtmosphere(this.resources, capabilities),
     );
 
-    this.scene.add(new AmbientLight(0xaab8cf, 0.9));
-    const sunlight = new DirectionalLight(0xdce8ff, 2.9);
+    // Uniform fill keeps geography readable on the side facing away from the sun.
+    this.scene.add(new AmbientLight(0xaab8cf, 5));
+    const sunlight = new DirectionalLight(0xdce8ff, 2.6);
     sunlight.position.set(-4, 3.5, 5);
     this.scene.add(sunlight);
     const rimLight = new DirectionalLight(0x2563eb, 1);
@@ -470,6 +487,7 @@ export class GlobeEngine implements GlobeEngineController {
   setAutoRotate(enabled: boolean) {
     if (!this.controls) return;
     this.controls.autoRotate = enabled && !this.options.reducedMotion;
+    this.options.onAutoRotateChange?.(this.controls.autoRotate);
     this.requestRender();
   }
 
@@ -491,6 +509,41 @@ export class GlobeEngine implements GlobeEngineController {
     this.controls.target.set(0, 0, 0);
     this.controls.update();
     this.publishView();
+  }
+
+  setSelectedCountry(countryId: string | null) {
+    this.countryInteraction?.setSelectedCountry(countryId);
+  }
+
+  setCountryInteractionEnabled(enabled: boolean) {
+    this.countryInteraction?.setEnabled(enabled && !this.contextLost);
+  }
+
+  focusCountry(countryId: string) {
+    const country = getCountryById(countryId);
+    if (!country || !this.earthGroup || !this.controls) return;
+    this.controls.autoRotate = false;
+    this.options.onAutoRotateChange?.(false);
+    // Flush an unfinished drag before placing the camera at the requested country.
+    const damping = this.controls.enableDamping;
+    this.controls.enableDamping = false;
+    this.controls.update();
+    this.earthGroup.updateMatrixWorld(true);
+    const distance = Math.max(
+      this.controls.minDistance,
+      this.camera.position.length(),
+    );
+    this.camera.position.copy(
+      this.earthGroup
+        .localToWorld(countryPosition(country.latitude, country.longitude))
+        .normalize()
+        .multiplyScalar(distance),
+    );
+    this.controls.target.set(0, 0, 0);
+    this.controls.update();
+    this.controls.enableDamping = damping;
+    this.publishView();
+    this.requestRender();
   }
 
   async retryGeography() {
@@ -526,6 +579,7 @@ export class GlobeEngine implements GlobeEngineController {
     this.scheduler = null;
     this.earthGroup = null;
     this.capabilities = null;
+    this.countryInteraction = null;
     this.geographyAbortController = null;
   }
 
@@ -599,6 +653,7 @@ export class GlobeEngine implements GlobeEngineController {
     this.earthGroup.add(
       createCountryBoundaries(this.resources, boundaryData, this.capabilities),
     );
+    this.countryInteraction?.setGeometry(boundaryData.countries);
     this.renderer.domElement.dataset.boundarySource = boundaryData.source;
     this.renderer.domElement.dataset.countryCount = String(
       boundaryData.countryCount,
@@ -623,6 +678,7 @@ export class GlobeEngine implements GlobeEngineController {
     event.preventDefault();
     if (this.disposed) return;
     this.contextLost = true;
+    this.countryInteraction?.setEnabled(false);
     this.updateSchedulerSuspension();
     this.options.onLifecycleChange?.("context-lost");
   };

@@ -88,6 +88,7 @@ export async function loadGlobeBoundaries(
           countryCount: message.countryCount,
           segmentCount: message.segmentCount,
           source: message.source,
+          countries: message.countries,
         });
       };
 
