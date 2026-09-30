@@ -12,6 +12,7 @@ import {
   searchCountries,
 } from "@/lib/countries/country-catalog";
 import { useCountryStore } from "@/stores/country-store";
+import { useComparisonStore } from "@/stores/comparison-store";
 
 export function CountrySearchDialog({
   open,
@@ -39,7 +40,8 @@ export function CountrySearchDialog({
   function choose(index: number) {
     const country = results[index];
     if (!country) return;
-    selectCountry(country.id, true);
+    selectCountry(country.id, true, "search");
+    useComparisonStore.getState().addCountry(country.id);
     onOpenChange(false);
   }
 
@@ -59,7 +61,7 @@ export function CountrySearchDialog({
         <DialogTitle className="dialog-title">Search countries</DialogTitle>
         <DialogDescription id={hintId} className="dialog-description">
           Search by country, capital, alias, or ISO code. Use arrow keys and
-          Enter to select.
+          Enter to select and add to comparison (up to five countries).
         </DialogDescription>
         <label className="country-search-label" htmlFor={`${listId}-input`}>
           Country or capital

@@ -48,6 +48,7 @@ export class GlobeCountryInteraction {
   private readonly pointer = new Vector2();
   private index = new GlobeCountryIndex([]);
   private selectedId: string | null = null;
+  private comparedIds: string[] = [];
   private hoveredId: string | null = null;
   private enabled = true;
   private frame = 0;
@@ -55,6 +56,8 @@ export class GlobeCountryInteraction {
   private dragged = false;
   private selectedLine: LineSegments;
   private hoveredLine: LineSegments;
+  private comparedLine: LineSegments;
+  private comparisonMarkers: Mesh[];
   private marker: Mesh;
 
   constructor(private readonly options: Options) {
@@ -72,12 +75,30 @@ export class GlobeCountryInteraction {
       );
     this.selectedLine = createLine(0x4b8dff);
     this.hoveredLine = createLine(0x79a9ff);
+    this.comparedLine = createLine(0x4b8dff);
+    const markerGeometry = options.resources.track(
+      new SphereGeometry(0.024, 12, 8),
+    );
+    const markerMaterial = options.resources.track(
+      new MeshBasicMaterial({ color: 0x79a9ff }),
+    );
+    this.comparisonMarkers = Array.from({ length: 5 }, () => {
+      const marker = new Mesh(markerGeometry, markerMaterial);
+      marker.visible = false;
+      return marker;
+    });
     this.marker = new Mesh(
       options.resources.track(new SphereGeometry(0.035, 12, 8)),
       options.resources.track(new MeshBasicMaterial({ color: 0x4b8dff })),
     );
     this.marker.visible = false;
-    options.group.add(this.selectedLine, this.hoveredLine, this.marker);
+    options.group.add(
+      this.selectedLine,
+      this.hoveredLine,
+      this.comparedLine,
+      this.marker,
+      ...this.comparisonMarkers,
+    );
     for (const [type, listener] of [
       ["pointerdown", this.onPointerDown],
       ["pointermove", this.onPointerMove],
@@ -114,15 +135,23 @@ export class GlobeCountryInteraction {
       );
       capacity = Math.max(capacity, count);
     }
-    for (const line of [this.selectedLine, this.hoveredLine]) {
+    for (const line of [
+      this.selectedLine,
+      this.hoveredLine,
+      this.comparedLine,
+    ]) {
       line.geometry.setAttribute(
         "position",
-        new Float32BufferAttribute(new Float32Array(capacity), 3),
+        new Float32BufferAttribute(
+          new Float32Array(capacity * (line === this.comparedLine ? 5 : 1)),
+          3,
+        ),
       );
       line.geometry.setDrawRange(0, 0);
       line.frustumCulled = false;
     }
     this.setSelectedCountry(this.selectedId);
+    this.setComparedCountries(this.comparedIds);
   }
 
   setEnabled(enabled: boolean) {
@@ -133,7 +162,10 @@ export class GlobeCountryInteraction {
   setSelectedCountry(id: string | null) {
     const country = id ? getCountryById(id) : undefined;
     this.selectedId = country?.id ?? null;
-    this.drawOutline(this.selectedLine, this.selectedId);
+    this.drawOutline(
+      this.selectedLine,
+      this.selectedId ? [this.selectedId] : [],
+    );
     this.marker.visible = Boolean(country);
     if (country)
       this.marker.position.copy(
@@ -143,11 +175,30 @@ export class GlobeCountryInteraction {
     this.options.invalidate();
   }
 
-  private drawOutline(line: LineSegments, id: string | null) {
+  setComparedCountries(ids: readonly string[]) {
+    this.comparedIds = [
+      ...new Set(ids.filter((id) => Boolean(getCountryById(id)))),
+    ].slice(0, 5);
+    this.drawOutline(this.comparedLine, this.comparedIds);
+    this.comparisonMarkers.forEach((marker, i) => {
+      const country = getCountryById(this.comparedIds[i] ?? "");
+      marker.visible = Boolean(country);
+      if (country)
+        marker.position.copy(
+          countryPosition(country.latitude, country.longitude, 2.028),
+        );
+    });
+    this.options.canvas.dataset.comparedCountries = this.comparedIds.join(",");
+    this.options.invalidate();
+  }
+
+  private drawOutline(line: LineSegments, ids: readonly string[]) {
     const attribute = line.geometry.getAttribute("position");
     if (!attribute) return;
     let index = 0;
-    for (const country of id ? (this.index.geometryById.get(id) ?? []) : []) {
+    for (const country of ids.flatMap(
+      (id) => this.index.geometryById.get(id) ?? [],
+    )) {
       for (const polygon of country.polygons)
         for (const ring of polygon) {
           for (let i = 1; i < ring.length; i++) {
@@ -188,7 +239,10 @@ export class GlobeCountryInteraction {
   private setHover(id: string | null) {
     if (id === this.hoveredId) return;
     this.hoveredId = id;
-    this.drawOutline(this.hoveredLine, id === this.selectedId ? null : id);
+    this.drawOutline(
+      this.hoveredLine,
+      id && id !== this.selectedId ? [id] : [],
+    );
     this.options.canvas.style.cursor = id ? "pointer" : "grab";
     this.options.onHover?.(id);
     this.options.invalidate();

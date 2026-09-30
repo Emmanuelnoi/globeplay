@@ -1,8 +1,9 @@
 # GlobePlay
 
 GlobePlay is a local-first geography learning product built with Next.js and
-React. Sprint 1 delivers the secure, accessible workspace and design-system
-foundation that the persistent Three.js globe engine will join in Sprint 2.
+React, with a persistent Three.js globe, accessible country search, and
+shareable country comparisons. The workspace follows the locked dark-blue
+Nocturne design system.
 
 ## Requirements
 
@@ -65,6 +66,18 @@ Deployment operations are documented in the
   disabled until configured.
 - Vitest component contracts plus Playwright desktop/mobile and axe smoke tests.
 
-The CSS-rendered globe is intentionally a placeholder. Rendering, lifecycle,
-context recovery, and no-WebGL behavior belong to Sprint 2 and must stay behind
-the framework-neutral `GlobeEngine` boundary defined in the master plan.
+## Globe and country interaction
+
+- Imperative `GlobeEngine` owns rendering, demand scheduling, geography loading,
+  context recovery, and disposal; React owns serializable UI intent.
+- Country search, facts, and comparisons work without WebGL. A shared canonical
+  catalog normalizes geography identities and search aliases.
+- Compare up to five countries, sort nullable indicators, and share URL state:
+  `/?compare=FR,JP&country=FR&sort=population&direction=desc`.
+- Comparison changes reuse outline buffers and pooled markers, not the canvas.
+  Discovery hooks deduplicate canonical IDs in memory; persistence is Sprint 4.
+- Packaged country indicators are not live data. Missing values display
+  “Not available,” never zero.
+
+The picking benchmark and decision are documented in
+[ADR 0002](./docs/decisions/adr-0002-country-picking.md).

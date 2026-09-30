@@ -515,6 +515,10 @@ export class GlobeEngine implements GlobeEngineController {
     this.countryInteraction?.setSelectedCountry(countryId);
   }
 
+  setComparedCountries(countryIds: readonly string[]) {
+    this.countryInteraction?.setComparedCountries(countryIds);
+  }
+
   setCountryInteractionEnabled(enabled: boolean) {
     this.countryInteraction?.setEnabled(enabled && !this.contextLost);
   }

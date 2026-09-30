@@ -15,6 +15,7 @@ import { cn } from "@/lib/cn";
 import type { WorkspaceMode } from "@/stores/workspace-store";
 
 import { modeContent } from "./mode-content";
+import { ComparisonSummary } from "./country-comparison";
 
 interface ModeWorkbenchProps {
   mode: WorkspaceMode;
@@ -103,13 +104,26 @@ export function ModeWorkbench({
       </div>
 
       <div
-        className="workbench-metric"
+        className={cn(
+          "workbench-metric",
+          mode === "explore" && "workbench-comparison",
+        )}
         id={metricId}
-        aria-label={`${content.metric} ${content.metricLabel}`}
+        aria-label={
+          mode === "explore"
+            ? "Country comparison controls"
+            : `${content.metric} ${content.metricLabel}`
+        }
         hidden={collapsed}
       >
-        <strong>{content.metric}</strong>
-        <span>{content.metricLabel}</span>
+        {mode === "explore" ? (
+          <ComparisonSummary />
+        ) : (
+          <>
+            <strong>{content.metric}</strong>
+            <span>{content.metricLabel}</span>
+          </>
+        )}
       </div>
 
       <div id={detailsId} className="workbench-action" hidden={collapsed}>
@@ -119,12 +133,24 @@ export function ModeWorkbench({
         </p>
         <Button
           variant="primary"
+          aria-label={content.action}
           id={mode === "explore" ? "country-search-trigger" : undefined}
           onClick={() =>
             mode === "explore" ? onSearch() : onAction(content.status)
           }
         >
-          {content.action}
+          <span
+            className={
+              mode === "explore" ? "comparison-label--wide" : undefined
+            }
+          >
+            {content.action}
+          </span>
+          {mode === "explore" ? (
+            <span className="comparison-label--compact" aria-hidden="true">
+              Search
+            </span>
+          ) : null}
           <Icon icon={ArrowUpRight} size={15} />
         </Button>
       </div>

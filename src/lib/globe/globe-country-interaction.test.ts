@@ -105,6 +105,8 @@ describe("globe interaction", () => {
     pointer("pointerup");
     expect(onSelect).not.toHaveBeenCalled();
     for (let i = 0; i < 20; i++) {
+      interaction.setComparedCountries(["USA", "FRA", "USA", "invalid"]);
+      interaction.setComparedCountries([]);
       interaction.setSelectedCountry("USA");
       interaction.setSelectedCountry(null);
     }
@@ -112,6 +114,8 @@ describe("globe interaction", () => {
     expect(canvas.dataset.selectedCountry).toBe("");
     interaction.setSelectedCountry("USA");
     expect(canvas.dataset.selectedCountry).toBe("USA");
+    interaction.setComparedCountries(["USA", "FRA", "USA", "invalid"]);
+    expect(canvas.dataset.comparedCountries).toBe("USA,FRA");
   });
   it("uses the same spherical orientation as the country boundary layer", () => {
     expect(countryPosition(0, 0).toArray()).toEqual([2, 0, -0]);
