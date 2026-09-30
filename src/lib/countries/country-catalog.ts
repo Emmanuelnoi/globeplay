@@ -4,6 +4,7 @@ import { COUNTRY_IDENTITIES } from "./country-identities";
 
 export interface Country extends Omit<CountryDataRecord, "timezones"> {
   readonly alpha2: string;
+  readonly numericCode?: string;
   readonly aliases: readonly string[];
   readonly timezones: readonly string[];
 }
@@ -35,13 +36,20 @@ const countries = COUNTRY_IDENTITIES.map((identity): Country => {
     id: identity.id,
     code: identity.id,
     alpha2: identity.alpha2,
+    ...("numericCode" in identity ? { numericCode: identity.numericCode } : {}),
     aliases: Object.freeze([...identity.aliases]),
     timezones: Object.freeze([...source.timezones]),
   });
   byId.set(country.id, country);
   const keys = [
     ...new Set(
-      [country.id, country.alpha2, country.name, ...country.aliases]
+      [
+        country.id,
+        country.alpha2,
+        country.numericCode ?? "",
+        country.name,
+        ...country.aliases,
+      ]
         .map(normalizeCountryQuery)
         .filter(Boolean),
     ),

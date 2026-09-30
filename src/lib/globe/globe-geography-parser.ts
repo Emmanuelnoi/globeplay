@@ -1,4 +1,5 @@
 import type { GlobeBoundaryData } from "./globe-geography.types";
+import { parseCountryGeometry } from "./globe-country-geometry";
 
 type Position = [number, number];
 
@@ -119,6 +120,7 @@ function parseTopology(
     countryCount,
     segmentCount: positions.length / 6,
     source: "topojson",
+    countries: parseCountryGeometry(payload),
   };
 }
 
@@ -149,6 +151,7 @@ function parseGeoJson(
     countryCount: payload.features.length,
     segmentCount: positions.length / 6,
     source: "geojson",
+    countries: parseCountryGeometry(payload),
   };
 }
 

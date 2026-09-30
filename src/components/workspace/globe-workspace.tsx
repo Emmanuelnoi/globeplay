@@ -13,6 +13,7 @@ import { AccountDialog } from "./account-dialog";
 import { GlobeStage } from "./globe-stage";
 import { ModeWorkbench } from "./mode-workbench";
 import { PrimaryNavigation } from "./primary-navigation";
+import { CountrySearchDialog } from "./country-search-dialog";
 
 interface GlobeWorkspaceProps {
   initialMode: WorkspaceMode;
@@ -24,6 +25,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   const setActiveMode = useWorkspaceStore((state) => state.setActiveMode);
   const setAnnouncement = useWorkspaceStore((state) => state.setAnnouncement);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     setActiveMode(initialMode);
@@ -82,7 +84,11 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
 
       <main id="workspace-content" className="workspace-content" tabIndex={-1}>
         <GlobeStage onAccountOpen={handleHeaderAccountOpen} />
-        <ModeWorkbench mode={activeMode} onAction={setAnnouncement} />
+        <ModeWorkbench
+          mode={activeMode}
+          onAction={setAnnouncement}
+          onSearch={() => setSearchOpen(true)}
+        />
       </main>
 
       <p
@@ -95,6 +101,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
       </p>
 
       <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
+      <CountrySearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   );
 }

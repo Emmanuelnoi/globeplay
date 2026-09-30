@@ -11,6 +11,14 @@ export interface GlobeBoundaryData {
   countryCount: number;
   segmentCount: number;
   source: "topojson" | "geojson";
+  countries: GlobeCountryGeometry[];
+}
+
+export type GlobePosition = [longitude: number, latitude: number];
+export interface GlobeCountryGeometry {
+  name: string;
+  identity?: string;
+  polygons: GlobePosition[][][];
 }
 
 export interface GlobePerformanceSample {

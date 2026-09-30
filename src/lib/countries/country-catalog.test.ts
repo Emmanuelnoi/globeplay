@@ -24,6 +24,8 @@ describe("canonical country catalog", () => {
       expect(getCountryById(country.id)).toBe(country);
       expect(resolveCountry(country.id)).toBe(country);
       expect(resolveCountry(country.alpha2)).toBe(country);
+      if (country.numericCode)
+        expect(resolveCountry(country.numericCode)).toBe(country);
       expect(resolveCountry(country.name)).toBe(country);
       expect(country.latitude).toBeGreaterThanOrEqual(-90);
       expect(country.latitude).toBeLessThanOrEqual(90);
@@ -95,6 +97,7 @@ describe("canonical country catalog", () => {
         id: country.id,
         code: country.id,
         alpha2: country.alpha2,
+        ...(country.numericCode ? { numericCode: country.numericCode } : {}),
         aliases: country.aliases,
       });
       expect(Object.isFrozen(country)).toBe(true);

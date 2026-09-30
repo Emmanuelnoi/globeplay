@@ -285,8 +285,11 @@ test("keeps four primary modes and Account reachable at 320px", async ({
   );
   await action.click();
   await expect(
-    page.locator('.workspace-shell > [role="status"]'),
-  ).toContainText(/select countries on the globe/i);
+    page.getByRole("dialog", { name: "Search countries" }),
+  ).toBeVisible();
+  await expect(page.getByRole("combobox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(action).toBeFocused();
 
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
