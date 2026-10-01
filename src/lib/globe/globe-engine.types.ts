@@ -34,6 +34,7 @@ export interface GlobeEngineController {
   setAutoRotate(enabled: boolean): void;
   zoomBy(factor: number): void;
   setSelectedCountry(countryId: string | null): void;
+  setComparedCountries(countryIds: readonly string[]): void;
   focusCountry(countryId: string): void;
   setCountryInteractionEnabled(enabled: boolean): void;
 }

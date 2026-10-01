@@ -24,6 +24,7 @@ import { getCountryById } from "@/lib/countries/country-catalog";
 import { useCountryStore } from "@/stores/country-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { CountryFactsDialog, CountryPreview } from "./country-facts";
+import { useComparisonStore } from "@/stores/comparison-store";
 
 interface GlobeStageProps {
   onAccountOpen: () => void;
@@ -104,6 +105,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [factsOpen, setFactsOpen] = useState(false);
   const selectedId = useCountryStore((state) => state.selectedCountryId);
+  const comparedIds = useComparisonStore((state) => state.countryIds);
   const focusVersion = useCountryStore((state) => state.focusVersion);
   const activeMode = useWorkspaceStore((state) => state.activeMode);
   const focusedVersionRef = useRef(0);
@@ -217,6 +219,13 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       engine.focusCountry(selectedId);
     }
   }, [selectedId, focusVersion, activeMode, status]);
+
+  useEffect(() => {
+    if (status === "ready" || status === "degraded")
+      engineRef.current?.setComparedCountries(
+        activeMode === "explore" ? comparedIds : [],
+      );
+  }, [comparedIds, activeMode, status]);
 
   const toggleRotation = useCallback(() => {
     if (!motionAllowed) return;

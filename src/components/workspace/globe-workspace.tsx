@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import { captureProductEvent } from "@/lib/observability";
 import {
-  parseWorkspaceMode,
   type WorkspaceMode,
   useWorkspaceStore,
 } from "@/stores/workspace-store";
@@ -14,6 +13,7 @@ import { GlobeStage } from "./globe-stage";
 import { ModeWorkbench } from "./mode-workbench";
 import { PrimaryNavigation } from "./primary-navigation";
 import { CountrySearchDialog } from "./country-search-dialog";
+import { useComparisonUrl } from "./use-comparison-url";
 
 interface GlobeWorkspaceProps {
   initialMode: WorkspaceMode;
@@ -26,22 +26,11 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   const setAnnouncement = useWorkspaceStore((state) => state.setAnnouncement);
   const [accountOpen, setAccountOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  useComparisonUrl();
 
   useEffect(() => {
     setActiveMode(initialMode);
   }, [initialMode, setActiveMode]);
-
-  useEffect(() => {
-    const handlePopState = () => {
-      const mode = parseWorkspaceMode(
-        new URL(window.location.href).searchParams.get("mode"),
-      );
-      setActiveMode(mode);
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [setActiveMode]);
 
   const handleModeChange = useCallback(
     (mode: WorkspaceMode) => {

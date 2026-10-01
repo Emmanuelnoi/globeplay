@@ -1,5 +1,121 @@
 @import "tailwindcss";
 
+.comparison-summary > button {
+  width: 100%;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.comparison-label--compact {
+  display: none;
+}
+.comparison-summary > button > span {
+  color: var(--foreground);
+  font: inherit;
+  letter-spacing: 0;
+  margin: 0;
+  text-transform: none;
+}
+.comparison-summary p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.country-dialog.comparison-dialog {
+  width: min(70rem, calc(100% - 2rem));
+}
+.comparison-scroll {
+  overflow-x: auto;
+  margin-block: 20px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.comparison-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.comparison-table th,
+.comparison-table td {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.comparison-table th {
+  font-weight: 600;
+}
+.comparison-table th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--surface-strong);
+  min-width: 170px;
+  z-index: 1;
+}
+.comparison-table th button {
+  min-height: 44px;
+  text-align: left;
+  color: var(--accent);
+}
+.comparison-table th span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.comparison-table td {
+  font-family: var(--font-mono);
+}
+.comparison-replace {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+}
+.comparison-replace > div,
+.comparison-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-block: 12px;
+}
+.comparison-empty {
+  padding-block: 24px;
+}
+.comparison-summary > button {
+  white-space: normal;
+  height: auto;
+  padding-block: 8px;
+}
+@media (max-width: 439px) {
+  .mode-workbench[data-mode="explore"] .workbench-comparison,
+  .mode-workbench[data-mode="explore"] .workbench-action {
+    grid-column: auto;
+    width: 100%;
+    min-width: 0;
+  }
+  .mode-workbench[data-mode="explore"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .comparison-label--wide {
+    display: none;
+  }
+  .comparison-label--compact {
+    display: inline;
+  }
+  .comparison-summary .comparison-label--compact {
+    color: var(--foreground);
+    font: inherit;
+    letter-spacing: 0;
+    margin: 0;
+    text-transform: none;
+  }
+  .mode-workbench[data-mode="explore"] .workbench-action > button {
+    width: 100%;
+  }
+}
+
 :root {
   --gp-bg: #020617;
   --gp-bg-elevated: #071127;

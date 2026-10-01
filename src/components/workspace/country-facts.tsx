@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { getCountryById, type Country } from "@/lib/countries/country-catalog";
 import { useCountryStore } from "@/stores/country-store";
+import { useDiscoveryStore } from "@/stores/discovery-store";
+import { CompareCountryButton } from "./country-comparison";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 function value(number: number | null, suffix = "", digits = 1) {
@@ -81,7 +83,10 @@ export function CountryPreview({ onDetails }: { onDetails: () => void }) {
         id="country-facts-trigger"
         variant="secondary"
         aria-label="View country facts"
-        onClick={onDetails}
+        onClick={() => {
+          useDiscoveryStore.getState().recordDiscovery(country.id, "facts");
+          onDetails();
+        }}
       >
         <span className="country-facts-label--wide">View country facts</span>
         <span className="country-facts-label--compact" aria-hidden="true">
@@ -119,6 +124,7 @@ export function CountryFactsDialog({
             Country facts from the packaged GlobePlay catalog.
           </DialogDescription>
           <CountryFacts country={country} />
+          <CompareCountryButton id={country.id} />
         </DialogContent>
       ) : null}
     </Dialog>
