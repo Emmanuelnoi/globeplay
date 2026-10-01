@@ -89,12 +89,10 @@ test("isolated GPU-ID candidate render and readback benchmark", async ({
       distinctIds: encodedIds.size,
     };
   });
-  await test
-    .info()
-    .attach("gpu-picking-benchmark.json", {
-      body: JSON.stringify(result, null, 2),
-      contentType: "application/json",
-    });
+  await test.info().attach("gpu-picking-benchmark.json", {
+    body: JSON.stringify(result, null, 2),
+    contentType: "application/json",
+  });
   console.info(JSON.stringify(result));
   expect(result.distinctIds).toBeGreaterThan(1);
   expect(result.samples).toBe(100);
