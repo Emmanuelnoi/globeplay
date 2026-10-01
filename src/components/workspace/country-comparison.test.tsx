@@ -1,19 +1,41 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useComparisonStore } from "@/stores/comparison-store";
-import { ComparisonDialog } from "./country-comparison";
-beforeEach(() =>
+import { useCountryStore } from "@/stores/country-store";
+import { useWorkspaceStore } from "@/stores/workspace-store";
+import { CountryComparison } from "./country-comparison";
+beforeEach(() => {
   useComparisonStore.setState({
     countryIds: ["FRA", "JPN"],
     sort: "name",
     direction: "asc",
     pendingCountryId: null,
-  }),
-);
-describe("comparison dialog", () => {
+  });
+  useCountryStore.setState({ selectedCountryId: "FRA" });
+  useWorkspaceStore.setState({ announcement: "" });
+});
+describe("inline comparison", () => {
   it("exposes sortable headers, units, focus-country and removal actions", () => {
-    render(<ComparisonDialog open onOpenChange={vi.fn()} />);
+    render(<CountryComparison />);
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("table")).toBeVisible();
+    expect(screen.getByText("2/5 in comparison")).toBeVisible();
+    expect(screen.getByRole("row", { name: /France/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(screen.getByRole("row", { name: /France/ })).toHaveTextContent(
+      "Exploring",
+    );
+    expect(
+      screen.getByRole("columnheader", { name: /Population \(people\)/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Remove France from comparison" }),
+    ).toHaveClass("comparison-remove");
+    expect(
+      screen.getByRole("button", { name: "Clear comparison" }),
+    ).toHaveClass("comparison-remove");
     fireEvent.click(screen.getByRole("button", { name: /Population/ }));
     expect(
       screen.getByRole("columnheader", { name: /Population/ }),
@@ -29,12 +51,20 @@ describe("comparison dialog", () => {
     expect(
       screen.getByText(/Not available means missing, not zero/),
     ).toBeVisible();
+    const disclosure = screen.getByText("About these indicators");
+    expect(disclosure.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(disclosure);
+    expect(disclosure.closest("details")).toHaveAttribute("open");
+    expect(screen.getByText(/not personal income/)).toBeVisible();
   });
   it("offers explicit replacement and a useful empty state", () => {
     useComparisonStore.setState({ pendingCountryId: "USA" });
-    render(<ComparisonDialog open onOpenChange={vi.fn()} />);
+    render(<CountryComparison />);
     fireEvent.click(screen.getByRole("button", { name: "Replace Japan" }));
     expect(useComparisonStore.getState().countryIds).toEqual(["FRA", "USA"]);
+    expect(useWorkspaceStore.getState().announcement).toBe(
+      "Japan replaced with United States. 2 countries in comparison.",
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Remove France from comparison" }),
     );
@@ -43,6 +73,15 @@ describe("comparison dialog", () => {
         name: "Remove United States from comparison",
       }),
     );
-    expect(screen.getByText(/No countries yet/)).toBeVisible();
+    expect(
+      screen.getByText(/Explore a country, then choose Add to comparison/),
+    ).toBeVisible();
+  });
+  it("announces clearing with the resulting comparison count", () => {
+    render(<CountryComparison />);
+    fireEvent.click(screen.getByRole("button", { name: "Clear comparison" }));
+    expect(useWorkspaceStore.getState().announcement).toBe(
+      "Comparison cleared. 0 countries in comparison.",
+    );
   });
 });

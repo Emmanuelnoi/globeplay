@@ -14,15 +14,19 @@ test("keyboard search focuses the globe and exposes country facts without replac
   await canvas.evaluate((element) => {
     element.dataset.testIdentity = "original";
   });
-  const search = page.getByRole("button", { name: "Search countries" });
-  await search.click();
   const input = page.getByRole("combobox", { name: "Country or capital" });
+  await input.click();
   await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("grid")).toHaveCount(0);
+  await input.fill("   ");
+  await expect(page.getByRole("grid")).toHaveCount(0);
   await input.fill("Paris");
   await input.press("ArrowDown");
   await expect(input).toHaveAttribute("aria-activedescendant", /FRA/);
   await input.press("Enter");
-  await expect(search).toBeFocused();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("aria-expanded", "false");
   await expect(canvas).toHaveAttribute("data-selected-country", "FRA");
   await expect(
     page.getByRole("region", { name: "Selected country" }),
@@ -31,8 +35,38 @@ test("keyboard search focuses the globe and exposes country facts without replac
   await page.screenshot({
     path: test.info().outputPath("country-preview.png"),
   });
-  await page.getByRole("button", { name: "View country facts" }).click();
-  const facts = page.getByRole("dialog", { name: "France" });
+  const facts = page.getByRole("region", { name: "Selected country" });
+  await expect(facts.locator("dt")).toHaveCount(4);
+  await expect(facts).toHaveCSS(
+    "width",
+    page.viewportSize()!.width <= 720 ? "208px" : "220px",
+  );
+  await expect(
+    page.getByRole("button", { name: "More", exact: true }),
+  ).toHaveCSS("border-top-color", "rgb(75, 141, 255)");
+  await expect(
+    page.getByRole("button", { name: "Add to comparison", exact: true }),
+  ).toHaveCSS("background-color", "rgb(75, 141, 255)");
+  await expect(page.locator(".globe-viewport .country-preview")).toHaveCount(1);
+  await expect(page.locator(".explore-workbench .country-preview")).toHaveCount(
+    0,
+  );
+  await expect(canvas).toHaveAttribute("data-compared-countries", "");
+  await page
+    .getByRole("button", { name: "Add to comparison", exact: true })
+    .click();
+  await expect(canvas).toHaveAttribute("data-compared-countries", "FRA");
+  await expect(page.getByRole("table")).toContainText("France");
+  await expect(
+    page.getByRole("button", { name: "Remove from comparison", exact: true }),
+  ).toHaveCSS("color", "rgb(251, 113, 133)");
+  await expect(
+    page.getByRole("button", { name: "Remove France from comparison" }),
+  ).toHaveCSS("color", "rgb(251, 113, 133)");
+  await expect(
+    page.getByRole("button", { name: "Clear comparison", exact: true }),
+  ).toHaveCSS("border-top-color", "rgb(251, 113, 133)");
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await expect(facts).toContainText("Paris");
   await expect(facts).toContainText("not live data");
   await page.screenshot({ path: test.info().outputPath("country-facts.png") });
@@ -42,10 +76,13 @@ test("keyboard search focuses the globe and exposes country facts without replac
       ({ impact }) => impact === "serious" || impact === "critical",
     ),
   ).toEqual([]);
-  await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("button", { name: "View country facts" }),
-  ).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Less", exact: true }).click();
+  await expect(facts.locator("dt")).toHaveCount(4);
+  await page
+    .getByRole("button", { name: "Collapse Explore & Compare workbench" })
+    .click();
+  await expect(facts).toBeVisible();
   await page.getByRole("button", { name: "Quiz Arcade" }).click();
   await expect(
     page.getByRole("region", { name: "Selected country" }),
@@ -56,6 +93,10 @@ test("keyboard search focuses the globe and exposes country facts without replac
   ).toContainText("France");
   await expect(canvas).toHaveAttribute("data-test-identity", "original");
   await expect(canvas).toHaveCount(1);
+  await page.getByRole("button", { name: "More", exact: true }).focus();
+  await page.keyboard.press("Escape");
+  await expect(facts).toHaveCount(0);
+  await expect(page.getByRole("combobox")).toBeFocused();
 });
 
 test("country picking selects the focused land but not a drag", async ({
@@ -67,10 +108,13 @@ test("country picking selects the focused land but not a drag", async ({
     "ready",
     { timeout: 15000 },
   );
-  await page.getByRole("button", { name: "Search countries" }).click();
   await page.getByRole("combobox").fill("France");
   await page.getByRole("combobox").press("Enter");
   await page.getByRole("button", { name: "Clear country selection" }).click();
+  const input = page.getByRole("combobox");
+  await expect(input).toBeFocused();
+  await input.press("Escape");
+  await expect(input).toHaveAttribute("aria-expanded", "false");
   const canvas = page.locator("canvas.globe-canvas");
   await expect(canvas).toHaveAttribute("data-selected-country", "");
   const box = await canvas.boundingBox();
@@ -83,12 +127,47 @@ test("country picking selects the focused land but not a drag", async ({
   await page.mouse.up();
   await expect(canvas).toHaveAttribute("data-selected-country", "");
   // Refocus through search, then tap the centered country.
-  await page.getByRole("button", { name: "Search countries" }).click();
   await page.getByRole("combobox").fill("France");
   await page.getByRole("combobox").press("Enter");
   await page.getByRole("button", { name: "Clear country selection" }).click();
-  await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await expect(input).toBeFocused();
+  await input.press("Escape");
+  await expect(input).toHaveAttribute("aria-expanded", "false");
+  // Focus restoration can open suggestions and resize the dock/canvas.
+  // Wait for the actual centered hit target, rather than reusing the drag box.
+  await expect
+    .poll(async () => {
+      const current = await canvas.boundingBox();
+      if (!current) return null;
+      await page.mouse.move(
+        current.x + current.width / 2,
+        current.y + current.height / 2,
+      );
+      return page
+        .locator(".globe-country-tooltip")
+        .textContent({ timeout: 500 })
+        .catch(() => null);
+    })
+    .toBe("France");
+  const tapBox = await canvas.boundingBox();
+  if (!tapBox) throw new Error("Globe canvas is missing after refocus");
+  await canvas.click({
+    position: { x: tapBox.width / 2, y: tapBox.height / 2 },
+  });
   await expect(canvas).toHaveAttribute("data-selected-country", "FRA");
+  await page
+    .getByRole("button", { name: "Collapse Explore & Compare workbench" })
+    .click();
+  await page.getByRole("button", { name: "Clear country selection" }).click();
+  await expect(
+    page.getByRole("group", { name: "Globe exploration" }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Expand Explore & Compare workbench" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Selected country" }),
+  ).toHaveCount(0);
 });
 
 test("search remains useful without WebGL and has accessible empty and Escape states", async ({
@@ -107,11 +186,9 @@ test("search remains useful without WebGL and has accessible empty and Escape st
     "unavailable",
     { timeout: 15000 },
   );
-  const search = page.getByRole("button", { name: "Search countries" });
-  await search.click();
   const input = page.getByRole("combobox");
   await input.fill("Atlantis");
-  await expect(page.getByRole("listbox")).toHaveText("");
+  await expect(page.getByRole("grid")).toHaveText("");
   await expect(
     page.getByText("No countries found.", { exact: false }),
   ).toBeVisible();
@@ -122,16 +199,135 @@ test("search remains useful without WebGL and has accessible empty and Escape st
     ),
   ).toEqual([]);
   await input.press("Escape");
-  await expect(search).toBeFocused();
-  await search.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("combobox").fill("Tokyo");
   await page.getByRole("combobox").press("Enter");
   await expect(
     page.getByRole("region", { name: "Selected country" }),
   ).toContainText("Japan");
-  await page.getByRole("button", { name: "View country facts" }).click();
-  await expect(page.getByRole("dialog", { name: "Japan" })).toContainText(
-    "Tokyo",
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Selected country" }),
+  ).toContainText("Tokyo");
+});
+
+test("search clear and button-only hover keep result actions obvious", async ({
+  page,
+}) => {
+  await page.goto("/?compare=FR&country=FR");
+  const input = page.getByRole("combobox");
+  await input.fill("Korea");
+  const grid = page.getByRole("grid", { name: "Country results" });
+  const row = grid.getByRole("row").first();
+  const add = page.getByRole("button", {
+    name: "Add North Korea to comparison",
+  });
+  const before = await add.evaluate(
+    (button) => getComputedStyle(button).backgroundColor,
+  );
+  await add.hover();
+  await expect(row).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(row).toHaveAttribute("data-active", "false");
+  const after = await add.evaluate(
+    (button) => getComputedStyle(button).backgroundColor,
+  );
+  expect(after).not.toBe(before);
+  await expect(add.locator("svg")).toHaveCount(1);
+  await page.screenshot({
+    path: test.info().outputPath("search-clear-add.png"),
+  });
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await expect(grid).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clear search" })).toHaveCount(
+    0,
+  );
+  await expect(page.locator(".country-preview")).toContainText("France");
+  await expect(page.locator(".explore-comparison-count")).toHaveText(
+    "1/5 in comparison",
+  );
+});
+
+test("search quick-add preserves exploration and supports keyboard actions at 320px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  const input = page.getByRole("combobox", { name: "Country or capital" });
+  await input.fill("Canada");
+  await expect(
+    page.getByRole("grid", { name: "Country results" }),
+  ).toBeVisible();
+  const explore = page.getByRole("button", { name: "Explore Canada" });
+  const add = page.getByRole("button", {
+    name: "Add Canada to comparison",
+  });
+  await input.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Clear search" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(explore).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(add).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveValue("Canada");
+  await expect(
+    page.getByRole("grid", { name: "Country results" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Selected country" }),
+  ).toHaveCount(0);
+  const added = page.getByRole("button", {
+    name: "Canada is in comparison",
+  });
+  await expect(added).toHaveText("Added");
+  await expect(added).toHaveAttribute("aria-disabled", "true");
+  await expect(added).toBeFocused();
+  await added.press("Enter");
+  await expect(page.locator(".explore-comparison-count")).toHaveText(
+    "1/5 in comparison",
+  );
+  const dock = await page.locator(".explore-workbench").boundingBox();
+  const row = await page
+    .getByRole("grid", { name: "Country results" })
+    .getByRole("row", { name: /Canada/ })
+    .boundingBox();
+  expect(row!.x).toBeGreaterThanOrEqual(dock!.x);
+  expect(row!.x + row!.width).toBeLessThanOrEqual(dock!.x + dock!.width);
+  await page.screenshot({
+    path: test.info().outputPath("search-quick-add.png"),
+  });
+  await added.press("Escape");
+  await expect(input).toBeFocused();
+  await expect(page.getByRole("grid", { name: "Country results" })).toHaveCount(
+    0,
+  );
+});
+
+test("search quick-add hands a full comparison to replacement choices", async ({
+  page,
+}) => {
+  await page.goto("/?compare=FR,JP,US,DE,BR");
+  const input = page.getByRole("combobox", { name: "Country or capital" });
+  await input.fill("Australia");
+  await page
+    .getByRole("button", { name: "Add Australia to comparison" })
+    .click();
+  const replacement = page.getByRole("region", {
+    name: "Replace a comparison country",
+  });
+  await expect(replacement).toBeFocused();
+  await expect(page.getByRole("grid", { name: "Country results" })).toHaveCount(
+    0,
+  );
+  await expect(page.locator(".explore-comparison-count")).toHaveText(
+    "5/5 in comparison",
+  );
+  await expect(page).toHaveURL(
+    /compare=FR%2CJP%2CUS%2CDE%2CBR|compare=FR,JP,US,DE,BR/,
   );
 });
 
@@ -140,25 +336,79 @@ test("country search and facts fit a 320px touch viewport", async ({
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Search countries" }).click();
   const input = page.getByRole("combobox");
   await input.fill("Cote d'Ivoire");
-  await page.getByRole("option").first().click();
-  const previewBox = await page
-    .getByRole("region", { name: "Selected country" })
-    .boundingBox();
-  expect(previewBox?.height).toBeLessThanOrEqual(110);
-  await page.getByRole("button", { name: "View country facts" }).click();
-  await expect(page.getByRole("dialog", { name: "Ivory Coast" })).toBeVisible();
+  await page.getByRole("button", { name: "Explore Ivory Coast" }).click();
+  const initialFacts = page.locator(".country-preview-details");
+  await expect(page.locator(".country-preview")).toHaveCSS("width", "208px");
+  await expect(initialFacts.locator("dt")).toHaveCount(4);
+  await page
+    .getByRole("button", { name: "Add to comparison", exact: true })
+    .click();
+  const context = page.locator(".country-preview-context");
+  await expect(context).toHaveText("Exploring · In comparison");
+  const contextBox = await context.boundingBox();
+  expect(contextBox!.height).toBeLessThanOrEqual(32);
+  await expect(initialFacts.locator("dd")).toHaveCount(4);
+  const compactContentFits = await page
+    .locator(".country-preview")
+    .evaluate((card) => {
+      const bounds = card.getBoundingClientRect();
+      return [
+        ...card.querySelectorAll("dd, .country-preview-actions button"),
+      ].every((element) => {
+        const box = element.getBoundingClientRect();
+        return (
+          box.left >= bounds.left &&
+          box.right <= bounds.right &&
+          box.top >= bounds.top &&
+          box.bottom <= bounds.bottom
+        );
+      });
+    });
+  expect(compactContentFits).toBe(true);
+  await expect(
+    page.getByRole("button", { name: "Remove from comparison", exact: true }),
+  ).toBeVisible();
+  const factsFit = await initialFacts.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return [...element.querySelectorAll("dd")].every((fact) => {
+      const box = fact.getBoundingClientRect();
+      return box.top >= bounds.top && box.bottom <= bounds.bottom + 1;
+    });
+  });
+  expect(factsFit).toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath("compact-mobile-facts.png"),
+  });
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Selected country" }),
+  ).toContainText("Ivory Coast");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
-  const box = await page
-    .getByRole("dialog", { name: "Ivory Coast" })
-    .boundingBox();
+  const box = await page.locator(".explore-workbench").boundingBox();
   expect(box?.x).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
-  await page.getByRole("button", { name: "Close dialog" }).click();
+  const card = await page
+    .getByRole("region", { name: "Selected country" })
+    .boundingBox();
+  const field = await page.locator(".globe-viewport").boundingBox();
+  const controls = await page
+    .getByRole("group", { name: "Globe controls" })
+    .boundingBox();
+  expect(card!.x).toBeGreaterThanOrEqual(0);
+  expect(card!.x + card!.width).toBeLessThanOrEqual(320);
+  expect(card!.y).toBeGreaterThanOrEqual(field!.y);
+  const horizontallySeparated =
+    card!.x + card!.width <= controls!.x ||
+    controls!.x + controls!.width <= card!.x;
+  const verticallySeparated =
+    card!.y + card!.height <= controls!.y ||
+    controls!.y + controls!.height <= card!.y;
+  expect(horizontallySeparated || verticallySeparated).toBe(true);
   await page.getByRole("button", { name: "Clear country selection" }).click();
   await expect(
     page.getByRole("region", { name: "Selected country" }),

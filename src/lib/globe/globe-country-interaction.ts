@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   LineBasicMaterial,
@@ -8,6 +9,7 @@ import {
   MeshBasicMaterial,
   PerspectiveCamera,
   Raycaster,
+  RingGeometry,
   SphereGeometry,
   Vector2,
   Vector3,
@@ -59,39 +61,49 @@ export class GlobeCountryInteraction {
   private comparedLine: LineSegments;
   private comparisonMarkers: Mesh[];
   private marker: Mesh;
+  private readonly markerNormal = new Vector3();
+  private readonly ringNormal = new Vector3(0, 0, 1);
 
   constructor(private readonly options: Options) {
-    const createLine = (color: number) =>
+    const createLine = (color: number, opacity = 0.95) =>
       new LineSegments(
         options.resources.track(new BufferGeometry()),
         options.resources.track(
           new LineBasicMaterial({
             color,
             transparent: true,
-            opacity: 0.95,
+            opacity,
             depthWrite: false,
           }),
         ),
       );
     this.selectedLine = createLine(0x4b8dff);
     this.hoveredLine = createLine(0x79a9ff);
-    this.comparedLine = createLine(0x4b8dff);
+    this.comparedLine = createLine(0x79a9ff, 0.68);
+    this.selectedLine.name = "globe-selected-outline";
+    this.comparedLine.name = "globe-compared-outline";
     const markerGeometry = options.resources.track(
       new SphereGeometry(0.024, 12, 8),
     );
     const markerMaterial = options.resources.track(
       new MeshBasicMaterial({ color: 0x79a9ff }),
     );
-    this.comparisonMarkers = Array.from({ length: 5 }, () => {
+    this.comparisonMarkers = Array.from({ length: 5 }, (_, index) => {
       const marker = new Mesh(markerGeometry, markerMaterial);
+      marker.name = `globe-comparison-dot-${index}`;
       marker.visible = false;
       return marker;
     });
     this.marker = new Mesh(
-      options.resources.track(new SphereGeometry(0.035, 12, 8)),
-      options.resources.track(new MeshBasicMaterial({ color: 0x4b8dff })),
+      options.resources.track(new RingGeometry(0.032, 0.052, 16)),
+      options.resources.track(
+        new MeshBasicMaterial({ color: 0x4b8dff, side: DoubleSide }),
+      ),
     );
+    this.marker.name = "globe-selected-locator";
     this.marker.visible = false;
+    options.canvas.dataset.selectedMarkerShape = "locator";
+    options.canvas.dataset.comparisonMarkerShape = "dot";
     options.group.add(
       this.selectedLine,
       this.hoveredLine,
@@ -171,6 +183,12 @@ export class GlobeCountryInteraction {
       this.marker.position.copy(
         countryPosition(country.latitude, country.longitude, 2.025),
       );
+    if (country)
+      this.marker.quaternion.setFromUnitVectors(
+        this.ringNormal,
+        this.markerNormal.copy(this.marker.position).normalize(),
+      );
+    this.updateComparisonVisuals();
     this.options.canvas.dataset.selectedCountry = this.selectedId ?? "";
     this.options.invalidate();
   }
@@ -179,7 +197,16 @@ export class GlobeCountryInteraction {
     this.comparedIds = [
       ...new Set(ids.filter((id) => Boolean(getCountryById(id)))),
     ].slice(0, 5);
-    this.drawOutline(this.comparedLine, this.comparedIds);
+    this.updateComparisonVisuals();
+    this.options.canvas.dataset.comparedCountries = this.comparedIds.join(",");
+    this.options.invalidate();
+  }
+
+  private updateComparisonVisuals() {
+    this.drawOutline(
+      this.comparedLine,
+      this.comparedIds.filter((id) => id !== this.selectedId),
+    );
     this.comparisonMarkers.forEach((marker, i) => {
       const country = getCountryById(this.comparedIds[i] ?? "");
       marker.visible = Boolean(country);
@@ -188,8 +215,6 @@ export class GlobeCountryInteraction {
           countryPosition(country.latitude, country.longitude, 2.028),
         );
     });
-    this.options.canvas.dataset.comparedCountries = this.comparedIds.join(",");
-    this.options.invalidate();
   }
 
   private drawOutline(line: LineSegments, ids: readonly string[]) {

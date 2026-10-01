@@ -1,6 +1,26 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+test("table remove has a clear destructive hover without changing comparison", async ({
+  page,
+}) => {
+  await page.goto("/?compare=FR");
+  const remove = page.getByRole("button", {
+    name: "Remove France from comparison",
+  });
+  await remove.hover();
+  await expect(remove).toHaveCSS("background-color", "rgb(251, 113, 133)");
+  await expect(remove).toHaveCSS("color", "rgb(2, 6, 23)");
+  await expect(page.locator(".explore-comparison-count")).toHaveText(
+    "1/5 in comparison",
+  );
+  await page.screenshot({ path: test.info().outputPath("remove-hover.png") });
+  await remove.click();
+  await expect(page.locator(".explore-comparison-count")).toHaveText(
+    "0/5 in comparison",
+  );
+});
+
 test("comparison restores, sorts, highlights, replaces and survives history on one canvas", async ({
   page,
 }) => {
@@ -18,14 +38,45 @@ test("comparison restores, sorts, highlights, replaces and survives history on o
     "data-compared-countries",
     "FRA,JPN,USA,DEU,BRA",
   );
-  await page.getByRole("button", { name: "Search countries" }).click();
+  await expect(canvas).toHaveAttribute("data-selected-marker-shape", "locator");
+  await expect(canvas).toHaveAttribute("data-comparison-marker-shape", "dot");
+  const franceRow = page
+    .getByRole("rowheader", { name: /France/ })
+    .locator("..");
+  await expect(franceRow).toHaveAttribute("aria-current", "true");
+  await expect(franceRow).toContainText("Exploring");
+  await expect(
+    page.getByRole("region", { name: "Selected country" }),
+  ).toContainText("Exploring · In comparison");
+  const indicators = page.getByText("About these indicators");
+  await expect(indicators.locator("xpath=..")).not.toHaveAttribute("open");
+  await indicators.click();
+  await expect(page.getByText(/not personal income/)).toBeVisible();
   await page.getByRole("combobox").fill("Australia");
   await page.getByRole("combobox").press("Enter");
-  await page.getByRole("button", { name: "Compare countries (5/5)" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Selected country" })
+      .locator(".country-preview-context"),
+  ).toHaveText("Exploring");
+  await expect(page.getByRole("button", { name: "Replace Japan" })).toHaveCount(
+    0,
+  );
+  await page
+    .getByRole("button", { name: "Add to comparison", exact: true })
+    .click();
   await page.getByRole("button", { name: "Replace Japan" }).click();
+  await expect(page.locator(".workspace-shell > p[role='status']")).toHaveText(
+    "Japan replaced with Australia. 5 countries in comparison.",
+  );
   await expect(
     page.getByRole("rowheader", { name: /Australia/ }),
   ).toBeVisible();
+  const australiaRow = page
+    .getByRole("rowheader", { name: /Australia/ })
+    .locator("..");
+  await expect(australiaRow).toHaveAttribute("aria-current", "true");
+  await expect(australiaRow).toContainText("Exploring");
   await page.getByRole("button", { name: /Population/ }).click();
   await expect(
     page.getByRole("columnheader", { name: /Population/ }),
@@ -43,10 +94,7 @@ test("comparison restores, sorts, highlights, replaces and survives history on o
   await expect(page).not.toHaveURL(/compare=FR/);
   await page.goBack();
   await expect(page.getByRole("rowheader", { name: /France/ })).toBeVisible();
-  await page.getByRole("button", { name: "Close dialog" }).click();
-  await expect(
-    page.getByRole("button", { name: "Compare countries (5/5)" }),
-  ).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(canvas).toHaveAttribute(
     "data-compared-countries",
     "FRA,AUS,USA,DEU,BRA",
@@ -56,7 +104,6 @@ test("comparison restores, sorts, highlights, replaces and survives history on o
     "comparison-original",
   );
   await page.reload();
-  await page.getByRole("button", { name: "Compare countries (5/5)" }).click();
   await expect(
     page.getByRole("columnheader", { name: /Population/ }),
   ).toHaveAttribute("aria-sort", "ascending");
@@ -74,9 +121,18 @@ test("comparison works without WebGL and stays within a 320px viewport", async (
     } as typeof original;
   });
   await page.goto("/?compare=FR,JP&country=FR");
-  await page.getByRole("button", { name: "Compare countries (2/5)" }).click();
   await expect(page.getByRole("table")).toContainText("France");
-  const box = await page.getByRole("dialog").boundingBox();
+  await expect(page.locator(".explore-comparison-count")).toHaveText(
+    "2/5 in comparison",
+  );
+  const selectedRow = page
+    .getByRole("rowheader", { name: /France/ })
+    .locator("..");
+  await expect(selectedRow).toHaveAttribute("aria-current", "true");
+  await expect(selectedRow).toContainText("Exploring");
+  await page.getByText("About these indicators").click();
+  await expect(page.getByText(/HDI combines health/)).toBeVisible();
+  const box = await page.locator(".explore-workbench").boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(320);
   expect(
@@ -91,4 +147,54 @@ test("comparison works without WebGL and stays within a 320px viewport", async (
       ({ impact }) => impact === "critical" || impact === "serious",
     ),
   ).toEqual([]);
+});
+
+test("inline dock preserves the globe in short landscape and keeps collapse reachable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto("/?compare=FR,JP&country=FR");
+  await expect(
+    page.getByRole("button", { name: "Collapse Explore & Compare workbench" }),
+  ).toBeVisible();
+  const sizes = await page.evaluate(() => ({
+    globe: document.querySelector(".globe-viewport")!.getBoundingClientRect()
+      .height,
+    dock: document.querySelector(".explore-workbench")!.getBoundingClientRect()
+      .height,
+    width: document.documentElement.scrollWidth,
+  }));
+  expect(sizes.globe).toBeGreaterThanOrEqual(320 * 0.45 - 1);
+  expect(sizes.width).toBeLessThanOrEqual(568);
+  await expect(page.locator(".globe-viewport .country-preview")).toHaveCount(1);
+  await expect(
+    page.getByRole("list", { name: "Globe selection legend" }),
+  ).toContainText("Exploring");
+  await expect(
+    page.getByRole("list", { name: "Globe selection legend" }),
+  ).toContainText("In comparison");
+  const card = await page.locator(".country-preview").boundingBox();
+  expect(card!.width).toBe(176);
+  const controls = await page
+    .getByRole("group", { name: "Globe controls" })
+    .boundingBox();
+  const facts = await page.locator(".country-preview-details").boundingBox();
+  expect(facts!.height).toBeGreaterThan(40);
+  expect(card!.x).toBeGreaterThanOrEqual(controls!.x + controls!.width);
+  await expect(
+    page.getByRole("button", { name: "More", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "View countries in comparison (2/5)" })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Country comparison", exact: true }),
+  ).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Collapse Explore & Compare workbench" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Expand Explore & Compare workbench" }),
+  ).toBeVisible();
 });

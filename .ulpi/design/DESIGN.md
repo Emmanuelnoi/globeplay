@@ -130,6 +130,7 @@ Semantic colors may not be used as small text without a contrast check. Pair sta
 - Label: 12/16, weight 650, tracking 0.02em; sentence case.
 - Data: 12/18 or 14/20, weight 500, tabular numerals.
 - Minimum body size: 14px desktop, 15px on narrow touch layouts.
+- Dense country measurements retain the existing 12px labels/13px values. Exception: short landscape below 500px high may use 11px/14px compact measurements in the constrained side card; full details remain available by scrolling and expanding, while controls stay 44px.
 
 No all-caps headings except short coordinate/debug labels. Never use emoji as a functional icon. Country flags are content, not icons.
 
@@ -145,7 +146,7 @@ No all-caps headings except short coordinate/debug labels. Never use emoji as a 
 - Desktop side rail: 72px collapsed, 240px expanded.
 - Desktop stage header: exactly 56px, with title and orbital label sharing one horizontal line. No second title row.
 - Narrow stage header: 52px. Below 440px hide the coordinate eyebrow and visual status copy before truncating the full `World workspace` title; expose Account as a 44px header action.
-- Desktop bottom workbench: `min(92vw, 1180px)` wide and exactly 148px tall at widths above 1000px. Use 16px vertical padding and retain the three-column information strip. Tablet and mobile remain content-driven.
+- Desktop bottom workbench: non-overlay, full available width, 16px vertical padding. Non-Explore modes retain the compact 148px strip. Explore contains only search and inline comparison, never the selected-country facts. Bound expanded height to 40dvh (maximum 360px) and scroll internally. Selected-country facts appear in one compact expandable side card within the globe field, not a modal. Tablet/mobile retain bounded dock/table overflow and a constrained facts card within the stage, clear of globe controls. On short landscapes preserve at least 45% of viewport height for the globe by tightening the dock cap.
 - Workbench collapse: 56px desktop and 64px mobile, with the title and 44px toggle retained. Persist this preference per mode locally and default first visits to expanded.
 - Radius: 6px controls; 12px panels/dialogs. Pills only for tags, status, segmented controls, or avatars.
 
@@ -189,7 +190,7 @@ Use a strong header row, tabular numerals, sticky first column on narrow widths,
 
 ### Feedback
 
-Loading uses the orbital locator plus a plain-language stage: “Loading country boundaries,” not an indefinite spinner alone. Errors state impact, retain user progress, and offer Retry plus a safe fallback. Empty states teach the next action. Offline and sync status live in a persistent but quiet status area.
+Globe loading uses a thin blue progress bar with plain-language stage text (map textures, country boundaries, scene preparation), never the initial fake globe. Progress comes from completed resource/geometry milestones, not a timer; unknown context-recovery progress is indeterminate. WebGL failure has a distinct unavailable message, Retry globe action and working search/comparison fallback, not a stalled progress bar. Errors retain user progress. Empty states teach the next action. Offline and sync status live in a persistent but quiet status area.
 
 ## Responsive behavior
 

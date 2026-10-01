@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Group,
+  LineSegments,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
+  Quaternion,
   SphereGeometry,
+  Vector3,
 } from "three";
 import {
   GlobeCountryInteraction,
@@ -116,6 +119,42 @@ describe("globe interaction", () => {
     expect(canvas.dataset.selectedCountry).toBe("USA");
     interaction.setComparedCountries(["USA", "FRA", "USA", "invalid"]);
     expect(canvas.dataset.comparedCountries).toBe("USA,FRA");
+    expect(canvas.dataset.selectedMarkerShape).toBe("locator");
+    expect(canvas.dataset.comparisonMarkerShape).toBe("dot");
+    const locator = group.getObjectByName("globe-selected-locator") as Mesh;
+    expect(locator.visible).toBe(true);
+    group.rotation.y = -1.94;
+    group.updateMatrixWorld(true);
+    const worldNormal = new Vector3(0, 0, 1)
+      .applyQuaternion(locator.getWorldQuaternion(new Quaternion()))
+      .normalize();
+    const radial = locator.getWorldPosition(new Vector3()).normalize();
+    expect(worldNormal.dot(radial)).toBeCloseTo(1, 5);
+    const comparedOutline = group.getObjectByName(
+      "globe-compared-outline",
+    ) as LineSegments;
+    expect(
+      group.children.filter(
+        (child) =>
+          child.name.startsWith("globe-comparison-dot") && child.visible,
+      ),
+    ).toHaveLength(2);
+    const selectedComparisonDot = group.getObjectByName(
+      "globe-comparison-dot-0",
+    ) as Mesh;
+    expect(selectedComparisonDot.visible).toBe(true);
+    expect(
+      selectedComparisonDot.position.distanceTo(locator.position),
+    ).toBeLessThan(0.01);
+    expect(comparedOutline.geometry.drawRange.count).toBe(0);
+    interaction.setSelectedCountry(null);
+    expect(
+      group.children.filter(
+        (child) =>
+          child.name.startsWith("globe-comparison-dot") && child.visible,
+      ),
+    ).toHaveLength(2);
+    expect(comparedOutline.geometry.drawRange.count).toBeGreaterThan(0);
   });
   it("uses the same spherical orientation as the country boundary layer", () => {
     expect(countryPosition(0, 0).toArray()).toEqual([2, 0, -0]);

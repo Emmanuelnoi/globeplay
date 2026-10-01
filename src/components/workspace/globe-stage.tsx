@@ -22,29 +22,23 @@ import type {
 } from "@/lib/globe/globe-geography.types";
 import { getCountryById } from "@/lib/countries/country-catalog";
 import { useCountryStore } from "@/stores/country-store";
+import { CountryPreview } from "./country-facts";
 import { useWorkspaceStore } from "@/stores/workspace-store";
-import { CountryFactsDialog, CountryPreview } from "./country-facts";
 import { useComparisonStore } from "@/stores/comparison-store";
+import {
+  GlobeStatusPanel,
+  loadStageLabels,
+  type GlobeStatus,
+} from "./globe-status-panel";
 
 interface GlobeStageProps {
   onAccountOpen: () => void;
 }
 
-type GlobeStatus =
-  "loading" | "ready" | "degraded" | "recovering" | "unavailable" | "error";
-
 const initialView: GlobeViewSnapshot = {
   latitude: 0,
   longitude: 0,
   distance: 6.05,
-};
-
-const loadStageLabels: Record<GlobeLoadProgress["stage"], string> = {
-  fetching: "Downloading country boundaries",
-  parsing: "Parsing country boundaries",
-  building: "Building globe geometry",
-  fallback: "Preparing country boundaries",
-  ready: "Preparing globe",
 };
 
 function formatCoordinate(
@@ -56,42 +50,13 @@ function formatCoordinate(
   return `${Math.abs(value).toFixed(2)}° ${direction}`;
 }
 
-function GlobeFallback({ status }: { status: GlobeStatus }) {
-  return (
-    <div
-      className="globe-fallback"
-      role="img"
-      aria-label={
-        status === "loading"
-          ? "Globe loading preview"
-          : "Static globe preview centered on Africa and Europe"
-      }
-    >
-      <span className="globe-fallback__grid" aria-hidden="true" />
-      <span
-        className="globe-fallback__land globe-fallback__land--one"
-        aria-hidden="true"
-      />
-      <span
-        className="globe-fallback__land globe-fallback__land--two"
-        aria-hidden="true"
-      />
-      <span
-        className="globe-fallback__land globe-fallback__land--three"
-        aria-hidden="true"
-      />
-      <span className="globe-fallback__terminator" aria-hidden="true" />
-      <span className="globe-fallback__orbit" aria-hidden="true" />
-      <span className="globe-fallback__node" aria-hidden="true" />
-    </div>
-  );
-}
-
 export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GlobeEngineController | null>(null);
   const geographyStateRef = useRef<GlobeGeographyState>("loading");
   const [status, setStatus] = useState<GlobeStatus>("loading");
+  const [retryGeneration, setRetryGeneration] = useState(0);
+  const retryPendingRef = useRef(false);
   const [geographyState, setGeographyState] =
     useState<GlobeGeographyState>("loading");
   const [view, setView] = useState(initialView);
@@ -103,7 +68,6 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const [performanceSample, setPerformanceSample] =
     useState<GlobePerformanceSample | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [factsOpen, setFactsOpen] = useState(false);
   const selectedId = useCountryStore((state) => state.selectedCountryId);
   const comparedIds = useComparisonStore((state) => state.countryIds);
   const focusVersion = useCountryStore((state) => state.focusVersion);
@@ -126,6 +90,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           reducedMotion,
           onReady: () => {
             if (active) {
+              retryPendingRef.current = false;
+              if (document.activeElement?.id === "globe-loading-status")
+                host.focus({ preventScroll: true });
               setMotionAllowed(!reducedMotion);
               setStatus(
                 geographyStateRef.current === "unavailable"
@@ -189,13 +156,19 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           if (!active) return;
           engine.dispose();
           engineRef.current = null;
+          retryPendingRef.current = false;
           setStatus(
             error instanceof WebGLUnavailableError ? "unavailable" : "error",
           );
         }
       })
       .catch(() => {
-        if (active) setStatus("error");
+        if (active) {
+          retryPendingRef.current = false;
+          engineRef.current?.dispose();
+          engineRef.current = null;
+          setStatus("error");
+        }
       });
 
     return () => {
@@ -203,7 +176,30 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       engineRef.current?.dispose();
       engineRef.current = null;
     };
-  }, []);
+  }, [retryGeneration]);
+
+  const retryGlobe = () => {
+    if (
+      retryPendingRef.current ||
+      (status !== "unavailable" && status !== "error")
+    )
+      return;
+    retryPendingRef.current = true;
+    geographyStateRef.current = "loading";
+    focusedVersionRef.current = -1;
+    setGeographyState("loading");
+    setLoadProgress(null);
+    setHoveredId(null);
+    setPerformanceSample(null);
+    setAutoRotate(false);
+    setStatus("loading");
+    setRetryGeneration((generation) => generation + 1);
+    requestAnimationFrame(() =>
+      document
+        .getElementById("globe-loading-status")
+        ?.focus({ preventScroll: true }),
+    );
+  };
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -247,7 +243,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
             : "Loading globe"
           : status === "recovering"
             ? "Restoring globe"
-            : "Static view";
+            : status === "unavailable"
+              ? "3D globe unavailable"
+              : "Could not load globe";
   const latitudeLabel = formatCoordinate(view.latitude, "N", "S");
   const longitudeLabel = formatCoordinate(view.longitude, "E", "W");
 
@@ -265,7 +263,11 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           <h1 id="globe-stage-title">World workspace</h1>
         </div>
         <div className="stage-heading__actions">
-          <div className="stage-status" role="status">
+          <div
+            className="stage-status"
+            role={isInteractive ? "status" : undefined}
+            aria-live={isInteractive ? "polite" : "off"}
+          >
             <span
               aria-hidden="true"
               className={`status-dot status-dot--${status}`}
@@ -285,19 +287,20 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
 
       <div className="globe-viewport">
         <div
+          id="globe-exploration"
           ref={hostRef}
+          role="group"
+          aria-label="Globe exploration"
+          tabIndex={-1}
           className="globe-canvas-host globe-canvas-host--wide"
           data-status={status}
           aria-busy={isBusy}
-        >
-          {isInteractive ? null : <GlobeFallback status={status} />}
-        </div>
-
-        {isBusy ? (
-          <p className="globe-load-label" aria-hidden="true">
-            {statusLabel}
-          </p>
-        ) : null}
+        />
+        <GlobeStatusPanel
+          status={status}
+          progress={loadProgress}
+          onRetry={retryGlobe}
+        />
 
         {status === "degraded" ? (
           <div className="globe-degraded" role="status">
@@ -344,9 +347,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
             {hoveredCountry.name}
           </div>
         ) : null}
-        {activeMode === "explore" ? (
-          <CountryPreview onDetails={() => setFactsOpen(true)} />
-        ) : null}
+        {activeMode === "explore" ? <CountryPreview /> : null}
 
         <div className="stage-readout stage-readout--left" aria-hidden="true">
           <span>VIEW LAT</span>
@@ -413,12 +414,34 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         >
           <Icon icon={Crosshair} />
         </button>
-        <span>{isInteractive ? "3D globe" : "Static globe"}</span>
+        {isInteractive && (selectedId || comparedIds.length) ? (
+          <div
+            className="globe-selection-legend"
+            role="list"
+            aria-label="Globe selection legend"
+          >
+            {selectedId ? (
+              <span className="globe-selection-legend__item" role="listitem">
+                <i
+                  className="globe-selection-legend__locator"
+                  aria-hidden="true"
+                />
+                <span className="globe-selection-legend__label">Exploring</span>
+              </span>
+            ) : null}
+            {comparedIds.length ? (
+              <span className="globe-selection-legend__item" role="listitem">
+                <i className="globe-selection-legend__dot" aria-hidden="true" />
+                <span className="globe-selection-legend__label">
+                  In comparison
+                </span>
+              </span>
+            ) : null}
+          </div>
+        ) : isInteractive ? (
+          <span>3D globe</span>
+        ) : null}
       </div>
-      <CountryFactsDialog
-        open={factsOpen && activeMode === "explore"}
-        onOpenChange={setFactsOpen}
-      />
     </section>
   );
 }

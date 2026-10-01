@@ -1,5 +1,11 @@
 export type GlobeLoadStage =
-  "fetching" | "parsing" | "building" | "fallback" | "ready";
+  | "starting"
+  | "textures"
+  | "fetching"
+  | "parsing"
+  | "building"
+  | "fallback"
+  | "ready";
 
 export interface GlobeLoadProgress {
   stage: GlobeLoadStage;

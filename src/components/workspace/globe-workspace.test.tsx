@@ -14,8 +14,8 @@ describe("GlobeWorkspace", () => {
 
   it("changes modes without replacing the globe stage", async () => {
     render(<GlobeWorkspace initialMode="explore" />);
-    const globe = screen.getByRole("img", {
-      name: /globe loading preview/i,
+    const globe = screen.getByRole("group", {
+      name: "Globe exploration",
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Quiz Arcade" }));
@@ -23,7 +23,7 @@ describe("GlobeWorkspace", () => {
     expect(
       await screen.findByRole("heading", { name: "Quiz Arcade" }),
     ).toBeVisible();
-    expect(screen.getByRole("img", { name: /globe loading preview/i })).toBe(
+    expect(screen.getByRole("group", { name: "Globe exploration" })).toBe(
       globe,
     );
     expect(window.location.search).toBe("?mode=quiz");
@@ -68,5 +68,56 @@ describe("GlobeWorkspace", () => {
         name: "Expand Explore & Compare workbench",
       }),
     ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("returns restored country dismissal to the globe without expanding the dock", async () => {
+    window.history.replaceState({}, "", "/?country=FR");
+    render(<GlobeWorkspace initialMode="explore" />);
+    const card = await screen.findByRole("region", {
+      name: "Selected country",
+    });
+    expect(card.closest(".globe-viewport")).not.toBeNull();
+    expect(card.closest(".explore-workbench")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Collapse Explore & Compare workbench",
+      }),
+    );
+    expect(card).toBeVisible();
+    fireEvent.keyDown(screen.getByRole("button", { name: "More" }), {
+      key: "Escape",
+    });
+    expect(
+      screen.queryByRole("region", { name: "Selected country" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("group", { name: "Globe exploration" }),
+    ).toHaveFocus();
+    expect(
+      screen.getByRole("button", {
+        name: "Expand Explore & Compare workbench",
+      }),
+    ).toBeVisible();
+  });
+
+  it("returns search-origin dismissal to search, reopening a collapsed dock", async () => {
+    render(<GlobeWorkspace initialMode="explore" />);
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "Paris" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Collapse Explore & Compare workbench",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear country selection" }),
+    );
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(
+      screen.getByRole("button", {
+        name: "Collapse Explore & Compare workbench",
+      }),
+    ).toBeVisible();
   });
 });

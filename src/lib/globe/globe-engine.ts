@@ -33,6 +33,7 @@ import {
 
 import {
   detectGlobeCapabilities,
+  globeEarthTextureUrl,
   type GlobeCapabilities,
 } from "./globe-capabilities";
 import type {
@@ -48,6 +49,7 @@ import type {
   GlobePerformanceSample,
 } from "./globe-geography.types";
 import { GlobeRenderScheduler } from "./globe-render-scheduler";
+import { GlobeInitializationProgress } from "./globe-initialization-progress";
 
 export { WebGLUnavailableError } from "./globe-engine.types";
 
@@ -234,6 +236,7 @@ function createCountryBoundaries(
 }
 
 export class GlobeEngine implements GlobeEngineController {
+  private initializationProgress: GlobeInitializationProgress | null = null;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(
     CAMERA_VERTICAL_FIELD_OF_VIEW,
@@ -285,6 +288,12 @@ export class GlobeEngine implements GlobeEngineController {
     if (this.disposed) throw new Error("Cannot initialize a disposed globe");
     if (this.initialized) return;
     this.initialized = true;
+    this.initializationProgress = new GlobeInitializationProgress(
+      (progress) => {
+        if (!this.disposed) this.options.onLoadProgress?.(progress);
+      },
+    );
+    this.initializationProgress.start();
     if (!supportsWebGL()) throw new WebGLUnavailableError();
 
     const capabilities = detectGlobeCapabilities();
@@ -373,13 +382,15 @@ export class GlobeEngine implements GlobeEngineController {
       ),
     );
     const earthTexturePromise = this.textureLoader
-      .loadAsync("/textures/earth2048.jpg")
+      .loadAsync(globeEarthTextureUrl(capabilities.tier))
       .then((texture) => this.resources.track(texture))
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => this.initializationProgress?.textureSettled());
     const earthBumpTexturePromise = this.textureLoader
       .loadAsync("/textures/earthbump1k.jpg")
       .then((texture) => this.resources.track(texture))
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => this.initializationProgress?.textureSettled());
     const boundariesPromise = this.loadBoundaryData();
     const [earthTexture, earthBumpTexture, boundaryData] = await Promise.all([
       earthTexturePromise,
@@ -456,7 +467,7 @@ export class GlobeEngine implements GlobeEngineController {
 
     this.observeContainer();
     this.resize();
-    this.options.onLoadProgress?.({ stage: "ready", progress: 1 });
+    this.initializationProgress.ready();
     this.options.onReady?.();
     this.publishView();
     this.requestRender();
@@ -641,11 +652,13 @@ export class GlobeEngine implements GlobeEngineController {
         url: "/data/world-50m.topo.json",
         radius: EARTH_RADIUS * 1.0025,
         signal: controller.signal,
-        onProgress: this.options.onLoadProgress,
+        onProgress: (progress) =>
+          this.initializationProgress?.boundaryProgress(progress),
       });
     } catch {
       return null;
     } finally {
+      this.initializationProgress?.boundariesSettled();
       if (this.geographyAbortController === controller) {
         this.geographyAbortController = null;
       }

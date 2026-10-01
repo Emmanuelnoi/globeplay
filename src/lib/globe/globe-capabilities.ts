@@ -16,6 +16,12 @@ export interface GlobeCapabilities {
   antialias: boolean;
 }
 
+export function globeEarthTextureUrl(tier: GlobeCapabilityTier) {
+  return tier === "low"
+    ? "/textures/earth-mobile.webp"
+    : "/textures/earth2048.jpg";
+}
+
 export function resolveGlobeCapabilities({
   devicePixelRatio,
   deviceMemory = 4,
