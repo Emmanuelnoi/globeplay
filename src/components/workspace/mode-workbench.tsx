@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import {
   ArrowUpRight,
   ChevronDown,
@@ -17,63 +17,22 @@ import { modeContent } from "./mode-content";
 import { CountryComparison } from "./country-comparison";
 import { CountrySearch } from "./country-search";
 import { useComparisonStore } from "@/stores/comparison-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
+import { LocalProgressStatus } from "./local-progress-status";
 
 interface ModeWorkbenchProps {
   mode: WorkspaceMode;
   onAction: (message: string) => void;
 }
 
-const collapseStorageKey = "globeplay-workbench-collapse-v1";
-const collapseChangeEvent = "globeplay:workbench-collapse-change";
-
-function readCollapsedState(mode: WorkspaceMode) {
-  try {
-    const stored = JSON.parse(
-      window.localStorage.getItem(collapseStorageKey) ?? "{}",
-    ) as Partial<Record<WorkspaceMode, unknown>>;
-    return stored[mode] === true;
-  } catch {
-    return false;
-  }
-}
-
 function writeCollapsedState(mode: WorkspaceMode, collapsed: boolean) {
-  try {
-    const stored = JSON.parse(
-      window.localStorage.getItem(collapseStorageKey) ?? "{}",
-    ) as Partial<Record<WorkspaceMode, unknown>>;
-    window.localStorage.setItem(
-      collapseStorageKey,
-      JSON.stringify({ ...stored, [mode]: collapsed }),
-    );
-    window.dispatchEvent(new Event(collapseChangeEvent));
-  } catch {
-    // Storage can be unavailable in private or hardened browser contexts.
-  }
-}
-
-function subscribeToCollapsedState(onStoreChange: () => void) {
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === collapseStorageKey) onStoreChange();
-  };
-  window.addEventListener(collapseChangeEvent, onStoreChange);
-  window.addEventListener("storage", handleStorage);
-  return () => {
-    window.removeEventListener(collapseChangeEvent, onStoreChange);
-    window.removeEventListener("storage", handleStorage);
-  };
+  usePreferencesStore.getState().setCollapsed(mode, collapsed);
 }
 
 export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
   const content = modeContent[mode];
-  const getCollapsedSnapshot = useCallback(
-    () => readCollapsedState(mode),
-    [mode],
-  );
-  const collapsed = useSyncExternalStore(
-    subscribeToCollapsedState,
-    getCollapsedSnapshot,
-    () => false,
+  const collapsed = usePreferencesStore(
+    (state) => state.collapsed[mode] === true,
   );
   const detailsId = `workbench-details-${mode}`;
   const descriptionId = `workbench-description-${mode}`;
@@ -143,6 +102,7 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
           hidden={collapsed}
         >
           <CountrySearch />
+          <LocalProgressStatus />
           <CountryComparison />
         </div>
       </section>
@@ -166,6 +126,7 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
         <p id={descriptionId} hidden={collapsed}>
           {content.description}
         </p>
+        {!collapsed ? <LocalProgressStatus /> : null}
       </div>
 
       <div
