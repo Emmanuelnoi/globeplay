@@ -83,3 +83,13 @@ Deployment operations are documented in the
 
 The picking benchmark and decision are documented in
 [ADR 0002](./docs/decisions/adr-0002-country-picking.md).
+
+## Quiz Arcade
+
+- Four quiz formats with explicit answers, globe selection, explanations and
+  missed-only practice. The globe stays mounted across modes and questions.
+- IndexedDB journals support paused reload recovery; completion atomically saves
+  history, statistics and a stable local outbox operation. Practice does not
+  inflate normal game statistics. Cloud delivery is not connected.
+- See [quiz review and recovery](./docs/testing/QUIZ_REVIEW_RECOVERY.md) for the
+  checkpoint policy and reliability tests.

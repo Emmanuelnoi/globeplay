@@ -1,7 +1,7 @@
 # Sprint 4 / Phase 3 — Offline and recovery
 
 - `pnpm build` generates `/sw.js` from the build ID and a finite manifest.
-  It precaches an anonymous static workspace, hashed Next chunks/fonts, and four
+  It precaches an anonymous static workspace, hashed Next chunks/fonts, packaged flags, and four
   map assets. Dynamic/personalized HTML, API/auth requests, and RSC responses are
   never cached. Offline navigation keeps the original comparison URL.
 - First use needs an online, successful download. Registration is production-only,

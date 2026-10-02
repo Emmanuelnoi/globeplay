@@ -11,11 +11,14 @@ import { useComparisonStore } from "@/stores/comparison-store";
 import { useCountryStore } from "@/stores/country-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { GlobeStage } from "./globe-stage";
+import { useQuizStore } from "@/stores/quiz-store";
 
 const mock = vi.hoisted(() => ({
   options: [] as GlobeEngineOptions[],
   initialize: vi.fn(),
   dispose: vi.fn(),
+  focus: vi.fn(),
+  selected: vi.fn(),
 }));
 vi.mock("@/lib/globe/globe-engine", async () => {
   const { WebGLUnavailableError } =
@@ -29,21 +32,97 @@ vi.mock("@/lib/globe/globe-engine", async () => {
       initialize = mock.initialize;
       dispose = mock.dispose;
       setCountryInteractionEnabled() {}
-      setSelectedCountry() {}
+      setSelectedCountry = mock.selected;
       setComparedCountries() {}
-      focusCountry() {}
+      focusCountry = mock.focus;
     },
   };
 });
 beforeEach(() => {
+  useQuizStore.getState().reset();
   mock.options.length = 0;
   mock.initialize.mockReset();
   mock.dispose.mockReset();
+  mock.focus.mockReset();
+  mock.selected.mockReset();
   useWorkspaceStore.setState({ activeMode: "explore" });
   useCountryStore.setState({ selectedCountryId: "FRA", focusVersion: 1 });
   useComparisonStore.setState({ countryIds: ["FRA", "JPN"] });
 });
 describe("globe retry isolation", () => {
+  it("rotates and highlights country choices, keeps timer ticks from refocusing and restores Explore framing", async () => {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledTimes(1));
+    act(() => {
+      mock.options[0].onReady?.();
+      useWorkspaceStore.setState({ activeMode: "quiz" });
+    });
+    await act(async () => {
+      await useQuizStore.getState().start({
+        mode: "flag-id",
+        difficulty: "easy",
+        questionCount: 5,
+        seed: "focus",
+      });
+    });
+    const session = useQuizStore.getState().session!;
+    const question = session.questions[0];
+    act(() =>
+      useQuizStore.getState().dispatch({
+        type: "select",
+        questionId: question.id,
+        answer: question.correctAnswer,
+        now: Date.now(),
+      }),
+    );
+    expect(mock.focus).toHaveBeenLastCalledWith(question.metadata.countryId);
+    expect(mock.selected).toHaveBeenLastCalledWith(question.metadata.countryId);
+    const focuses = mock.focus.mock.calls.length;
+    act(() =>
+      useQuizStore.getState().dispatch({
+        type: "tick",
+        questionId: question.id,
+        now: Date.now() + 250,
+      }),
+    );
+    expect(mock.focus).toHaveBeenCalledTimes(focuses);
+    act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+    expect(mock.focus).toHaveBeenLastCalledWith("FRA");
+    expect(mock.initialize).toHaveBeenCalledTimes(1);
+  });
+  it("routes quiz picks to candidates without overwriting exploration or recreating the engine", async () => {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledTimes(1));
+    act(() => {
+      mock.options[0].onReady?.();
+      useWorkspaceStore.setState({ activeMode: "quiz" });
+    });
+    await act(async () => {
+      await useQuizStore.getState().start({
+        mode: "find-country",
+        difficulty: "easy",
+        questionCount: 5,
+        seed: "picking",
+      });
+    });
+    act(() => mock.options[0].onCountrySelect?.("JPN"));
+    expect(useQuizStore.getState().session!.selected).toBe("JPN");
+    expect(useCountryStore.getState().selectedCountryId).toBe("FRA");
+    const session = useQuizStore.getState().session!;
+    act(() =>
+      useQuizStore.getState().dispatch({
+        type: "confirm",
+        questionId: session.questions[0].id,
+        now: Date.now(),
+      }),
+    );
+    act(() => mock.options[0].onCountrySelect?.("BRA"));
+    expect(useQuizStore.getState().session!.selected).toBe("JPN");
+    expect(mock.initialize).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("region", { name: "Selected country" }),
+    ).toBeNull();
+  });
   it("only recreates the engine for explicit retry, retaining stores and rejecting stale callbacks", async () => {
     mock.initialize
       .mockRejectedValueOnce(new Error("setup failed"))

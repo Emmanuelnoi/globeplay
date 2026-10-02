@@ -1,0 +1,219 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { COUNTRY_CATALOG } from "../src/lib/countries/country-catalog";
+import type { QuizState } from "../src/lib/quiz/quiz-reducer";
+async function saved(page: Page) {
+  await expect(page.locator("[data-quiz-save]")).toHaveAttribute(
+    "data-quiz-save",
+    "saved",
+  );
+}
+async function readState(page: Page): Promise<QuizState> {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("globeplay-local-progress");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const rows = await new Promise<
+        Array<{ kind?: string; payload?: { state: QuizState } }>
+      >((resolve, reject) => {
+        const request = db
+          .transaction("metadata")
+          .objectStore("metadata")
+          .getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const states = rows
+        .filter((row) => row.kind === "quiz-journal")
+        .map((row) => row.payload!.state)
+        .sort((a, b) => b.startedAt - a.startedAt);
+      if (!states[0]) throw new Error("Missing committed quiz");
+      return states[0];
+    } finally {
+      db.close();
+    }
+  });
+}
+async function start(page: Page) {
+  await page
+    .getByRole("combobox", { name: "Quiz format", exact: true })
+    .selectOption("flag-id");
+  await page
+    .getByRole("combobox", { name: "Question count", exact: true })
+    .selectOption("5");
+  await page.getByRole("button", { name: "Start quiz", exact: true }).click();
+  await expect(page.locator(".quiz-workbench")).toHaveAttribute(
+    "data-quiz-status",
+    "question",
+  );
+  await saved(page);
+}
+test("selected country answers focus the globe; paused recovery, review, practice and exactly-once statistics survive reload", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await page.goto("/?mode=quiz");
+  await expect(page.locator(".globe-canvas-host")).toHaveAttribute(
+    "data-status",
+    "ready",
+    { timeout: 20_000 },
+  );
+  const canvas = await page.locator("canvas.globe-canvas").elementHandle();
+  await start(page);
+  const initial = await readState(page);
+  const q = initial.questions[0];
+  const wrong = q.choices!.find((choice) => choice !== q.correctAnswer)!;
+  const country = COUNTRY_CATALOG.find((country) => country.name === wrong)!;
+  await page
+    .getByRole("radio", {
+      name: new RegExp(wrong.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$"),
+    })
+    .check();
+  await saved(page);
+  await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
+    "data-selected-country",
+    country.id,
+  );
+  await expect(page.locator(".stage-readout--left strong").first()).toHaveText(
+    `${Math.abs(country.latitude).toFixed(2)}° ${country.latitude >= 0 ? "N" : "S"}`,
+  );
+  await expect(page.locator(".stage-readout--left strong").nth(1)).toHaveText(
+    `${Math.abs(country.longitude).toFixed(2)}° ${country.longitude >= 0 ? "E" : "W"}`,
+  );
+  expect((await readState(page)).results).toHaveLength(0);
+  expect(
+    await page
+      .locator("canvas.globe-canvas")
+      .evaluate((element, initial) => element === initial, canvas),
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("quiz-selected-country.png"),
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Recover saved quiz" }).click();
+  await expect(page.locator(".quiz-workbench")).toHaveAttribute(
+    "data-quiz-status",
+    "paused",
+  );
+  await saved(page);
+  const recovered = await readState(page);
+  expect(recovered.sessionId).toBe(initial.sessionId);
+  expect(recovered.selected).toBe(wrong);
+  await page.getByRole("button", { name: "Resume quiz" }).click();
+  for (let index = 0; index < 5; index++) {
+    if (index > 0) {
+      await saved(page);
+      const state = await readState(page);
+      await page
+        .locator(".quiz-choice")
+        .filter({
+          has: page.locator(
+            `input[value=${JSON.stringify(state.questions[index].correctAnswer)}]`,
+          ),
+        })
+        .click();
+    }
+    await page.getByRole("button", { name: "Confirm answer" }).click();
+    await page
+      .getByRole("button", {
+        name: index === 4 ? "Finish quiz" : "Next question",
+      })
+      .click();
+  }
+  await saved(page);
+  await expect(page.locator(".quiz-review-details")).toHaveAttribute(
+    "open",
+    "",
+  );
+  await page.getByLabel("Show only missed questions").check();
+  await expect(page.locator(".quiz-review-list li")).toHaveCount(1);
+  await expect(page.getByText(q.explanation, { exact: true })).toBeVisible();
+  const axe = await new AxeBuilder({ page }).analyze();
+  expect(
+    axe.violations.filter(
+      ({ impact }) => impact === "serious" || impact === "critical",
+    ),
+  ).toEqual([]);
+  await page.screenshot({
+    path: testInfo.outputPath("quiz-missed-review.png"),
+  });
+  await page
+    .locator(".quiz-review-answers")
+    .first()
+    .evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await expect(page.getByText("Your answer", { exact: true })).toBeVisible();
+  await expect(page.getByText("Correct answer", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("quiz-review-answers.png"),
+  });
+  await page.getByRole("button", { name: "Practice my misses (1)" }).click();
+  await saved(page);
+  const practice = await readState(page);
+  expect(practice.questions).toHaveLength(1);
+  expect(practice.configuration.practice).toBe(true);
+  expect(practice.questions[0].concept).toBe(q.concept);
+  await page
+    .locator(".quiz-choice")
+    .filter({
+      has: page.locator(`input[value=${JSON.stringify(q.correctAnswer)}]`),
+    })
+    .click();
+  await page.getByRole("button", { name: "Confirm answer" }).click();
+  await page.getByRole("button", { name: "Finish quiz" }).click();
+  await saved(page);
+  await page.getByRole("button", { name: "Choose another quiz" }).click();
+  await expect(
+    page.getByText("Personal statistics · 1 completed games", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Recent saved quizzes (2)", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByText("Personal statistics · 1 completed games", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Recent saved quizzes (2)", { exact: true }),
+  ).toBeVisible();
+});
+test("denied quiz storage keeps answers usable and never claims they are saved", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    indexedDB.open = () => {
+      throw new DOMException("Denied", "SecurityError");
+    };
+  });
+  await page.goto("/?mode=quiz");
+  await page
+    .getByRole("combobox", { name: "Quiz format", exact: true })
+    .selectOption("flag-id");
+  await page.getByRole("button", { name: "Start quiz", exact: true }).click();
+  await page.getByRole("radio").first().check();
+  await page.getByRole("button", { name: "Confirm answer" }).click();
+  await expect(page.locator(".quiz-workbench")).toHaveAttribute(
+    "data-quiz-status",
+    "feedback",
+  );
+  await expect(page.locator("[data-quiz-save]")).toHaveAttribute(
+    "data-quiz-save",
+    "error",
+  );
+  await page.getByRole("button", { name: "Retry quiz save" }).click();
+  await expect(page.locator("[data-quiz-save]")).toHaveAttribute(
+    "data-quiz-save",
+    "error",
+  );
+  await expect(page.getByText(/Quiz saved on this device/)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Next question" }),
+  ).toBeVisible();
+});

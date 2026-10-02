@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 
 import {
   Binoculars,
@@ -41,9 +42,16 @@ export function PrimaryNavigation({
   onModeChange,
   onAccountOpen,
 }: PrimaryNavigationProps) {
+  const [picked, setPicked] = useState(false);
   return (
     <TooltipProvider delayDuration={400}>
-      <nav className="primary-navigation" aria-label="Primary navigation">
+      <nav
+        className="primary-navigation"
+        aria-label="Primary navigation"
+        data-picked={picked}
+        onPointerLeave={() => setPicked(false)}
+        onFocusCapture={() => setPicked(false)}
+      >
         <Link className="brand-mark" href="/" aria-label="GlobePlay home">
           <span aria-hidden="true" className="brand-orbit">
             G
@@ -63,7 +71,13 @@ export function PrimaryNavigation({
                   )}
                   aria-label={modeLabels[id]}
                   aria-current={activeMode === id ? "page" : undefined}
-                  onClick={() => onModeChange(id)}
+                  onClick={() => {
+                    setPicked(true);
+                    onModeChange(id);
+                    document
+                      .getElementById("workspace-content")
+                      ?.focus({ preventScroll: true });
+                  }}
                 >
                   <Icon icon={icon} size={20} />
                   <span className="navigation-item__label navigation-item__label--full">

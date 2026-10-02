@@ -50,6 +50,7 @@ import type {
 } from "./globe-geography.types";
 import { GlobeRenderScheduler } from "./globe-render-scheduler";
 import { GlobeInitializationProgress } from "./globe-initialization-progress";
+import { globeView } from "./globe-view";
 
 export { WebGLUnavailableError } from "./globe-engine.types";
 
@@ -771,15 +772,10 @@ export class GlobeEngine implements GlobeEngineController {
 
   private readonly publishView = () => {
     if (!this.options.onViewChange) return;
-    const sphericalPosition = this.camera.position.clone().normalize();
-    const latitude = Math.asin(sphericalPosition.y) * (180 / Math.PI);
-    const longitude =
-      Math.atan2(sphericalPosition.x, sphericalPosition.z) * (180 / Math.PI);
-    const snapshot: GlobeViewSnapshot = {
-      latitude,
-      longitude,
-      distance: this.camera.position.length(),
-    };
+    const snapshot: GlobeViewSnapshot = globeView(
+      this.camera.position,
+      this.earthGroup,
+    );
     this.options.onViewChange(snapshot);
   };
 }

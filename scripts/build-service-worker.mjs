@@ -25,6 +25,10 @@ const core = [
   "/offline-workspace",
   "/offline",
   "/manifest.webmanifest",
+  ...(await readdir("public/flags"))
+    .filter((name) => /^[a-z]{2}\.svg$/.test(name))
+    .sort()
+    .map((name) => `/flags/${name}`),
   ...(await list(".next/static", "/_next/static")),
 ];
 const template = await readFile("src/lib/offline/service-worker.js", "utf8");

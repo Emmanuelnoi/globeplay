@@ -1,10 +1,12 @@
 import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useDiscoveryStore } from "@/stores/discovery-store";
+import { hasUnsavedQuiz, useQuizStore } from "@/stores/quiz-store";
 
 export function hasUnsavedLocalChanges() {
   const progress = useLocalProgressStore.getState();
   return (
+    hasUnsavedQuiz() ||
     progress.unsaved > 0 ||
     progress.status === "saving" ||
     (progress.status === "loading" &&
@@ -31,11 +33,13 @@ export function startLeaveProtection() {
   const unsubscribeProgress = useLocalProgressStore.subscribe(update);
   const unsubscribePreferences = usePreferencesStore.subscribe(update);
   const unsubscribeDiscovery = useDiscoveryStore.subscribe(update);
+  const unsubscribeQuiz = useQuizStore.subscribe(update);
   update();
   return () => {
     unsubscribeProgress();
     unsubscribePreferences();
     unsubscribeDiscovery();
+    unsubscribeQuiz();
     window.removeEventListener("beforeunload", warn);
   };
 }

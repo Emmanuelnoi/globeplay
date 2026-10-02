@@ -6,6 +6,7 @@ import { useStorageHealthStore } from "@/stores/storage-health-store";
 import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { LocalRestore } from "./local-restore";
+import { useQuizStore } from "@/stores/quiz-store";
 
 export function LocalRecoveryTools() {
   const [busy, setBusy] = useState(false);
@@ -15,10 +16,18 @@ export function LocalRecoveryTools() {
   const saveStatus = useLocalProgressStore((state) => state.status);
   const unsaved = useLocalProgressStore((state) => state.unsaved);
   const queued = useLocalProgressStore((state) => state.queued);
+  const unsavedQuiz = useQuizStore((state) =>
+    Boolean(
+      state.session &&
+      (!["completed", "stopped"].includes(state.session.status) ||
+        state.saveStatus !== "saved"),
+    ),
+  );
   const dirtySettings = usePreferencesStore(
     (state) => Object.keys(state.dirty).length > 0,
   );
-  const canUpdate = saveStatus === "ready" && unsaved === 0 && !dirtySettings;
+  const canUpdate =
+    saveStatus === "ready" && unsaved === 0 && !dirtySettings && !unsavedQuiz;
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setMessage("");
@@ -45,9 +54,11 @@ export function LocalRecoveryTools() {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setMessage(
-        unsaved
-          ? "Backup downloaded. Unsaved changes in this tab are not included; retry saving first."
-          : "Backup downloaded. Keep it private; it includes your learning history.",
+        unsavedQuiz
+          ? "Backup contains saved local progress and committed quiz checkpoints. Any unsaved in-tab answers are not included."
+          : unsaved
+            ? "Backup downloaded. Unsaved changes in this tab are not included; retry saving first."
+            : "Backup downloaded. Keep it private; it includes your learning history.",
       );
     });
   return (
@@ -80,7 +91,11 @@ export function LocalRecoveryTools() {
           >
             Update and reload
           </Button>
-          {!canUpdate ? <p>Save local changes before updating.</p> : null}
+          {!canUpdate ? (
+            <p>
+              Finish or stop your quiz and save local changes before updating.
+            </p>
+          ) : null}
         </div>
       ) : null}
       <details>
