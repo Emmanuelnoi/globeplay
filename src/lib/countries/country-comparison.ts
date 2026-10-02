@@ -27,7 +27,10 @@ export function formatComparisonMetric(
 ) {
   return value === null
     ? "Not available"
-    : `${currency ? "$" : ""}${value.toLocaleString("en-US", { maximumFractionDigits: digits })}`;
+    : `${currency ? "$" : ""}${value.toLocaleString("en-US", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      })}`;
 }
 export function sortComparedCountries(
   ids: readonly string[],

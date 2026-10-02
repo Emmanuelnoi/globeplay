@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import {
   ArrowUpRight,
   ChevronDown,
   ChevronUp,
   LockKeyhole,
-  Search,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -15,12 +14,13 @@ import { cn } from "@/lib/cn";
 import type { WorkspaceMode } from "@/stores/workspace-store";
 
 import { modeContent } from "./mode-content";
-import { ComparisonSummary } from "./country-comparison";
+import { CountryComparison } from "./country-comparison";
+import { CountrySearch } from "./country-search";
+import { useComparisonStore } from "@/stores/comparison-store";
 
 interface ModeWorkbenchProps {
   mode: WorkspaceMode;
   onAction: (message: string) => void;
-  onSearch: () => void;
 }
 
 const collapseStorageKey = "globeplay-workbench-collapse-v1";
@@ -64,11 +64,7 @@ function subscribeToCollapsedState(onStoreChange: () => void) {
   };
 }
 
-export function ModeWorkbench({
-  mode,
-  onAction,
-  onSearch,
-}: ModeWorkbenchProps) {
+export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
   const content = modeContent[mode];
   const getCollapsedSnapshot = useCallback(
     () => readCollapsedState(mode),
@@ -82,6 +78,75 @@ export function ModeWorkbench({
   const detailsId = `workbench-details-${mode}`;
   const descriptionId = `workbench-description-${mode}`;
   const metricId = `workbench-metric-${mode}`;
+  const comparedCount = useComparisonStore((state) => state.countryIds.length);
+  useEffect(() => {
+    if (mode !== "explore") return;
+    const focusSearch = () => {
+      writeCollapsedState("explore", false);
+      requestAnimationFrame(() =>
+        document.getElementById("country-search-input")?.focus(),
+      );
+    };
+    window.addEventListener("globeplay:focus-country-search", focusSearch);
+    return () =>
+      window.removeEventListener("globeplay:focus-country-search", focusSearch);
+  }, [mode]);
+
+  if (mode === "explore")
+    return (
+      <section
+        className={cn(
+          "mode-workbench explore-workbench",
+          collapsed && "mode-workbench--collapsed",
+        )}
+        aria-labelledby="workbench-title"
+        data-mode={mode}
+        data-collapsed={collapsed}
+      >
+        <div className="explore-workbench-header">
+          <div className="workbench-title-row">
+            <Icon icon={content.icon} size={22} />
+            <h2 id="workbench-title">{content.title}</h2>
+          </div>
+          <button
+            type="button"
+            className="explore-comparison-count"
+            aria-label={`View countries in comparison (${comparedCount}/5)`}
+            onClick={() => {
+              if (collapsed) writeCollapsedState(mode, false);
+              requestAnimationFrame(() => {
+                const comparison =
+                  document.getElementById("country-comparison");
+                if (comparison) {
+                  comparison.scrollIntoView({ block: "nearest" });
+                  comparison.focus({ preventScroll: true });
+                } else document.getElementById("country-search-input")?.focus();
+              });
+            }}
+          >
+            {comparedCount}/5 in comparison
+          </button>
+          <button
+            type="button"
+            className="workbench-toggle"
+            aria-expanded={!collapsed}
+            aria-controls={detailsId}
+            aria-label={`${collapsed ? "Expand" : "Collapse"} ${content.title} workbench`}
+            onClick={() => writeCollapsedState(mode, !collapsed)}
+          >
+            <Icon icon={collapsed ? ChevronUp : ChevronDown} size={18} />
+          </button>
+        </div>
+        <div
+          id={detailsId}
+          className="explore-workbench-body"
+          hidden={collapsed}
+        >
+          <CountrySearch />
+          <CountryComparison />
+        </div>
+      </section>
+    );
 
   return (
     <section
@@ -104,53 +169,28 @@ export function ModeWorkbench({
       </div>
 
       <div
-        className={cn(
-          "workbench-metric",
-          mode === "explore" && "workbench-comparison",
-        )}
+        className={cn("workbench-metric")}
         id={metricId}
-        aria-label={
-          mode === "explore"
-            ? "Country comparison controls"
-            : `${content.metric} ${content.metricLabel}`
-        }
+        aria-label={`${content.metric} ${content.metricLabel}`}
         hidden={collapsed}
       >
-        {mode === "explore" ? (
-          <ComparisonSummary />
-        ) : (
-          <>
-            <strong>{content.metric}</strong>
-            <span>{content.metricLabel}</span>
-          </>
-        )}
+        <>
+          <strong>{content.metric}</strong>
+          <span>{content.metricLabel}</span>
+        </>
       </div>
 
       <div id={detailsId} className="workbench-action" hidden={collapsed}>
         <p>
-          <Icon icon={mode === "explore" ? Search : LockKeyhole} size={15} />
+          <Icon icon={LockKeyhole} size={15} />
           {content.status}
         </p>
         <Button
           variant="primary"
           aria-label={content.action}
-          id={mode === "explore" ? "country-search-trigger" : undefined}
-          onClick={() =>
-            mode === "explore" ? onSearch() : onAction(content.status)
-          }
+          onClick={() => onAction(content.status)}
         >
-          <span
-            className={
-              mode === "explore" ? "comparison-label--wide" : undefined
-            }
-          >
-            {content.action}
-          </span>
-          {mode === "explore" ? (
-            <span className="comparison-label--compact" aria-hidden="true">
-              Search
-            </span>
-          ) : null}
+          <span>{content.action}</span>
           <Icon icon={ArrowUpRight} size={15} />
         </Button>
       </div>

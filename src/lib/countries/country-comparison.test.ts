@@ -8,10 +8,12 @@ import {
 } from "./country-comparison";
 describe("comparison URL and ordering", () => {
   it("preserves real zeros and formats currency and missing values distinctly", () => {
-    expect(formatComparisonMetric(0)).toBe("0");
+    expect(formatComparisonMetric(0)).toBe("0.0");
     expect(formatComparisonMetric(0, 0, true)).toBe("$0");
     expect(formatComparisonMetric(null)).toBe("Not available");
     expect(formatComparisonMetric(0.903, 3)).toBe("0.903");
+    expect(formatComparisonMetric(1, 3)).toBe("1.000");
+    expect(formatComparisonMetric(82, 1)).toBe("82.0");
   });
   it("accepts only codes, canonicalizes aliases and rejects oversized/untrusted input", () => {
     const state = readComparisonUrl(

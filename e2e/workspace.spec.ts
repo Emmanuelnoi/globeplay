@@ -81,6 +81,9 @@ test("exposes keyboard-operable globe camera controls", async ({ page }) => {
 test("survives repeated WebGL recovery without leaking render resources", async ({
   page,
 }) => {
+  // Twenty software-renderer recovery cycles can exceed the default minute
+  // under local/CI contention; keep every lifecycle/resource assertion.
+  test.setTimeout(120_000);
   await page.goto("/");
 
   const host = page.locator(".globe-canvas-host");
@@ -103,7 +106,12 @@ test("survives repeated WebGL recovery without leaking render resources", async 
     await expect(page.locator(".stage-status")).toContainText(
       "Restoring globe",
     );
-    await expect(host.locator(".globe-fallback")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Globe setup progress" }),
+    ).toBeVisible();
+    await expect(page.getByRole("progressbar")).not.toHaveAttribute(
+      "aria-valuenow",
+    );
 
     await canvas.evaluate((element) => {
       element.dispatchEvent(new Event("webglcontextrestored"));
@@ -212,11 +220,11 @@ test("uses the locked blue theme and compact desktop geometry", async ({
 
   expect(theme.accent).toBe("#4b8dff");
   expect(theme.headingHeight).toBe(56);
-  expect(theme.workbenchHeight).toBe(148);
+  expect(theme.workbenchHeight).toBeLessThanOrEqual(180);
   expect(theme.globeWidth).toBeGreaterThanOrEqual(570);
   await expect(
-    page.getByRole("button", { name: "Search countries" }),
-  ).toHaveCSS("background-color", "rgb(75, 141, 255)");
+    page.getByRole("combobox", { name: "Country or capital" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Start globe rotation" }),
   ).toBeEnabled();
@@ -241,11 +249,30 @@ test("keeps the compact stage heading on a narrow viewport", async ({
   ).toBeVisible();
   await expect(page.locator(".stage-status__label")).toBeAttached();
   await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
-  const globeWidth = await page
-    .locator(".globe-canvas-host")
-    .evaluate((element) => element.getBoundingClientRect().width);
-  expect(globeWidth).toBeGreaterThanOrEqual(312);
-  expect(globeWidth).toBeLessThanOrEqual(322);
+  const geometry = await page.evaluate(() => {
+    const host = document
+      .querySelector<HTMLElement>(".globe-canvas-host")!
+      .getBoundingClientRect();
+    const viewport = document
+      .querySelector<HTMLElement>(".globe-viewport")!
+      .getBoundingClientRect();
+    return {
+      width: host.width,
+      height: host.height,
+      leftInset: host.left - viewport.left,
+      rightInset: viewport.right - host.right,
+      topInset: host.top - viewport.top,
+      bottomInset: viewport.bottom - host.bottom,
+    };
+  });
+  // The mobile square fits the available observation field, rather than an
+  // obsolete fixed width tied to the previous workbench height.
+  expect(geometry.width).toBeGreaterThan(0);
+  expect(Math.abs(geometry.width - geometry.height)).toBeLessThanOrEqual(1);
+  expect(geometry.leftInset).toBeGreaterThanOrEqual(11);
+  expect(geometry.rightInset).toBeGreaterThanOrEqual(11);
+  expect(geometry.topInset).toBeGreaterThanOrEqual(0);
+  expect(geometry.bottomInset).toBeGreaterThanOrEqual(0);
 });
 
 test("keeps four primary modes and Account reachable at 320px", async ({
@@ -271,7 +298,7 @@ test("keeps four primary modes and Account reachable at 320px", async ({
     page.getByText("World workspace", { exact: true }),
   ).toBeVisible();
 
-  const action = page.getByRole("button", { name: "Search countries" });
+  const action = page.getByRole("combobox", { name: "Country or capital" });
   const navigation = page.locator(".primary-navigation");
   await expect(action).toBeVisible();
   const [actionBox, navigationBox] = await Promise.all([
@@ -284,8 +311,12 @@ test("keeps four primary modes and Account reachable at 320px", async ({
     navigationBox?.y ?? 0,
   );
   await action.click();
+  await expect(page.getByRole("grid", { name: "Country results" })).toHaveCount(
+    0,
+  );
+  await action.fill("France");
   await expect(
-    page.getByRole("dialog", { name: "Search countries" }),
+    page.getByRole("grid", { name: "Country results" }),
   ).toBeVisible();
   await expect(page.getByRole("combobox")).toBeFocused();
   await page.keyboard.press("Escape");

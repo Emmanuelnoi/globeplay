@@ -2,9 +2,21 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useCountryStore } from "./country-store";
 
 beforeEach(() =>
-  useCountryStore.setState({ selectedCountryId: null, focusVersion: 0 }),
+  useCountryStore.setState({
+    selectedCountryId: null,
+    selectionSource: null,
+    focusVersion: 0,
+  }),
 );
 describe("country intent store", () => {
+  it("tracks the latest selection source even when reselecting the same country", () => {
+    useCountryStore.getState().selectCountry("FRA", true, "search");
+    expect(useCountryStore.getState().selectionSource).toBe("search");
+    useCountryStore.getState().selectCountry("FRA");
+    expect(useCountryStore.getState().selectionSource).toBe("globe");
+    useCountryStore.getState().selectCountry(null);
+    expect(useCountryStore.getState().selectionSource).toBeNull();
+  });
   it("accepts canonical IDs only and rejects invalid state", () => {
     useCountryStore.getState().selectCountry("FRA");
     useCountryStore.getState().selectCountry("France", true);

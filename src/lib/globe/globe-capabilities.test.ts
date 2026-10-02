@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveGlobeCapabilities } from "./globe-capabilities";
+import {
+  globeEarthTextureUrl,
+  resolveGlobeCapabilities,
+} from "./globe-capabilities";
 
 describe("resolveGlobeCapabilities", () => {
+  it("uses the reduced earth texture only for the low tier", () => {
+    expect(globeEarthTextureUrl("low")).toBe("/textures/earth-mobile.webp");
+    expect(globeEarthTextureUrl("balanced")).toBe("/textures/earth2048.jpg");
+    expect(globeEarthTextureUrl("high")).toBe("/textures/earth2048.jpg");
+  });
+
   it("protects constrained touch devices", () => {
     expect(
       resolveGlobeCapabilities({

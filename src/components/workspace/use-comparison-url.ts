@@ -27,6 +27,7 @@ export function useComparisonUrl() {
       });
       useCountryStore.setState((current) => ({
         selectedCountryId: state.selectedCountryId,
+        selectionSource: null,
         focusVersion: current.focusVersion + (state.selectedCountryId ? 1 : 0),
       }));
       useWorkspaceStore
