@@ -23,6 +23,7 @@ test("table remove has a clear destructive hover without changing comparison", a
 
 test("comparison restores, sorts, highlights, replaces and survives history on one canvas", async ({
   page,
+  isMobile,
 }) => {
   await page.goto("/?compare=FR,JP,US,DE,BR&country=FR");
   const canvas = page.locator("canvas.globe-canvas");
@@ -50,6 +51,18 @@ test("comparison restores, sorts, highlights, replaces and survives history on o
   ).toContainText("Exploring · In comparison");
   const indicators = page.getByText("About these indicators");
   await expect(indicators.locator("xpath=..")).not.toHaveAttribute("open");
+  if (!isMobile) {
+    // A fresh CI browser can leave its pointer over the desktop navigation.
+    // Exercise leaving the expanded rail normally before using the dock;
+    // otherwise this left-aligned control is legitimately behind its flyout.
+    const navigation = page.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+    await navigation.hover({ position: { x: 36, y: 120 } });
+    await expect(navigation).toHaveCSS("width", "240px");
+    await page.locator(".explore-workbench-header").hover();
+    await expect(navigation).toHaveCSS("width", "72px");
+  }
   await indicators.click();
   await expect(page.getByText(/not personal income/)).toBeVisible();
   await page.getByRole("combobox").fill("Australia");
