@@ -2,6 +2,10 @@ import { z } from "zod";
 
 export const productEventSchema = z.discriminatedUnion("name", [
   z.object({
+    name: z.literal("local_storage_health"),
+    state: z.enum(["pressure", "missing-progress", "unavailable"]),
+  }),
+  z.object({
     name: z.literal("workspace_mode_changed"),
     mode: z.enum(["explore", "quiz", "expeditions", "rankings"]),
   }),

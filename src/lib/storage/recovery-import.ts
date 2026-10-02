@@ -1,0 +1,366 @@
+import { z } from "zod";
+import { encodeStoredValue } from "./checksum";
+import { captureDatabase } from "./recovery";
+import {
+  ENTITY_STORES,
+  PROGRESS_DATABASE,
+  openProgressDatabase,
+} from "./database";
+import {
+  entitySchemas,
+  type EntityStore,
+  type EntityRecords,
+  type OutboxOperation,
+} from "./schemas";
+import { LEGACY_DATABASES } from "./legacy-adapter";
+import {
+  normalizeLegacyRecord,
+  mergeLegacyDiscoveries,
+} from "./legacy-normalization";
+
+export const MAX_BACKUP_BYTES = 12 * 1024 * 1024;
+type Rows = Record<EntityStore, EntityRecords[EntityStore][]>;
+export interface RestoreCount {
+  added: number;
+  duplicates: number;
+  conflicts: number;
+}
+export interface RestorePreview {
+  fingerprint: string;
+  counts: Record<EntityStore, RestoreCount>;
+  retained: number;
+}
+const emptyRows = (): Rows => ({
+  sessions: [],
+  stats: [],
+  discoveries: [],
+  achievements: [],
+  outbox: [],
+});
+
+/** Bounded, data-only decoder. No constructors, eval, or prototype-bearing keys. */
+export function decodeRecoveryValue(encoded: unknown): unknown {
+  let nodes = 0;
+  function decode(value: unknown, depth: number): unknown {
+    if (
+      ++nodes > 300_000 ||
+      depth > 60 ||
+      !Array.isArray(value) ||
+      typeof value[0] !== "string"
+    )
+      throw new Error("Invalid backup encoding");
+    const [tag, data] = value;
+    if (tag === "null" || tag === "undefined") {
+      if (value.length !== 1) throw new Error("Invalid backup encoding");
+      return tag === "null" ? null : undefined;
+    }
+    if (value.length !== 2) throw new Error("Invalid backup encoding");
+    if (tag === "string" && typeof data === "string") return data;
+    if (tag === "boolean" && (data === "true" || data === "false"))
+      return data === "true";
+    if (
+      tag === "number" &&
+      typeof data === "string" &&
+      /^(?:-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|NaN|Infinity|-Infinity)$/i.test(
+        data,
+      )
+    )
+      return Number(data);
+    if (tag === "bigint" && typeof data === "string" && /^-?\d+$/.test(data))
+      return BigInt(data);
+    if (
+      tag === "date" &&
+      typeof data === "number" &&
+      Number.isFinite(new Date(data).getTime())
+    )
+      return new Date(data);
+    if (
+      tag === "bytes" &&
+      Array.isArray(data) &&
+      data.length <= MAX_BACKUP_BYTES &&
+      data.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)
+    )
+      return new Uint8Array(data).buffer;
+    if (tag === "array" && Array.isArray(data))
+      return data.map((entry) => decode(entry, depth + 1));
+    if (tag === "object" && Array.isArray(data)) {
+      const result: Record<string, unknown> = {};
+      for (const pair of data) {
+        if (
+          !Array.isArray(pair) ||
+          pair.length !== 2 ||
+          typeof pair[0] !== "string" ||
+          ["__proto__", "constructor", "prototype"].includes(pair[0]) ||
+          Object.hasOwn(result, pair[0])
+        )
+          throw new Error("Unsafe backup key");
+        Object.defineProperty(result, pair[0], {
+          value: decode(pair[1], depth + 1),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+      return result;
+    }
+    throw new Error("Unsupported backup encoding");
+  }
+  return decode(encoded, 0);
+}
+const rowSchema = z.object({ key: z.unknown(), value: z.unknown() });
+const capturedSchema = z.object({
+  databases: z
+    .array(
+      z.object({
+        name: z.string(),
+        version: z.number().int().positive().nullable(),
+        stores: z.record(z.string(), z.array(rowSchema).max(10_000)),
+      }),
+    )
+    .max(4),
+  settings: z.record(z.string(), z.string().nullable()),
+});
+function parseBackup(text: string): { rows: Rows; retained: number } {
+  if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES)
+    throw new Error("Backup exceeds 12 MB limit");
+  const envelope = z
+    .object({
+      format: z.literal("globeplay-local-recovery"),
+      formatVersion: z.literal(1),
+      encoding: z.literal("type-tagged-v1"),
+      data: z.unknown(),
+    })
+    .parse(JSON.parse(text));
+  const capture = capturedSchema.parse(decodeRecoveryValue(envelope.data));
+  const names = new Set<string>();
+  for (const database of capture.databases) {
+    if (
+      names.has(database.name) ||
+      ![
+        PROGRESS_DATABASE,
+        ...LEGACY_DATABASES.map((source) => source.name),
+      ].includes(database.name)
+    )
+      throw new Error("Unknown or duplicate backup database");
+    names.add(database.name);
+    if (database.version !== null && database.version !== 1)
+      throw new Error("Newer backup database version is unsupported");
+  }
+  const rows = emptyRows();
+  const own = capture.databases.find(
+    (database) => database.name === PROGRESS_DATABASE,
+  );
+  if (own?.version !== null && own !== undefined) {
+    const header = own.stores.metadata?.find(
+      (entry) => entry.key === "schema",
+    )?.value;
+    if (
+      !header ||
+      typeof header !== "object" ||
+      !("schemaVersion" in header) ||
+      header.schemaVersion !== 1
+    )
+      throw new Error("Unsupported backup schema");
+    for (const store of ENTITY_STORES) {
+      if (!own.stores[store]) throw new Error("Incomplete backup stores");
+      const ids = new Set<string>();
+      for (const entry of own.stores[store]) {
+        const record = entitySchemas[store].parse(entry.value);
+        if (entry.key !== record.id || ids.has(record.id))
+          throw new Error("Duplicate or mismatched record identity");
+        ids.add(record.id);
+        rows[store].push(record);
+      }
+    }
+  }
+  let retained =
+    (own?.stores.archive?.length ?? 0) + (own?.stores.migrations?.length ?? 0);
+  // Validate/normalize legacy-only progress without ever writing its source DBs.
+  for (const source of LEGACY_DATABASES) {
+    const backup = capture.databases.find(
+      (database) => database.name === source.name,
+    );
+    if (!backup) continue;
+    for (const [name, destination] of Object.entries(source.stores)) {
+      const store = destination as EntityStore;
+      for (const entry of backup.stores[name] ?? []) {
+        try {
+          const record = normalizeLegacyRecord(
+            store,
+            entry.key as IDBValidKey,
+            entry.value,
+          );
+          const existing = rows[store].find((value) => value.id === record.id);
+          if (!existing) rows[store].push(record);
+          else if (!own?.version && store === "discoveries") {
+            const merged = mergeLegacyDiscoveries(
+              entitySchemas.discoveries.parse(existing),
+              entitySchemas.discoveries.parse(record),
+            );
+            rows.discoveries = rows.discoveries.map((value) =>
+              value.id === record.id ? merged : value,
+            );
+          }
+        } catch {
+          retained++;
+        }
+      }
+    }
+  }
+  for (const raw of rows.outbox) {
+    const operation = raw as OutboxOperation;
+    const target =
+      operation.entity === "discovery"
+        ? "discoveries"
+        : operation.entity === "session"
+          ? "sessions"
+          : "achievements";
+    const payload = entitySchemas[target].parse(operation.payload);
+    if (
+      payload.id !== operation.entityId ||
+      !/^anonymous:[0-9a-f-]{36}$/i.test(operation.idempotencyKey)
+    )
+      throw new Error("Unsupported or mismatched queue operation");
+  }
+  return { rows, retained };
+}
+function fingerprint(rows: Rows) {
+  return encodeStoredValue(rows);
+}
+function merge(current: Rows, source: Rows) {
+  const counts = Object.fromEntries(
+    ENTITY_STORES.map((store) => [
+      store,
+      { added: 0, duplicates: 0, conflicts: 0 },
+    ]),
+  ) as RestorePreview["counts"];
+  const additions = emptyRows();
+  const desired = Object.fromEntries(
+    ENTITY_STORES.map((store) => [
+      store,
+      new Map(current[store].map((record) => [record.id, record])),
+    ]),
+  ) as Record<EntityStore, Map<string, EntityRecords[EntityStore]>>;
+  for (const store of ENTITY_STORES) {
+    for (const record of source[store]) {
+      const existing = desired[store].get(record.id);
+      if (existing) {
+        counts[store][
+          encodeStoredValue(existing) === encodeStoredValue(record)
+            ? "duplicates"
+            : "conflicts"
+        ]++;
+        continue;
+      }
+      if (store === "outbox") {
+        const operation = record as OutboxOperation;
+        const target =
+          operation.entity === "discovery"
+            ? "discoveries"
+            : operation.entity === "session"
+              ? "sessions"
+              : "achievements";
+        const entity = desired[target].get(operation.entityId);
+        if (
+          !entity ||
+          encodeStoredValue(entity) !== encodeStoredValue(operation.payload)
+        ) {
+          counts[store].conflicts++;
+          continue;
+        }
+        const duplicate = [...desired.outbox.values()].some((value) => {
+          const queued = value as OutboxOperation;
+          return (
+            queued.idempotencyKey === operation.idempotencyKey ||
+            (queued.entity === operation.entity &&
+              queued.entityId === operation.entityId &&
+              queued.localVersion === operation.localVersion &&
+              encodeStoredValue(queued.payload) ===
+                encodeStoredValue(operation.payload))
+          );
+        });
+        if (duplicate) {
+          counts[store].duplicates++;
+          continue;
+        }
+      }
+      desired[store].set(record.id, record);
+      additions[store].push(record);
+      counts[store].added++;
+    }
+  }
+  return { counts, additions };
+}
+/** Preview is read-only, including when no destination database exists yet. */
+export async function previewLocalRestore(
+  text: string,
+): Promise<RestorePreview> {
+  const source = parseBackup(text);
+  const capture = await captureDatabase(PROGRESS_DATABASE, [
+    ...ENTITY_STORES,
+    "metadata",
+  ]);
+  if (capture.version !== null && capture.version !== 1)
+    throw new Error("Current database version is unsupported");
+  const current = emptyRows();
+  if (capture.version !== null) {
+    const header = capture.stores.metadata?.find(
+      (entry) => entry.key === "schema",
+    )?.value;
+    if (
+      !header ||
+      typeof header !== "object" ||
+      !("schemaVersion" in header) ||
+      header.schemaVersion !== 1
+    )
+      throw new Error("Current storage schema is unsupported");
+    for (const store of ENTITY_STORES)
+      current[store] = (capture.stores[store] ?? []).map((entry) =>
+        entitySchemas[store].parse(entry.value),
+      );
+  }
+  return {
+    fingerprint: fingerprint(current),
+    counts: merge(current, source.rows).counts,
+    retained: source.retained,
+  };
+}
+/** One transaction for all supported progress and eligible queue additions. */
+export async function restoreLocalProgress(
+  text: string,
+  expectedFingerprint: string,
+) {
+  const source = parseBackup(text);
+  const db = await openProgressDatabase();
+  const tx = db.transaction([...ENTITY_STORES, "metadata"], "readwrite");
+  void tx.done.catch(() => {});
+  try {
+    const header = await tx.objectStore("metadata").get("schema");
+    if (header?.schemaVersion !== 1)
+      throw new Error("Current schema changed; restore refused");
+    const current = emptyRows();
+    for (const store of ENTITY_STORES)
+      current[store] = (await tx.objectStore(store).getAll()).map((value) =>
+        entitySchemas[store].parse(value),
+      );
+    if (fingerprint(current) !== expectedFingerprint)
+      throw new Error(
+        "Progress changed since preview. Preview the backup again.",
+      );
+    const result = merge(current, source.rows);
+    for (const store of ENTITY_STORES)
+      for (const record of result.additions[store])
+        await tx.objectStore(store).add(record);
+    await tx.done;
+    return result.counts;
+  } catch (error) {
+    try {
+      tx.abort();
+    } catch {
+      /* Already aborted. */
+    }
+    throw error;
+  } finally {
+    db.close();
+  }
+}

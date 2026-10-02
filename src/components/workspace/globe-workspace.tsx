@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { captureProductEvent } from "@/lib/observability";
 import {
   type WorkspaceMode,
+  parseWorkspaceMode,
   useWorkspaceStore,
 } from "@/stores/workspace-store";
 
@@ -29,7 +30,8 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   useLocalProgress();
 
   useEffect(() => {
-    setActiveMode(initialMode);
+    const mode = new URL(window.location.href).searchParams.get("mode");
+    setActiveMode(mode === null ? initialMode : parseWorkspaceMode(mode));
   }, [initialMode, setActiveMode]);
 
   const handleModeChange = useCallback(

@@ -23,6 +23,21 @@ export default defineConfig({
       name: "mobile-chromium",
       use: { ...devices["Galaxy S9+"] },
     },
+    {
+      name: "webkit-storage",
+      testMatch: "**/cross-browser-storage.spec.ts",
+      use: { ...devices["Desktop Safari"] },
+    },
+    {
+      name: "iphone-webkit-storage",
+      testMatch: "**/cross-browser-storage.spec.ts",
+      use: { ...devices["iPhone 13"] },
+    },
+    {
+      name: "firefox-storage",
+      testMatch: "**/cross-browser-storage.spec.ts",
+      use: { ...devices["Desktop Firefox"] },
+    },
   ],
   webServer: {
     command: "pnpm start --port 3100",

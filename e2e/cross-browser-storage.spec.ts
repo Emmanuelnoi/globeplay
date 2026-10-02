@@ -1,0 +1,207 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+
+async function open(page: Page) {
+  await page.goto("/");
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-save-status",
+    "ready",
+  );
+}
+async function explore(page: Page, name: string) {
+  const input = page.getByRole("combobox", { name: "Country or capital" });
+  await input.fill(name);
+  await input.press("Enter");
+  await expect(
+    page.getByRole("region", { name: "Selected country" }),
+  ).toContainText(name);
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-save-status",
+    "ready",
+  );
+}
+async function backup(page: Page) {
+  await page.getByText("Local data & offline tools", { exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export local progress" }).click();
+  const path = await (await download).path();
+  if (!path) throw new Error("Missing backup");
+  return readFile(path);
+}
+test("device saving and offline-in-tab exploration work across browser engines", async ({
+  page,
+  context,
+}) => {
+  await open(page);
+  await explore(page, "France");
+  await expect(
+    page.getByRole("status", { name: "Local progress" }),
+  ).not.toContainText("queued");
+  await page.reload();
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-queued-count",
+    "1",
+  );
+  await context.setOffline(true);
+  await explore(page, "Japan");
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-queued-count",
+    "2",
+  );
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-queued-count",
+    "2",
+  );
+});
+test("restore previews, requires confirmation, preserves existing countries and can be replayed", async ({
+  page,
+  context,
+}) => {
+  await open(page);
+  await explore(page, "France");
+  const file = await backup(page);
+  const targetContext = await context
+    .browser()!
+    .newContext({ viewport: page.viewportSize() ?? undefined });
+  const target = await targetContext.newPage();
+  try {
+    await open(target);
+    await explore(target, "Japan");
+    await target
+      .getByText("Local data & offline tools", { exact: true })
+      .click();
+    const input = target.getByLabel("Choose a GlobePlay backup to preview");
+    await input.setInputFiles({
+      name: "backup.json",
+      mimeType: "application/json",
+      buffer: file,
+    });
+    await expect(target.getByText(/2 new records/)).toBeVisible();
+    await expect(target.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "1",
+    );
+    await target
+      .getByRole("button", { name: "Confirm restore of missing progress" })
+      .click();
+    await expect(
+      target.getByText(
+        "Progress restored. Existing records were kept unchanged.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(target.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "2",
+    );
+    await input.setInputFiles({
+      name: "backup.json",
+      mimeType: "application/json",
+      buffer: file,
+    });
+    await expect(
+      target.getByText(/0 new records · 2 duplicates skipped/),
+    ).toBeVisible();
+    await expect(
+      target.getByRole("button", {
+        name: "Confirm restore of missing progress",
+      }),
+    ).toBeDisabled();
+    await target.reload();
+    await expect(target.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "2",
+    );
+  } finally {
+    await targetContext.close();
+  }
+});
+test("invalid backup never silently overwrites existing progress", async ({
+  page,
+}) => {
+  await open(page);
+  await explore(page, "France");
+  await page.getByText("Local data & offline tools", { exact: true }).click();
+  await page.getByLabel("Choose a GlobePlay backup to preview").setInputFiles({
+    name: "bad.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"formatVersion":99}'),
+  });
+  await expect(
+    page.getByText(/This backup is invalid, unsupported/),
+  ).toBeVisible();
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-queued-count",
+    "1",
+  );
+});
+test("denied IndexedDB keeps search usable without claiming a successful save", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      value: undefined,
+      configurable: true,
+    });
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-save-status",
+    "error",
+  );
+  const input = page.getByRole("combobox", { name: "Country or capital" });
+  await input.fill("France");
+  await input.press("Enter");
+  await expect(
+    page.getByRole("region", { name: "Selected country" }),
+  ).toContainText("France");
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-unsaved-count",
+    "1",
+  );
+  await expect(
+    page.getByRole("status", { name: "Local progress" }),
+  ).not.toContainText("Saved on this device");
+});
+test("beforeunload protection is conditional and retry removes it after commit", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      if (
+        this.name === "outbox" &&
+        document.documentElement.dataset.allowQueue !== "true"
+      )
+        throw new DOMException("Test quota", "QuotaExceededError");
+      return original.apply(this, args);
+    };
+  });
+  await open(page);
+  const isProtected = () =>
+    page.evaluate(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+  expect(await isProtected()).toBe(false);
+  const input = page.getByRole("combobox", { name: "Country or capital" });
+  await input.fill("France");
+  await input.press("Enter");
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-save-status",
+    "error",
+  );
+  expect(await isProtected()).toBe(true);
+  await page.evaluate(() => {
+    document.documentElement.dataset.allowQueue = "true";
+  });
+  await page.getByRole("button", { name: "Retry local save" }).click();
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-save-status",
+    "ready",
+  );
+  expect(await isProtected()).toBe(false);
+});
