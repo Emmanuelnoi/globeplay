@@ -1,5 +1,32 @@
 @import "tailwindcss";
 
+.local-progress-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-block: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.local-progress-status p {
+  margin: 0;
+}
+.local-progress-note {
+  font-size: 11px;
+}
+.local-progress-status[data-save-status="error"],
+.local-progress-warning {
+  color: var(--danger);
+}
+.local-progress-status > button {
+  min-height: 44px;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
 .comparison-summary > button {
   width: 100%;
   font-size: 13px;

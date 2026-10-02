@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useWorkspaceStore } from "@/stores/workspace-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
 
 import { GlobeWorkspace } from "./globe-workspace";
 
@@ -9,6 +10,11 @@ describe("GlobeWorkspace", () => {
   beforeEach(() => {
     window.history.replaceState({}, "", "/");
     window.localStorage.clear();
+    usePreferencesStore.setState({
+      collapsed: {},
+      dirty: {},
+      status: "loading",
+    });
     useWorkspaceStore.setState({ activeMode: "explore", announcement: "" });
   });
 

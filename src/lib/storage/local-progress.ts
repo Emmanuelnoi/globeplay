@@ -5,10 +5,18 @@ import {
   createProgressRepositories,
   type ProgressRepositories,
 } from "./repositories";
+import {
+  createProgressWriter,
+  createOutboxRepository,
+  type ProgressWriter,
+  type OutboxRepository,
+} from "./progress-writer";
 
 export interface LocalProgress {
   repositories: ProgressRepositories;
   migrations: MigrationJournal[];
+  writer: ProgressWriter;
+  outbox: OutboxRepository;
   close(): void;
 }
 
@@ -25,6 +33,8 @@ export async function initializeLocalProgress(
     return {
       repositories: createProgressRepositories(db),
       migrations,
+      writer: createProgressWriter(db),
+      outbox: createOutboxRepository(db),
       close: () => db.close(),
     };
   } catch (error) {

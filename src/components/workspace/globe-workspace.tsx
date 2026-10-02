@@ -13,6 +13,7 @@ import { GlobeStage } from "./globe-stage";
 import { ModeWorkbench } from "./mode-workbench";
 import { PrimaryNavigation } from "./primary-navigation";
 import { useComparisonUrl } from "./use-comparison-url";
+import { useLocalProgress } from "./use-local-progress";
 
 interface GlobeWorkspaceProps {
   initialMode: WorkspaceMode;
@@ -25,6 +26,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   const setAnnouncement = useWorkspaceStore((state) => state.setAnnouncement);
   const [accountOpen, setAccountOpen] = useState(false);
   useComparisonUrl();
+  useLocalProgress();
 
   useEffect(() => {
     setActiveMode(initialMode);
