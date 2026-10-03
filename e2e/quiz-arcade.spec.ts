@@ -1,6 +1,34 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+test("desktop navigation releases empty rail space so quiz controls remain clickable", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(
+    isMobile,
+    "Mobile uses a fixed bottom navigation, not an expanding rail.",
+  );
+  await page.goto("/?mode=quiz");
+  const start = page.getByRole("button", { name: "Start quiz", exact: true });
+  await expect(start).toBeVisible();
+  const rail = page.getByRole("navigation", { name: "Primary navigation" });
+  await page.getByRole("link", { name: "GlobePlay home" }).hover();
+  await expect.poll(async () => (await rail.boundingBox())?.width).toBe(72);
+  const bounds = await start.boundingBox();
+  if (!bounds) throw new Error("Missing quiz start button");
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+  await expect.poll(async () => (await rail.boundingBox())?.width).toBe(72);
+  await start.click();
+  await expect(page.locator(".quiz-workbench")).toHaveAttribute(
+    "data-quiz-status",
+    "question",
+  );
+});
+
 async function setup(page: Page, mode: string, difficulty = "easy") {
   await page
     .getByRole("combobox", { name: "Quiz format", exact: true })

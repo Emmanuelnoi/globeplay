@@ -1,5 +1,4 @@
 "use client";
-import { useState } from "react";
 
 import {
   Binoculars,
@@ -42,16 +41,9 @@ export function PrimaryNavigation({
   onModeChange,
   onAccountOpen,
 }: PrimaryNavigationProps) {
-  const [picked, setPicked] = useState(false);
   return (
     <TooltipProvider delayDuration={400}>
-      <nav
-        className="primary-navigation"
-        aria-label="Primary navigation"
-        data-picked={picked}
-        onPointerLeave={() => setPicked(false)}
-        onFocusCapture={() => setPicked(false)}
-      >
+      <nav className="primary-navigation" aria-label="Primary navigation">
         <Link className="brand-mark" href="/" aria-label="GlobePlay home">
           <span aria-hidden="true" className="brand-orbit">
             G
@@ -72,7 +64,6 @@ export function PrimaryNavigation({
                   aria-label={modeLabels[id]}
                   aria-current={activeMode === id ? "page" : undefined}
                   onClick={() => {
-                    setPicked(true);
                     onModeChange(id);
                     document
                       .getElementById("workspace-content")
@@ -98,14 +89,21 @@ export function PrimaryNavigation({
           ))}
         </div>
 
-        <button
-          type="button"
-          className="navigation-item navigation-item--account"
-          onClick={onAccountOpen}
-        >
-          <Icon icon={CircleUserRound} size={20} />
-          <span className="navigation-item__label">Account</span>
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              className="navigation-item navigation-item--account"
+              onClick={onAccountOpen}
+            >
+              <Icon icon={CircleUserRound} size={20} />
+              <span className="navigation-item__label">Account</span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="desktop-tooltip">
+            Account
+          </TooltipContent>
+        </Tooltip>
       </nav>
     </TooltipProvider>
   );
