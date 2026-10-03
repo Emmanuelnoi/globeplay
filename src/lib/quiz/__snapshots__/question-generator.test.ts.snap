@@ -1,0 +1,376 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`quiz generation contracts > versioned capital-match golden questions are deterministic without global randomness 1`] = `
+[
+  {
+    "choices": [
+      "Astana",
+      "Ashgabat",
+      "Tashkent",
+      "Dushanbe",
+    ],
+    "concept": "capital-match:UZB",
+    "correctAnswer": "Tashkent",
+    "explanation": "Tashkent is the capital of Uzbekistan.",
+    "id": "capital_match_1",
+    "metadata": {
+      "countryId": "UZB",
+      "countryName": "Uzbekistan",
+    },
+    "prompt": "What is the capital of Uzbekistan?",
+    "type": "capital-match",
+  },
+  {
+    "choices": [
+      "Sarajevo",
+      "Podgorica",
+      "Sofia",
+      "Pristina",
+    ],
+    "concept": "capital-match:XKX",
+    "correctAnswer": "Pristina",
+    "explanation": "Pristina is the capital of Kosovo.",
+    "id": "capital_match_2",
+    "metadata": {
+      "countryId": "XKX",
+      "countryName": "Kosovo",
+    },
+    "prompt": "What is the capital of Kosovo?",
+    "type": "capital-match",
+  },
+  {
+    "choices": [
+      "Athens",
+      "Madrid",
+      "Rome",
+      "Lisbon",
+    ],
+    "concept": "capital-match:ESP",
+    "correctAnswer": "Madrid",
+    "explanation": "Madrid is the capital of Spain.",
+    "id": "capital_match_3",
+    "metadata": {
+      "countryId": "ESP",
+      "countryName": "Spain",
+    },
+    "prompt": "What is the capital of Spain?",
+    "type": "capital-match",
+  },
+  {
+    "choices": [
+      "San Salvador",
+      "Panama City",
+      "San José",
+      "Managua",
+    ],
+    "concept": "capital-match:SLV",
+    "correctAnswer": "San Salvador",
+    "explanation": "San Salvador is the capital of El Salvador.",
+    "id": "capital_match_4",
+    "metadata": {
+      "countryId": "SLV",
+      "countryName": "El Salvador",
+    },
+    "prompt": "What is the capital of El Salvador?",
+    "type": "capital-match",
+  },
+  {
+    "choices": [
+      "Minsk",
+      "Moscow",
+      "Kyiv",
+      "Chișinău",
+    ],
+    "concept": "capital-match:UKR",
+    "correctAnswer": "Kyiv",
+    "explanation": "Kyiv is the capital of Ukraine.",
+    "id": "capital_match_5",
+    "metadata": {
+      "countryId": "UKR",
+      "countryName": "Ukraine",
+    },
+    "prompt": "What is the capital of Ukraine?",
+    "type": "capital-match",
+  },
+]
+`;
+
+exports[`quiz generation contracts > versioned facts-guess golden questions are deterministic without global randomness 1`] = `
+[
+  {
+    "choices": [
+      "Jamaica",
+      "Guinea",
+      "Austria",
+      "Singapore",
+    ],
+    "concept": "facts:happiness",
+    "correctAnswer": "Guinea",
+    "explanation": "Guinea has the lowest happiness score among these choices: 4.95 points, in the packaged dataset.",
+    "id": "facts_happiness_1",
+    "metadata": {
+      "countryId": "GIN",
+      "countryName": "Guinea",
+      "direction": "lowest",
+      "factType": "happiness",
+      "factValue": 4.949,
+    },
+    "prompt": "Which of these countries has the lowest happiness score?",
+    "type": "facts-guess",
+  },
+  {
+    "choices": [
+      "Tuvalu",
+      "Aruba",
+      "Cook Islands",
+      "Marshall Islands",
+    ],
+    "concept": "facts:area",
+    "correctAnswer": "Cook Islands",
+    "explanation": "Cook Islands has the highest land area among these choices: 236 km², in the packaged dataset.",
+    "id": "facts_area_2",
+    "metadata": {
+      "countryId": "COK",
+      "countryName": "Cook Islands",
+      "direction": "highest",
+      "factType": "area",
+      "factValue": 236,
+    },
+    "prompt": "Which of these countries has the highest land area?",
+    "type": "facts-guess",
+  },
+  {
+    "choices": [
+      "Sri Lanka",
+      "Romania",
+      "Czechia",
+      "Croatia",
+    ],
+    "concept": "facts:hdi",
+    "correctAnswer": "Sri Lanka",
+    "explanation": "Sri Lanka has the lowest Human Development Index among these choices: 0.78 (0–1), in the packaged dataset.",
+    "id": "facts_hdi_3",
+    "metadata": {
+      "countryId": "LKA",
+      "countryName": "Sri Lanka",
+      "direction": "lowest",
+      "factType": "hdi",
+      "factValue": 0.782,
+    },
+    "prompt": "Which of these countries has the lowest Human Development Index?",
+    "type": "facts-guess",
+  },
+  {
+    "choices": [
+      "Dominica",
+      "Guam",
+      "Dominican Republic",
+      "Mayotte",
+    ],
+    "concept": "facts:density",
+    "correctAnswer": "Dominica",
+    "explanation": "Dominica has the lowest population density among these choices: 89.76 people/km², in the packaged dataset.",
+    "id": "facts_density_4",
+    "metadata": {
+      "countryId": "DMA",
+      "countryName": "Dominica",
+      "direction": "lowest",
+      "factType": "density",
+      "factValue": 89.75765645805592,
+    },
+    "prompt": "Which of these countries has the lowest population density?",
+    "type": "facts-guess",
+  },
+  {
+    "choices": [
+      "Honduras",
+      "Lebanon",
+      "Solomon Islands",
+      "China",
+    ],
+    "concept": "facts:population",
+    "correctAnswer": "China",
+    "explanation": "China has the highest population among these choices: 1,408,280,000 people, in the packaged dataset.",
+    "id": "facts_population_5",
+    "metadata": {
+      "countryId": "CHN",
+      "countryName": "China",
+      "direction": "highest",
+      "factType": "population",
+      "factValue": 1408280000,
+    },
+    "prompt": "Which of these countries has the highest population?",
+    "type": "facts-guess",
+  },
+]
+`;
+
+exports[`quiz generation contracts > versioned find-country golden questions are deterministic without global randomness 1`] = `
+[
+  {
+    "concept": "find-country:AZE",
+    "correctAnswer": "AZE",
+    "explanation": "Azerbaijan is in Western Asia; its capital is Baku.",
+    "id": "find_country_1",
+    "metadata": {
+      "countryId": "AZE",
+      "countryName": "Azerbaijan",
+    },
+    "prompt": "Find the country: Azerbaijan",
+    "type": "find-country",
+  },
+  {
+    "concept": "find-country:SDN",
+    "correctAnswer": "SDN",
+    "explanation": "Sudan is in Northern Africa; its capital is Khartoum.",
+    "id": "find_country_2",
+    "metadata": {
+      "countryId": "SDN",
+      "countryName": "Sudan",
+    },
+    "prompt": "Find the country whose capital is Khartoum",
+    "type": "find-country",
+  },
+  {
+    "concept": "find-country:ESP",
+    "correctAnswer": "ESP",
+    "explanation": "Spain is in Southern Europe; its capital is Madrid.",
+    "id": "find_country_3",
+    "metadata": {
+      "countryId": "ESP",
+      "countryName": "Spain",
+    },
+    "prompt": "Find the country whose capital is Madrid",
+    "type": "find-country",
+  },
+  {
+    "concept": "find-country:CIV",
+    "correctAnswer": "CIV",
+    "explanation": "Ivory Coast is in Western Africa; its capital is Yamoussoukro.",
+    "id": "find_country_4",
+    "metadata": {
+      "countryId": "CIV",
+      "countryName": "Ivory Coast",
+    },
+    "prompt": "Find the country: Ivory Coast",
+    "type": "find-country",
+  },
+  {
+    "concept": "find-country:NER",
+    "correctAnswer": "NER",
+    "explanation": "Niger is in Western Africa; its capital is Niamey.",
+    "id": "find_country_5",
+    "metadata": {
+      "countryId": "NER",
+      "countryName": "Niger",
+    },
+    "prompt": "Find the country whose capital is Niamey",
+    "type": "find-country",
+  },
+]
+`;
+
+exports[`quiz generation contracts > versioned flag-id golden questions are deterministic without global randomness 1`] = `
+[
+  {
+    "choices": [
+      "Kazakhstan",
+      "Turkmenistan",
+      "Uzbekistan",
+      "Tajikistan",
+    ],
+    "concept": "flag-id:UZB",
+    "correctAnswer": "Uzbekistan",
+    "explanation": "This is the flag of Uzbekistan.",
+    "id": "flag_id_1",
+    "metadata": {
+      "countryId": "UZB",
+      "countryName": "Uzbekistan",
+      "flagCode": "UZ",
+      "flagEmoji": "🇺🇿",
+    },
+    "prompt": "Which country does this flag belong to?",
+    "type": "flag-id",
+  },
+  {
+    "choices": [
+      "Bosnia and Herzegovina",
+      "Montenegro",
+      "Bulgaria",
+      "Kosovo",
+    ],
+    "concept": "flag-id:XKX",
+    "correctAnswer": "Kosovo",
+    "explanation": "This is the flag of Kosovo.",
+    "id": "flag_id_2",
+    "metadata": {
+      "countryId": "XKX",
+      "countryName": "Kosovo",
+      "flagCode": "XK",
+      "flagEmoji": "🇽🇰",
+    },
+    "prompt": "Which country does this flag belong to?",
+    "type": "flag-id",
+  },
+  {
+    "choices": [
+      "Greece",
+      "Spain",
+      "Italy",
+      "Portugal",
+    ],
+    "concept": "flag-id:ESP",
+    "correctAnswer": "Spain",
+    "explanation": "This is the flag of Spain.",
+    "id": "flag_id_3",
+    "metadata": {
+      "countryId": "ESP",
+      "countryName": "Spain",
+      "flagCode": "ES",
+      "flagEmoji": "🇪🇸",
+    },
+    "prompt": "Which country does this flag belong to?",
+    "type": "flag-id",
+  },
+  {
+    "choices": [
+      "El Salvador",
+      "Panama",
+      "Costa Rica",
+      "Nicaragua",
+    ],
+    "concept": "flag-id:SLV",
+    "correctAnswer": "El Salvador",
+    "explanation": "This is the flag of El Salvador.",
+    "id": "flag_id_4",
+    "metadata": {
+      "countryId": "SLV",
+      "countryName": "El Salvador",
+      "flagCode": "SV",
+      "flagEmoji": "🇸🇻",
+    },
+    "prompt": "Which country does this flag belong to?",
+    "type": "flag-id",
+  },
+  {
+    "choices": [
+      "Belarus",
+      "Russia",
+      "Ukraine",
+      "Moldova",
+    ],
+    "concept": "flag-id:UKR",
+    "correctAnswer": "Ukraine",
+    "explanation": "This is the flag of Ukraine.",
+    "id": "flag_id_5",
+    "metadata": {
+      "countryId": "UKR",
+      "countryName": "Ukraine",
+      "flagCode": "UA",
+      "flagEmoji": "🇺🇦",
+    },
+    "prompt": "Which country does this flag belong to?",
+    "type": "flag-id",
+  },
+]
+`;

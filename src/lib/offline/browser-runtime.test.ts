@@ -2,10 +2,27 @@ import { beforeEach, expect, it } from "vitest";
 import { canApplyUpdate } from "./browser-runtime";
 import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
+import { useQuizStore, flushQuizWrites } from "@/stores/quiz-store";
+import { useWorkspaceStore } from "@/stores/workspace-store";
 
-beforeEach(() => {
+beforeEach(async () => {
+  useQuizStore.getState().reset();
+  await flushQuizWrites();
   useLocalProgressStore.setState({ status: "ready", unsaved: 0, queued: 3 });
   usePreferencesStore.setState({ dirty: {} });
+});
+it("blocks a worker reload while quiz progress is still only in this tab", async () => {
+  useWorkspaceStore.setState({ activeMode: "quiz" });
+  await useQuizStore.getState().start({
+    mode: "capital-match",
+    difficulty: "easy",
+    questionCount: 5,
+    seed: "update",
+  });
+  expect(canApplyUpdate()).toBe(false);
+  useQuizStore.getState().reset();
+  await flushQuizWrites();
+  expect(canApplyUpdate()).toBe(true);
 });
 it("permits updates with committed anonymous queue entries, without pretending they are synced", () => {
   expect(canApplyUpdate()).toBe(true);

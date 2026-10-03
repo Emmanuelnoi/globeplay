@@ -58,7 +58,15 @@ type EntityTables = {
   [K in EntityStore]: { key: string; value: EntityRecords[K] };
 };
 export interface ProgressDatabase extends DBSchema, EntityTables {
-  metadata: { key: string; value: { id: string; schemaVersion: number } };
+  metadata: {
+    key: string;
+    value: {
+      id: string;
+      schemaVersion: number;
+      payload?: unknown;
+      kind?: string;
+    };
+  };
   migrations: { key: string; value: MigrationJournal };
   archive: {
     key: string;

@@ -63,7 +63,12 @@ export function PrimaryNavigation({
                   )}
                   aria-label={modeLabels[id]}
                   aria-current={activeMode === id ? "page" : undefined}
-                  onClick={() => onModeChange(id)}
+                  onClick={() => {
+                    onModeChange(id);
+                    document
+                      .getElementById("workspace-content")
+                      ?.focus({ preventScroll: true });
+                  }}
                 >
                   <Icon icon={icon} size={20} />
                   <span className="navigation-item__label navigation-item__label--full">
@@ -84,14 +89,21 @@ export function PrimaryNavigation({
           ))}
         </div>
 
-        <button
-          type="button"
-          className="navigation-item navigation-item--account"
-          onClick={onAccountOpen}
-        >
-          <Icon icon={CircleUserRound} size={20} />
-          <span className="navigation-item__label">Account</span>
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              className="navigation-item navigation-item--account"
+              onClick={onAccountOpen}
+            >
+              <Icon icon={CircleUserRound} size={20} />
+              <span className="navigation-item__label">Account</span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="desktop-tooltip">
+            Account
+          </TooltipContent>
+        </Tooltip>
       </nav>
     </TooltipProvider>
   );

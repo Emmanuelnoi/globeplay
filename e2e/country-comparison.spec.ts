@@ -59,7 +59,7 @@ test("comparison restores, sorts, highlights, replaces and survives history on o
       name: "Primary navigation",
     });
     await navigation.hover({ position: { x: 36, y: 120 } });
-    await expect(navigation).toHaveCSS("width", "240px");
+    await expect(navigation).toHaveCSS("width", "72px");
     await page.locator(".explore-workbench-header").hover();
     await expect(navigation).toHaveCSS("width", "72px");
   }

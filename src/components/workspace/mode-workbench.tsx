@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import dynamic from "next/dynamic";
 import {
   ArrowUpRight,
   ChevronDown,
@@ -19,6 +20,18 @@ import { CountrySearch } from "./country-search";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { LocalProgressStatus } from "./local-progress-status";
+
+const QuizWorkbench = dynamic(
+  () => import("../quiz/quiz-workbench").then((module) => module.QuizWorkbench),
+  {
+    loading: () => (
+      <section className="mode-workbench" aria-label="Quiz Arcade">
+        <h2>Quiz Arcade</h2>
+        <p role="status">Loading quiz controls…</p>
+      </section>
+    ),
+  },
+);
 
 interface ModeWorkbenchProps {
   mode: WorkspaceMode;
@@ -50,6 +63,8 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
     return () =>
       window.removeEventListener("globeplay:focus-country-search", focusSearch);
   }, [mode]);
+
+  if (mode === "quiz") return <QuizWorkbench />;
 
   if (mode === "explore")
     return (

@@ -1,6 +1,7 @@
 import { useOfflineStore } from "@/stores/offline-store";
 import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
+import { hasUnsavedQuiz, hasActiveQuiz } from "@/stores/quiz-store";
 
 let registration: ServiceWorkerRegistration | undefined;
 let runtimeGeneration = 0;
@@ -109,6 +110,8 @@ export async function retryOfflineDownload() {
 export function canApplyUpdate() {
   const state = useLocalProgressStore.getState();
   return (
+    !hasUnsavedQuiz() &&
+    !hasActiveQuiz() &&
     state.status === "ready" &&
     state.unsaved === 0 &&
     Object.keys(usePreferencesStore.getState().dirty).length === 0

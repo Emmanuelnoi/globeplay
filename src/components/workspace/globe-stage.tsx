@@ -25,6 +25,8 @@ import { useCountryStore } from "@/stores/country-store";
 import { CountryPreview } from "./country-facts";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { useComparisonStore } from "@/stores/comparison-store";
+import { selectQuizCountry, useQuizStore } from "@/stores/quiz-store";
+import { answerCountry } from "@/lib/quiz/answer-country";
 import {
   GlobeStatusPanel,
   loadStageLabels,
@@ -72,6 +74,21 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const comparedIds = useComparisonStore((state) => state.countryIds);
   const focusVersion = useCountryStore((state) => state.focusVersion);
   const activeMode = useWorkspaceStore((state) => state.activeMode);
+  const quizPicking = useQuizStore(
+    (state) =>
+      state.session?.configuration.mode === "find-country" &&
+      state.session.status === "question",
+  );
+  const quizMarker = useQuizStore((state) => {
+    const session = state.session;
+    if (!session) return state.reviewCountryId;
+    return session.status === "feedback"
+      ? session.questions[session.index].metadata.countryId
+      : session.status === "question" || session.status === "paused"
+        ? answerCountry(session.questions[session.index], session.selected)
+        : state.reviewCountryId;
+  });
+  const quizFocusedRef = useRef<string | null>(null);
   const focusedVersionRef = useRef(0);
   const hoveredCountry = hoveredId ? getCountryById(hoveredId) : undefined;
 
@@ -139,7 +156,10 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           },
           onCountrySelect: (id) => {
             if (!active) return;
-            useCountryStore.getState().selectCountry(id);
+            if (useWorkspaceStore.getState().activeMode === "explore")
+              useCountryStore.getState().selectCountry(id);
+            else if (useWorkspaceStore.getState().activeMode === "quiz" && id)
+              selectQuizCountry(id);
           },
           onCountryHover: (id) => {
             if (active) setHoveredId(id);
@@ -187,6 +207,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     retryPendingRef.current = true;
     geographyStateRef.current = "loading";
     focusedVersionRef.current = -1;
+    quizFocusedRef.current = null;
     setGeographyState("loading");
     setLoadProgress(null);
     setHoveredId(null);
@@ -204,8 +225,22 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine || (status !== "ready" && status !== "degraded")) return;
-    engine.setCountryInteractionEnabled(activeMode === "explore");
-    engine.setSelectedCountry(activeMode === "explore" ? selectedId : null);
+    engine.setCountryInteractionEnabled(
+      activeMode === "explore" || (activeMode === "quiz" && quizPicking),
+    );
+    engine.setSelectedCountry(
+      activeMode === "explore"
+        ? selectedId
+        : activeMode === "quiz"
+          ? quizMarker
+          : null,
+    );
+    const quizFocus = activeMode === "quiz" ? quizMarker : null;
+    if (quizFocus && quizFocusedRef.current !== quizFocus) {
+      focusedVersionRef.current = -1;
+      engine.focusCountry(quizFocus);
+    }
+    quizFocusedRef.current = quizFocus;
     if (
       activeMode === "explore" &&
       selectedId &&
@@ -214,7 +249,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       focusedVersionRef.current = focusVersion;
       engine.focusCountry(selectedId);
     }
-  }, [selectedId, focusVersion, activeMode, status]);
+  }, [selectedId, focusVersion, activeMode, status, quizPicking, quizMarker]);
 
   useEffect(() => {
     if (status === "ready" || status === "degraded")
@@ -414,7 +449,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         >
           <Icon icon={Crosshair} />
         </button>
-        {isInteractive && (selectedId || comparedIds.length) ? (
+        {isInteractive &&
+        activeMode === "explore" &&
+        (selectedId || comparedIds.length) ? (
           <div
             className="globe-selection-legend"
             role="list"

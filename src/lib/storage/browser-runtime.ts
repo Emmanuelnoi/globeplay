@@ -140,6 +140,7 @@ export function startBrowserProgress() {
   window.addEventListener("storage", storage);
   window.addEventListener("globeplay:retry-local-progress", retry);
   window.addEventListener("globeplay:progress-restored", restored);
+  window.addEventListener("globeplay:quiz-saved", refresh);
   document.addEventListener("visibilitychange", visible);
   initializeSettings();
   health();
@@ -156,6 +157,7 @@ export function startBrowserProgress() {
     window.removeEventListener("storage", storage);
     window.removeEventListener("globeplay:retry-local-progress", retry);
     window.removeEventListener("globeplay:progress-restored", restored);
+    window.removeEventListener("globeplay:quiz-saved", refresh);
     document.removeEventListener("visibilitychange", visible);
   };
 }
