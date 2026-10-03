@@ -81,6 +81,10 @@ self.addEventListener("fetch", (event) => {
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
+    url.pathname === "/auth" ||
+    url.pathname.startsWith("/auth/") ||
+    url.pathname === "/api" ||
+    url.pathname.startsWith("/api/") ||
     request.headers.has("authorization")
   )
     return;

@@ -177,3 +177,25 @@ it("clears maps only, reports not-ready, and supports an explicit re-download", 
   await test.message("DOWNLOAD_MAPS");
   expect(await test.message("STATUS")).toMatchObject({ ready: true });
 });
+
+it("never intercepts auth or API navigations, even when offline", async () => {
+  const test = harness();
+  for (const path of [
+    "/auth/callback?code=private",
+    "/auth/error",
+    "/api/account",
+  ]) {
+    expect(
+      await test.event("fetch", {
+        request: {
+          url: `https://globe.test${path}`,
+          method: "GET",
+          mode: "navigate",
+          headers: new Headers(),
+        },
+      }),
+    ).toBeUndefined();
+  }
+  expect(test.fetch).not.toHaveBeenCalled();
+  expect(test.stores.size).toBe(0);
+});
