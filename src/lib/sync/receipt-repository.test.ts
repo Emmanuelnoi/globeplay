@@ -2,7 +2,7 @@
 import { expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { outboxSchema, discoverySchema } from "@/lib/storage/schemas";
-import { createCloudProgressRepository } from "./cloud-repository";
+import { createProgressReceiptRepository } from "./receipt-repository";
 import type { CloudDatabase } from "./database-contract";
 
 const owner = "11111111-1111-4111-8111-111111111111";
@@ -69,7 +69,7 @@ function fixture() {
     from,
   } as unknown as SupabaseClient<CloudDatabase>;
   return {
-    repo: createCloudProgressRepository(client, owner),
+    repo: createProgressReceiptRepository(client, owner),
     getUser,
     receipt,
     upsert,

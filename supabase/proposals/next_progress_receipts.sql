@@ -1,5 +1,6 @@
--- Additive Next.js storage only. Do not modify Angular tables or auth triggers.
--- NOT APPLIED: review the shared project and approved retention policy first.
+-- SUPERSEDED PROPOSAL, NOT AN ACTIVE MIGRATION: shared Angular tables are canonical.
+-- A future transactional receipt ledger may reuse this design, but only after
+-- shared-row updates and acknowledgments can commit atomically. Do not apply.
 begin;
 
 create table public.globeplay_next_progress_events (

@@ -94,3 +94,13 @@ test("protected account updates reject cross-origin and unauthenticated requests
   expect([401, 503]).toContain(disabled.status());
   expect(disabled.headers()["cache-control"]).toContain("no-store");
 });
+test("shared progress cannot be read anonymously or assigned a caller-selected owner", async ({
+  request,
+}) => {
+  const response = await request.get("/auth/progress");
+  expect([401, 503]).toContain(response.status());
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+  const overridden = await request.get("/auth/progress?owner=someone-else");
+  expect(overridden.status()).toBe(400);
+});

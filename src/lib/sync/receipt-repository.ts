@@ -36,8 +36,8 @@ function parseEvent(raw: unknown, ownerId: string) {
   return { ...event, payload };
 }
 
-/** Explicit account binding; no implicit adoption of anonymous/shared-device data. */
-export function createCloudProgressRepository(
+/** Unwired receipt-ledger prototype; NOT the shared progress source or transport. */
+export function createProgressReceiptRepository(
   client: SupabaseClient<CloudDatabase>,
   ownerId: string,
 ) {
