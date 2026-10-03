@@ -36,7 +36,7 @@ export const completedCloudSessionSchema = sessionSchema.superRefine(
     }
   },
 );
-const quizRecordSchema = z.discriminatedUnion("source", [
+export const quizRecordSchema = z.discriminatedUnion("source", [
   z.object({
     schemaVersion: z.literal(1),
     id: z.uuid(),

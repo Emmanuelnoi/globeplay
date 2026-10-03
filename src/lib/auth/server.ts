@@ -3,13 +3,14 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getAuthConfiguration } from "./config";
+import type { Database } from "@/lib/sync/hosted-database.types";
 
 /** Fresh request-scoped client. Server Components may read but cannot write cookies. */
 export async function getServerAuthClient() {
   const configuration = getAuthConfiguration();
   if (!configuration) return null;
   const store = await cookies();
-  return createServerClient(configuration.url, configuration.key, {
+  return createServerClient<Database>(configuration.url, configuration.key, {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (values) => {

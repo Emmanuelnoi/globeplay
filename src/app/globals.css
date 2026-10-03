@@ -476,6 +476,26 @@ a {
   border-top: 1px solid var(--border);
   padding-top: 12px;
 }
+.account-sync-status {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.account-panel .account-sync-consent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.account-panel .account-sync-consent input {
+  width: 20px;
+  min-height: 20px;
+  flex: 0 0 20px;
+  accent-color: var(--accent);
+}
 .account-form-options {
   display: flex;
   flex-wrap: wrap;

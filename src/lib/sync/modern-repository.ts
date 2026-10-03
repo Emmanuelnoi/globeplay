@@ -7,18 +7,33 @@ import {
   readModernDiscovery,
   readModernQuiz,
 } from "./modern-records";
+import { DeliveryError } from "./delivery-error";
+import type { Database, Json } from "./hosted-database.types";
+import { encodeStoredValue } from "@/lib/storage/checksum";
 
-/** Runtime-validated modern contract; generate hosted DB types after approved deployment. */
+/** Generated hosted-schema types plus runtime validation at the JSON boundary. */
 export function createModernProgressRepository(
-  client: SupabaseClient,
+  client: SupabaseClient<Database>,
   ownerId: string,
 ) {
   z.uuid().parse(ownerId);
   async function verifyOwner() {
     const { data, error } = await client.auth.getUser();
-    if (error || data.user?.id !== ownerId)
-      throw new Error("Account changed; progress retained locally");
+    if (error || data.user?.id !== ownerId) throw new DeliveryError("auth");
     return data.user;
+  }
+  async function pinnedAuthorization() {
+    await verifyOwner();
+    const { data, error } = await client.auth.getSession();
+    const token = data.session?.access_token;
+    if (error || !token) throw new DeliveryError("auth");
+    // The session is only a token source. Verify that exact token with Auth.
+    const verified = await client.auth.getUser(token);
+    if (verified.error || verified.data.user?.id !== ownerId)
+      throw new DeliveryError("auth");
+    // Override the request header so an intervening account switch cannot send
+    // account A's queued payload under account B's newly acquired SDK token.
+    return `Bearer ${token}`;
   }
   async function page(
     table: "globeplay_quizzes" | "globeplay_discoveries",
@@ -29,13 +44,14 @@ export function createModernProgressRepository(
       (key === "quiz_id" ? z.uuid() : z.string().regex(/^[A-Z]{3}$/)).parse(
         after,
       );
-    await verifyOwner();
+    const authorization = await pinnedAuthorization();
     let query = client
       .from(table)
       .select("*")
       .eq("owner_id", ownerId)
       .order(key, { ascending: true })
-      .limit(100);
+      .limit(100)
+      .setHeader("Authorization", authorization);
     if (after) query = query.gt(key, after);
     const { data, error } = await query;
     if (error)
@@ -43,15 +59,27 @@ export function createModernProgressRepository(
     await verifyOwner();
     return data ?? [];
   }
-  async function acknowledge(
-    name: string,
-    args: Record<string, unknown>,
+  async function acknowledge<
+    Name extends "globeplay_save_quiz" | "globeplay_record_discovery",
+  >(
+    name: Name,
+    args: Database["public"]["Functions"][Name]["Args"],
     key: string,
   ) {
-    await verifyOwner();
-    const { data, error } = await client.rpc(name, args);
-    if (error)
-      throw new Error("Progress delivery failed; keep pending operation");
+    const authorization = await pinnedAuthorization();
+    const { data, error } = await client
+      .rpc(name, args)
+      .setHeader("Authorization", authorization);
+    if (error) {
+      const kind = ["P0001", "23514", "22023", "22P02", "23505"].includes(
+        error.code,
+      )
+        ? "conflict"
+        : error.code === "42501" || error.code === "PGRST301"
+          ? "auth"
+          : "temporary";
+      throw new DeliveryError(kind);
+    }
     await verifyOwner();
     const receipt = z
       .object({ ownerId: z.uuid(), deliveryKey: z.string() })
@@ -61,6 +89,7 @@ export function createModernProgressRepository(
     return receipt;
   }
   return {
+    ownerId,
     async quizPage(after?: string) {
       const rows = await page("globeplay_quizzes", "quiz_id", after);
       const quizzes = rows.map((row) => readModernQuiz(row, ownerId));
@@ -91,6 +120,12 @@ export function createModernProgressRepository(
       scoringVersion: string,
     ) {
       const session = completedCloudSessionSchema.parse(raw);
+      const encoded = JSON.stringify(session);
+      const json = JSON.parse(encoded) as Json;
+      if (encodeStoredValue(json) !== encodeStoredValue(session))
+        throw new Error("Non-JSON quiz payload; local progress retained");
+      if (new TextEncoder().encode(encoded).byteLength > 500000)
+        throw new Error("Quiz payload too large; local progress retained");
       z.string().min(1).max(512).parse(deliveryKey);
       for (const value of [contentVersion, scoringVersion])
         z.string().min(1).max(100).parse(value);
@@ -98,7 +133,7 @@ export function createModernProgressRepository(
         "globeplay_save_quiz",
         {
           p_key: deliveryKey,
-          p_session: session,
+          p_session: json,
           p_content_version: contentVersion,
           p_scoring_version: scoringVersion,
         },

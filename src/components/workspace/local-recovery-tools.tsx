@@ -155,6 +155,12 @@ export function LocalRecoveryTools() {
           Export is read-only. Recovery files preserve records and migration
           diagnostics. Restore previews missing progress before you confirm it.
         </p>
+        <p>
+          Keep backups private: they include device learning history and account
+          IDs for previously assigned quizzes. Cloud history, account upload
+          queues and sync preferences are excluded. Restore keeps quiz ownership
+          markers and never authorizes uploads.
+        </p>
         <div className="local-recovery-actions">
           <Button variant="secondary" disabled={busy} onClick={exportProgress}>
             Export local progress

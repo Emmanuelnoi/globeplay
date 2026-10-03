@@ -3,6 +3,11 @@ import { encodeStoredValue } from "./checksum";
 import { PROGRESS_DATABASE, ENTITY_STORES } from "./database";
 import { LEGACY_DATABASES } from "./legacy-adapter";
 import { SETTINGS_KEY, LEGACY_COLLAPSE_KEY } from "./repositories";
+import {
+  isAccountMetadata,
+  isGuestOwnershipMarker,
+  guestOwnershipMarkerSchema,
+} from "./account-ownership";
 
 export const CHECKPOINT_KEY = "globeplay-progress-checkpoint-v1";
 export interface StorageHealth {
@@ -57,7 +62,11 @@ export function checkpointDiscoveryCount(
 export async function captureDatabase(
   name: string,
   allowed: readonly string[],
-) {
+): Promise<{
+  name: string;
+  version: number | null;
+  stores: Record<string, Array<{ key: unknown; value: unknown }>>;
+}> {
   let missing = false;
   const db = await openDB(name, undefined, {
     upgrade(_db, oldVersion, _newVersion, tx) {
@@ -115,6 +124,34 @@ export async function exportLocalProgress(storage: Pick<Storage, "getItem">) {
       captureDatabase(source.name, Object.keys(source.stores)),
     ),
   ]);
+  // Device recovery never exports another account's cloud history/queue/preferences.
+  // Preserve minimal claim markers so restoring guest history cannot erase its owner.
+  let excludedAccountEntries = 0;
+  let ownershipMarkers = 0;
+  const own = databases.find((db) => db.name === PROGRESS_DATABASE);
+  if (own?.stores.metadata) {
+    own.stores.metadata = own.stores.metadata.filter((entry) => {
+      if (
+        isGuestOwnershipMarker(entry.value) ||
+        (typeof entry.key === "string" &&
+          entry.key.startsWith("cloud-guest-quiz:"))
+      ) {
+        const marker = guestOwnershipMarkerSchema.parse(entry.value);
+        if (entry.key !== marker.id)
+          throw new Error("Invalid ownership marker; backup refused");
+        ownershipMarkers++;
+        return true;
+      }
+      if (
+        isAccountMetadata(entry.value) ||
+        (typeof entry.key === "string" && entry.key.startsWith("cloud-"))
+      ) {
+        excludedAccountEntries++;
+        return false;
+      }
+      return true;
+    });
+  }
   const settings = Object.fromEntries(
     [SETTINGS_KEY, LEGACY_COLLAPSE_KEY].map((key) => [
       key,
@@ -126,6 +163,11 @@ export async function exportLocalProgress(storage: Pick<Storage, "getItem">) {
     formatVersion: 1,
     exportedAt: new Date().toISOString(),
     encoding: "type-tagged-v1",
+    accountRecovery: {
+      policy: "device-only-v1",
+      ownershipMarkers,
+      excludedAccountEntries,
+    },
     // Counts/version only: diagnostics never expose profile/token/raw record data.
     diagnostics: databases.map((db) => ({
       name: db.name,

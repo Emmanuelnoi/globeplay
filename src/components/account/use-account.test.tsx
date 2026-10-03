@@ -41,6 +41,32 @@ it("handles unconfigured accounts without touching the provider", async () => {
   await waitFor(() => expect(result.current.status).toBe("disabled"));
   expect(mocks.user).not.toHaveBeenCalled();
 });
+it("immediately hides the previous account on an auth event before deferred verification", async () => {
+  const { result } = renderHook(() => useAccount());
+  await waitFor(() => expect(result.current.user?.id).toBe("a"));
+  const callback = mocks.subscribe.mock.calls[0][0];
+  mocks.user.mockReturnValue(new Promise(() => {}));
+  act(() => callback("SIGNED_OUT"));
+  expect(result.current.status).toBe("loading");
+  expect(result.current.user).toBeNull();
+});
+it("invalidates an in-flight verification synchronously on account changes", async () => {
+  let resolve: (value: unknown) => void = () => {};
+  mocks.user.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  const { result } = renderHook(() => useAccount());
+  await waitFor(() => expect(mocks.subscribe).toHaveBeenCalledOnce());
+  mocks.user.mockReturnValue(new Promise(() => {}));
+  await act(async () => {
+    mocks.subscribe.mock.calls[0][0]("SIGNED_IN");
+    resolve({ data: { user: alice }, error: null });
+  });
+  expect(result.current.status).toBe("loading");
+  expect(result.current.user).toBeNull();
+});
 it("ignores stale account verification after retry and fails closed on network errors", async () => {
   let resolve: (value: unknown) => void = () => {};
   mocks.user

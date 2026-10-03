@@ -14,6 +14,12 @@ import {
 } from "./schemas";
 import { LEGACY_DATABASES } from "./legacy-adapter";
 import {
+  isAccountMetadata,
+  isGuestOwnershipMarker,
+  guestOwnershipMarkerSchema,
+  type GuestOwnershipMarker,
+} from "./account-ownership";
+import {
   normalizeLegacyRecord,
   mergeLegacyDiscoveries,
 } from "./legacy-normalization";
@@ -29,6 +35,8 @@ export interface RestorePreview {
   fingerprint: string;
   counts: Record<EntityStore, RestoreCount>;
   retained: number;
+  ownership: RestoreCount;
+  excludedAccountEntries: number;
 }
 const emptyRows = (): Rows => ({
   sessions: [],
@@ -120,7 +128,32 @@ const capturedSchema = z.object({
     .max(4),
   settings: z.record(z.string(), z.string().nullable()),
 });
-function parseBackup(text: string): { rows: Rows; retained: number } {
+function ownershipFromMetadata(
+  entries: Array<{ key: unknown; value: unknown }>,
+) {
+  const ownership: GuestOwnershipMarker[] = [];
+  const ids = new Set<string>();
+  let excludedAccountEntries = 0;
+  for (const entry of entries) {
+    if (
+      isGuestOwnershipMarker(entry.value) ||
+      (typeof entry.key === "string" &&
+        entry.key.startsWith("cloud-guest-quiz:"))
+    ) {
+      const marker = guestOwnershipMarkerSchema.parse(entry.value);
+      if (entry.key !== marker.id || ids.has(marker.id))
+        throw new Error("Duplicate or mismatched ownership marker");
+      ids.add(marker.id);
+      ownership.push(marker);
+    } else if (
+      isAccountMetadata(entry.value) ||
+      (typeof entry.key === "string" && entry.key.startsWith("cloud-"))
+    )
+      excludedAccountEntries++;
+  }
+  return { ownership, excludedAccountEntries };
+}
+function parseBackup(text: string) {
   if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES)
     throw new Error("Backup exceeds 12 MB limit");
   const envelope = z
@@ -150,6 +183,7 @@ function parseBackup(text: string): { rows: Rows; retained: number } {
   const own = capture.databases.find(
     (database) => database.name === PROGRESS_DATABASE,
   );
+  const account = ownershipFromMetadata(own?.stores.metadata ?? []);
   if (own?.version !== null && own !== undefined) {
     const header = own.stores.metadata?.find(
       (entry) => entry.key === "schema",
@@ -218,14 +252,57 @@ function parseBackup(text: string): { rows: Rows; retained: number } {
     const payload = entitySchemas[target].parse(operation.payload);
     if (
       payload.id !== operation.entityId ||
-      !/^anonymous:[0-9a-f-]{36}$/i.test(operation.idempotencyKey)
+      !(
+        /^anonymous:[0-9a-f-]{36}$/i.test(operation.idempotencyKey) ||
+        (operation.entity === "session" &&
+          z.uuid().safeParse(payload.id).success &&
+          operation.id === `quiz:${payload.id}:completed` &&
+          operation.idempotencyKey === `anonymous:quiz:${payload.id}:completed`)
+      )
     )
       throw new Error("Unsupported or mismatched queue operation");
   }
-  return { rows, retained };
+  return { rows, retained, ...account };
 }
-function fingerprint(rows: Rows) {
-  return encodeStoredValue(rows);
+function fingerprint(rows: Rows, ownership: GuestOwnershipMarker[]) {
+  return encodeStoredValue({ rows, ownership });
+}
+function mergeOwnership(
+  current: GuestOwnershipMarker[],
+  source: GuestOwnershipMarker[],
+  currentRows: Rows,
+  sourceRows: Rows,
+) {
+  const byId = new Map(current.map((marker) => [marker.id, marker]));
+  const currentSessions = new Map(
+    currentRows.sessions.map((session) => [session.id, session]),
+  );
+  const sourceSessions = new Map(
+    sourceRows.sessions.map((session) => [session.id, session]),
+  );
+  const counts: RestoreCount = { added: 0, duplicates: 0, conflicts: 0 };
+  const additions: GuestOwnershipMarker[] = [];
+  for (const marker of source) {
+    const sessionId = marker.id.slice("cloud-guest-quiz:".length);
+    const existingSession = currentSessions.get(sessionId);
+    const incomingSession = sourceSessions.get(sessionId);
+    if (
+      existingSession &&
+      incomingSession &&
+      encodeStoredValue(existingSession) !== encodeStoredValue(incomingSession)
+    ) {
+      counts.conflicts++;
+      continue;
+    }
+    const old = byId.get(marker.id);
+    if (!old) {
+      counts.added++;
+      additions.push(marker);
+    } else if (encodeStoredValue(old) === encodeStoredValue(marker))
+      counts.duplicates++;
+    else counts.conflicts++;
+  }
+  return { counts, additions };
 }
 function merge(current: Rows, source: Rows) {
   const counts = Object.fromEntries(
@@ -303,6 +380,7 @@ export async function previewLocalRestore(
   if (capture.version !== null && capture.version !== 1)
     throw new Error("Current database version is unsupported");
   const current = emptyRows();
+  const account = ownershipFromMetadata(capture.stores.metadata ?? []);
   if (capture.version !== null) {
     const header = capture.stores.metadata?.find(
       (entry) => entry.key === "schema",
@@ -320,9 +398,16 @@ export async function previewLocalRestore(
       );
   }
   return {
-    fingerprint: fingerprint(current),
+    fingerprint: fingerprint(current, account.ownership),
     counts: merge(current, source.rows).counts,
     retained: source.retained,
+    ownership: mergeOwnership(
+      account.ownership,
+      source.ownership,
+      current,
+      source.rows,
+    ).counts,
+    excludedAccountEntries: source.excludedAccountEntries,
   };
 }
 /** One transaction for all supported progress and eligible queue additions. */
@@ -339,18 +424,34 @@ export async function restoreLocalProgress(
     if (header?.schemaVersion !== 1)
       throw new Error("Current schema changed; restore refused");
     const current = emptyRows();
+    const account = ownershipFromMetadata(
+      (await tx.objectStore("metadata").getAll()).map((value) => ({
+        key: value.id,
+        value,
+      })),
+    );
     for (const store of ENTITY_STORES)
       current[store] = (await tx.objectStore(store).getAll()).map((value) =>
         entitySchemas[store].parse(value),
       );
-    if (fingerprint(current) !== expectedFingerprint)
+    if (fingerprint(current, account.ownership) !== expectedFingerprint)
       throw new Error(
         "Progress changed since preview. Preview the backup again.",
       );
     const result = merge(current, source.rows);
+    const ownership = mergeOwnership(
+      account.ownership,
+      source.ownership,
+      current,
+      source.rows,
+    );
+    if (ownership.counts.conflicts)
+      throw new Error("Conflicting account ownership; restore refused");
     for (const store of ENTITY_STORES)
       for (const record of result.additions[store])
         await tx.objectStore(store).add(record);
+    for (const marker of ownership.additions)
+      await tx.objectStore("metadata").add(marker);
     await tx.done;
     return result.counts;
   } catch (error) {

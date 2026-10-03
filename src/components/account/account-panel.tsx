@@ -10,6 +10,7 @@ import {
   type AccountForm,
 } from "@/lib/auth/account";
 import { useAccount } from "./use-account";
+import { SyncStatus } from "./sync-status";
 
 const labels = {
   "sign-in": "Sign in",
@@ -18,7 +19,21 @@ const labels = {
 };
 
 export function AccountPanel() {
-  const { status, client, user, refresh } = useAccount();
+  const account = useAccount();
+  return (
+    <AccountPanelContent
+      key={`${account.status}:${account.user?.id ?? "guest"}`}
+      account={account}
+    />
+  );
+}
+
+function AccountPanelContent({
+  account,
+}: {
+  account: ReturnType<typeof useAccount>;
+}) {
+  const { status, client, user, refresh } = account;
   const [form, setForm] = useState<AccountForm>("sign-in");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -105,6 +120,7 @@ export function AccountPanel() {
                 Save display name
               </Button>
             </form>
+            <SyncStatus key={user.id} ownerId={user.id} client={client} />
             <Button
               variant="secondary"
               disabled={busy}
