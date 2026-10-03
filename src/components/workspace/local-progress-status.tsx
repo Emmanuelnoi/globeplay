@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useDiscoveryStore } from "@/stores/discovery-store";
 import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
+import { LocalRecoveryTools } from "./local-recovery-tools";
 
 export function LocalProgressStatus() {
   const status = useLocalProgressStore((state) => state.status);
@@ -24,7 +25,7 @@ export function LocalProgressStatus() {
           ? unsaved
             ? "Progress not fully saved. Keep this tab open and retry."
             : "Local saving unavailable. Exploration still works in this tab."
-          : `${explored ? "Saved on this device" : "Local storage ready"} · ${explored} explored${queued ? ` · ${queued} queued locally` : ""}.`;
+          : `${explored ? "Saved on this device" : "Local storage ready"} · ${explored} explored.`;
   return (
     <div
       className="local-progress-status"
@@ -42,17 +43,13 @@ export function LocalProgressStatus() {
           {online === false ? "Offline · " : ""}
           {message}
         </p>
-        {queued && status === "ready" ? (
-          <p className="local-progress-note">
-            Queued on this device; cloud sync is not connected.
-          </p>
-        ) : null}
         {preferencesError ? (
           <p className="local-progress-warning">
             Dock preferences are not saved.
           </p>
         ) : null}
       </div>
+      <LocalRecoveryTools />
       {status === "error" || preferencesError ? (
         <Button
           variant="secondary"

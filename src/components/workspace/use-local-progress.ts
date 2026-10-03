@@ -1,11 +1,19 @@
 "use client";
 import { useEffect } from "react";
 import { useLocalProgressStore } from "@/stores/local-progress-store";
+import { startLeaveProtection } from "@/lib/storage/leave-protection";
 
 export function useLocalProgress() {
   useEffect(() => {
+    const stopLeaveProtection = startLeaveProtection();
     let disposed = false;
     let cleanup: (() => void) | undefined;
+    let offlineCleanup: (() => void) | undefined;
+    void import("@/lib/offline/browser-runtime")
+      .then(({ startOfflineRuntime }) => {
+        if (!disposed) offlineCleanup = startOfflineRuntime();
+      })
+      .catch(() => {});
     // Do not block hydration, search handlers, or the independent globe loader.
     void import("@/lib/storage/browser-runtime")
       .then(({ startBrowserProgress }) => {
@@ -16,7 +24,9 @@ export function useLocalProgress() {
       });
     return () => {
       disposed = true;
+      stopLeaveProtection();
       cleanup?.();
+      offlineCleanup?.();
     };
   }, []);
 }

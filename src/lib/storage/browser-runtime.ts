@@ -6,6 +6,9 @@ import {
 } from "@/stores/preferences-store";
 import { initializeLocalProgress } from "./local-progress";
 import { createProgressController } from "./progress-controller";
+import { inspectStorage, checkpointDiscoveryCount } from "./recovery";
+import { useStorageHealthStore } from "@/stores/storage-health-store";
+import { captureProductEvent } from "@/lib/observability";
 import {
   createSettingsRepository,
   SETTINGS_KEY,
@@ -14,6 +17,41 @@ import {
 
 /** One workspace owner; cleanup also handles initialization resolving after unmount. */
 export function startBrowserProgress() {
+  let disposed = false;
+  let storageErrorReported = false;
+  const health = () => {
+    void inspectStorage(navigator.storage).then((state) => {
+      if (!disposed) {
+        if (state.pressure && !useStorageHealthStore.getState().pressure)
+          captureProductEvent({
+            name: "local_storage_health",
+            state: "pressure",
+          });
+        useStorageHealthStore.setState(state);
+      }
+    });
+  };
+  const checkpoint = () => {
+    try {
+      const missingProgress = checkpointDiscoveryCount(
+        window.localStorage,
+        Object.keys(useDiscoveryStore.getState().records).length,
+      );
+      if (
+        !disposed &&
+        missingProgress &&
+        !useStorageHealthStore.getState().missingProgress
+      ) {
+        useStorageHealthStore.setState({ missingProgress });
+        captureProductEvent({
+          name: "local_storage_health",
+          state: "missing-progress",
+        });
+      }
+    } catch {
+      /* Storage access can be denied. */
+    }
+  };
   let channel: BroadcastChannel | undefined;
   try {
     if (typeof BroadcastChannel !== "undefined")
@@ -29,8 +67,20 @@ export function startBrowserProgress() {
         if (state.records !== previous.records) listener();
       }),
     hydrate: (records) => useDiscoveryStore.getState().hydrate(records),
-    publish: (state) => useLocalProgressStore.setState(state),
+    publish: (state) => {
+      useLocalProgressStore.setState(state);
+      if (state.status === "error" && !storageErrorReported) {
+        storageErrorReported = true;
+        captureProductEvent({
+          name: "local_storage_health",
+          state: "unavailable",
+        });
+      }
+      if (state.status === "ready") storageErrorReported = false;
+      if (state.status === "ready") checkpoint();
+    },
     onCommit: () => {
+      health();
       try {
         channel?.postMessage("progress-changed");
       } catch {
@@ -58,8 +108,22 @@ export function startBrowserProgress() {
     void controller.refresh();
     preferences?.refresh();
   };
+  const restored = () => {
+    useStorageHealthStore.setState({ missingProgress: false });
+    void controller.retry().then(() => {
+      try {
+        channel?.postMessage("progress-changed");
+      } catch {
+        /* Commit already succeeded. */
+      }
+      health();
+    });
+  };
   const visible = () => {
-    if (document.visibilityState === "visible") refresh();
+    if (document.visibilityState === "visible") {
+      refresh();
+      health();
+    }
   };
   const storage = (event: StorageEvent) => {
     if (event.key === SETTINGS_KEY || event.key === LEGACY_COLLAPSE_KEY)
@@ -75,11 +139,14 @@ export function startBrowserProgress() {
   window.addEventListener("focus", refresh);
   window.addEventListener("storage", storage);
   window.addEventListener("globeplay:retry-local-progress", retry);
+  window.addEventListener("globeplay:progress-restored", restored);
   document.addEventListener("visibilitychange", visible);
   initializeSettings();
+  health();
   network();
   void controller.start();
   return () => {
+    disposed = true;
     controller.dispose();
     preferences?.dispose();
     channel?.close();
@@ -88,6 +155,7 @@ export function startBrowserProgress() {
     window.removeEventListener("focus", refresh);
     window.removeEventListener("storage", storage);
     window.removeEventListener("globeplay:retry-local-progress", retry);
+    window.removeEventListener("globeplay:progress-restored", restored);
     document.removeEventListener("visibilitychange", visible);
   };
 }

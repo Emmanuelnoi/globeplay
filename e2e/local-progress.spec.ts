@@ -46,7 +46,7 @@ test("discoveries and queued writes survive reload, offline exploration, and rec
   await explore(page, "France");
   await expect(
     page.getByRole("status", { name: "Local progress" }),
-  ).toContainText("1 explored · 1 queued locally");
+  ).toContainText("Saved on this device · 1 explored");
   await expect(page.locator(".globe-canvas-host")).toHaveAttribute(
     "data-status",
     "ready",
@@ -56,9 +56,7 @@ test("discoveries and queued writes survive reload, offline exploration, and rec
   await explore(page, "Japan");
   await expect(
     page.getByRole("status", { name: "Local progress" }),
-  ).toContainText(
-    "Offline · Saved on this device · 2 explored · 2 queued locally",
-  );
+  ).toContainText("Offline · Saved on this device · 2 explored");
   const before = await progress(page);
   expect(before.discoveries).toHaveLength(2);
   expect(before.queued).toHaveLength(2);
@@ -66,12 +64,11 @@ test("discoveries and queued writes survive reload, offline exploration, and rec
   await page.reload();
   await expect(
     page.getByRole("status", { name: "Local progress" }),
-  ).toContainText("2 explored · 2 queued locally");
+  ).toContainText("Saved on this device · 2 explored");
   await explore(page, "France");
   expect(await progress(page)).toEqual(before);
-  await expect(
-    page.getByRole("status", { name: "Local progress" }),
-  ).toContainText("cloud sync is not connected");
+  await page.getByText("Local data & offline tools", { exact: true }).click();
+  await expect(page.getByText(/2 queued locally/)).toBeVisible();
 });
 
 test("recognizes legacy discoveries and migrates dock preferences without deleting their source", async ({
@@ -197,7 +194,7 @@ test("quota failure rolls back both stores and manual retry saves the buffered d
   await page.getByRole("button", { name: "Retry local save" }).click();
   await expect(
     page.getByRole("status", { name: "Local progress" }),
-  ).toContainText("1 explored · 1 queued locally");
+  ).toContainText("Saved on this device · 1 explored");
   expect((await progress(page)).discoveries).toHaveLength(1);
 });
 
@@ -219,14 +216,14 @@ test("tabs reconcile committed discoveries without duplicate queue entries", asy
   await Promise.all([explore(page, "France"), explore(other, "France")]);
   await expect(
     page.getByRole("status", { name: "Local progress" }),
-  ).toContainText("1 explored · 1 queued locally");
+  ).toContainText("Saved on this device · 1 explored");
   await expect(
     other.getByRole("status", { name: "Local progress" }),
-  ).toContainText("1 explored · 1 queued locally");
+  ).toContainText("Saved on this device · 1 explored");
   expect((await progress(page)).queued).toHaveLength(1);
   await explore(other, "Japan");
   await expect(
     page.getByRole("status", { name: "Local progress" }),
-  ).toContainText("2 explored · 2 queued locally");
+  ).toContainText("Saved on this device · 2 explored");
   await other.close();
 });

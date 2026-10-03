@@ -35,6 +35,14 @@ describe("GlobeWorkspace", () => {
     expect(window.location.search).toBe("?mode=quiz");
   });
 
+  it("restores the URL mode even when the offline shell defaults to explore", async () => {
+    window.history.replaceState({}, "", "/?mode=quiz");
+    render(<GlobeWorkspace initialMode="explore" />);
+    expect(
+      await screen.findByRole("heading", { name: "Quiz Arcade" }),
+    ).toBeVisible();
+  });
+
   it("restores validated mode state from browser history", async () => {
     render(<GlobeWorkspace initialMode="explore" />);
     window.history.pushState({}, "", "/?mode=expeditions");

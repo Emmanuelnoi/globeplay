@@ -9,8 +9,9 @@ export default function OfflinePage() {
         <p className="eyebrow">Connection / Offline</p>
         <h1>You are off the grid.</h1>
         <p>
-          GlobePlay needs a connection to load this view. Reconnect, then retry
-          the workspace.
+          This view is not available offline. If you previously downloaded the
+          globe, you can still explore countries and save progress on this
+          device.
         </p>
         <nav>
           <Link href="/">Retry GlobePlay</Link>

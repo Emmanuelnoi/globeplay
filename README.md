@@ -75,7 +75,9 @@ Deployment operations are documented in the
 - Compare up to five countries, sort nullable indicators, and share URL state:
   `/?compare=FR,JP&country=FR&sort=population&direction=desc`.
 - Comparison changes reuse outline buffers and pooled markers, not the canvas.
-  Discovery hooks deduplicate canonical IDs in memory; persistence is Sprint 4.
+  Discovery hooks deduplicate canonical IDs; IndexedDB atomically persists first
+  discoveries and their local outbox. Dock tools provide offline downloads,
+  read-only progress export, and storage diagnostics. Cloud sync is not enabled.
 - Packaged country indicators are not live data. Missing values display
   “Not available,” never zero.
 
