@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createRequestAuth } from "@/lib/auth/request";
-import { createSharedProgressReader } from "@/lib/sync/shared-repository";
+import { createModernProgressRepository } from "@/lib/sync/modern-repository";
 import { z } from "zod";
 
-/** Read shared Angular records only; identity always comes from verified cookies. */
+/** Read the independent modern model; identity always comes from verified cookies. */
 export async function GET(request: NextRequest) {
   const cookies = new NextResponse();
   const reply = (status: number, body: unknown) => {
@@ -25,7 +25,10 @@ export async function GET(request: NextRequest) {
     query.getAll("after").length > 1 ||
     !["quizzes", "discoveries", "profile"].includes(entity) ||
     (after !== undefined &&
-      (!z.uuid().safeParse(after).success || entity === "profile"))
+      (entity === "profile" ||
+        !(
+          entity === "discoveries" ? z.string().regex(/^[A-Z]{3}$/) : z.uuid()
+        ).safeParse(after).success))
   )
     return reply(400, { message: "Choose a valid shared progress page." });
   const client = createRequestAuth(request, cookies);
@@ -34,7 +37,7 @@ export async function GET(request: NextRequest) {
     const { data, error } = await client.auth.getUser();
     if (error || !data.user)
       return reply(401, { message: "Sign in to read your shared progress." });
-    const reader = createSharedProgressReader(client, data.user.id);
+    const reader = createModernProgressRepository(client, data.user.id);
     const page =
       entity === "quizzes"
         ? await reader.quizPage(after)
@@ -42,7 +45,7 @@ export async function GET(request: NextRequest) {
           ? await reader.discoveryPage(after)
           : { profile: await reader.profile() };
     return reply(200, {
-      source: "shared-angular-tables",
+      source: "globeplay-modern-v1",
       readOnly: true,
       ...page,
     });

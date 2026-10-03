@@ -99,5 +99,8 @@ The picking benchmark and decision are documented in
 Optional Supabase SSR auth and account controls support sign-in, sign-up,
 Google handoff, password recovery and browser-scoped sign-out. Device Passport
 summarizes committed local progress. Accounts require development configuration;
-cloud progress sync is not connected. See
+cloud progress sync is not connected. The independent modern database model and
+optional Angular compatibility bridge are deployed and hosted API tests passed;
+automatic application uploads remain disabled. See
+[cloud progress and deployment gates](./docs/testing/CLOUD_PROGRESS.md) and
 [setup and remaining security gates](./docs/testing/ACCOUNTS_PASSPORT.md).
