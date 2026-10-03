@@ -52,9 +52,8 @@ test("comparison restores, sorts, highlights, replaces and survives history on o
   const indicators = page.getByText("About these indicators");
   await expect(indicators.locator("xpath=..")).not.toHaveAttribute("open");
   if (!isMobile) {
-    // A fresh CI browser can leave its pointer over the desktop navigation.
-    // Exercise leaving the expanded rail normally before using the dock;
-    // otherwise this left-aligned control is legitimately behind its flyout.
+    // A fresh browser can leave its pointer over navigation. The compact rail
+    // must not expand over the left-aligned dock controls.
     const navigation = page.getByRole("navigation", {
       name: "Primary navigation",
     });

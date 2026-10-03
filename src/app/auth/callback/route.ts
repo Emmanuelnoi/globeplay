@@ -20,7 +20,11 @@ export async function GET(request: NextRequest) {
   )
     return failure();
   // Fixed same-origin destination: never echo provider errors, tokens, or `next`.
-  const response = NextResponse.redirect(new URL("/", request.url));
+  const destination =
+    request.nextUrl.searchParams.get("intent") === "recovery"
+      ? "/auth/password"
+      : "/";
+  const response = NextResponse.redirect(new URL(destination, request.url));
   response.headers.set("Cache-Control", "private, no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
   const client = createRequestAuth(request, response);

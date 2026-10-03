@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { captureProductEvent } from "@/lib/observability";
 import {
@@ -26,6 +26,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   const setActiveMode = useWorkspaceStore((state) => state.setActiveMode);
   const setAnnouncement = useWorkspaceStore((state) => state.setAnnouncement);
   const [accountOpen, setAccountOpen] = useState(false);
+  const accountReturnFocus = useRef<HTMLElement | null>(null);
   useComparisonUrl();
   useLocalProgress();
 
@@ -51,6 +52,10 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
 
   const handleAccountOpen = useCallback(
     (source: "workspace_header" | "navigation_rail") => {
+      accountReturnFocus.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
       setAccountOpen(true);
       captureProductEvent({ name: "account_prompt_opened", source });
     },
@@ -87,7 +92,11 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
         {announcement}
       </p>
 
-      <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
+      <AccountDialog
+        open={accountOpen}
+        onOpenChange={setAccountOpen}
+        returnFocusRef={accountReturnFocus}
+      />
     </div>
   );
 }
