@@ -12,7 +12,7 @@ The Account panel lazily opens verified-owner status and unchecked history revie
 
 Device recovery now excludes account queues, cloud snapshots and preferences. Minimal quiz ownership markers survive restore in the same transaction as guest history; conflicting owners block the whole restore. Restore never grants upload consent. See [account-safe recovery](./ACCOUNT_RECOVERY.md).
 
-Account Passport consumes only its verified owner's snapshot and keeps imported unknown details separate. Export downloads only that account's cloud history. Deletion is prepared but disabled pending shared-account scope approval/deployment; see [account data controls](./ACCOUNT_DATA_CONTROLS.md). Old pre-claim backups cannot reconstruct assignments: users must explicitly select only their own history; local markers are not signed security certificates. No historical discovery aggregate adoption is offered.
+Account Passport consumes only its verified owner's snapshot and keeps imported unknown details separate. Export downloads only that account's cloud history. Shared-account deletion scope is approved, but activation remains disabled pending reviewed deployment/acceptance; see [account data controls](./ACCOUNT_DATA_CONTROLS.md). Old pre-claim backups cannot reconstruct assignments: users must explicitly select only their own history; local markers are not signed security certificates. No historical discovery aggregate adoption is offered.
 
 ## Hosted generated types
 

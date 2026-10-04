@@ -103,7 +103,8 @@ Signing in never uploads device history: review individual quizzes and explicitl
 enable future progress sync. Pausing retains pending records. Accounts require
 development configuration. The independent modern database model and optional
 Angular compatibility bridge are deployed and hosted API tests passed.
-Shared-account deletion is implemented but disabled pending policy approval and
-deployment; live Google/recovery setup remains an operator acceptance gate. See
+Shared-account deletion scope is approved for both apps; the implementation stays
+disabled pending reviewed deployment and acceptance. Live Google/recovery setup
+remains an operator acceptance gate. See
 [cloud progress and deployment gates](./docs/testing/CLOUD_PROGRESS.md) and
 [setup and remaining security gates](./docs/testing/ACCOUNTS_PASSPORT.md).

@@ -27,7 +27,7 @@ update globeplay_private.angular_bridge_control set enabled = false where id;
 
 The bridge has no automatic expiration. Disabling it leaves both old data and modern operations intact; removing triggers/tables is a separate reviewed cleanup.
 
-Remaining operator acceptance gates: live Google/recovery setup, Angular browser UI smoke tests, and approval/deployment/private configuration for shared-account deletion. Achievement/archive rules, account export, recovery and consent/gameplay UI are implemented locally. Regenerate/review hosted types after future public-schema changes. Do not claim these live gates complete or start Sprint 7 without the owner's review.
+Remaining operator acceptance gates: live Google/recovery setup, Angular browser UI smoke tests, and deployment/private configuration/acceptance for the approved shared-account deletion policy. Achievement/archive rules, account export, recovery and consent/gameplay UI are implemented locally. Regenerate/review hosted types after future public-schema changes. Do not claim these live gates complete or start Sprint 7 without the owner's review.
 
 Device backup/restore has [account-data exclusions and immutable ownership preservation](./ACCOUNT_RECOVERY.md). It is separate from account export/deletion and cannot prove assignments absent from pre-claim backups. Uploads remain off until explicit permission.
 

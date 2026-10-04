@@ -2,6 +2,91 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
+it("read-only deployment review inventories indirect cascades/storage without modifying accounts", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon; create role authenticated; create schema auth;
+      create table auth.users(id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+      insert into auth.users values ('11111111-1111-4111-8111-111111111111');
+      create table public.profiles(id uuid primary key references auth.users(id) on delete cascade);
+      create table public.quiz_sessions(id uuid primary key, user_id uuid references public.profiles(id) on delete cascade);
+      create table public.custom_reference(id uuid primary key, user_id uuid references auth.users(id) on delete restrict);
+      create schema storage; create table storage.objects(id int, owner_id text);
+      insert into storage.objects values(1,'fixture-owner'),(2,null);`);
+    await db.exec(
+      await readFile(
+        "supabase/migrations/202610020001_modern_progress.sql",
+        "utf8",
+      ),
+    );
+    const script = await readFile(
+      "supabase/preflight/account_deletion_read_only.sql",
+      "utf8",
+    );
+    const before = (await db.exec(script)).flatMap(
+      (r) => r.rows as Record<string, unknown>[],
+    );
+    expect(before.find((r) => "auth_users_present" in r)).toMatchObject({
+      auth_users_present: true,
+      progress_gate_helper_present: true,
+      deletion_gate_function_present: false,
+    });
+    expect(before.find((r) => r.table_name === "quiz_sessions")).toMatchObject({
+      depth: 2,
+      cascades_from_auth: true,
+    });
+    expect(
+      before.find((r) => r.table_name === "custom_reference"),
+    ).toMatchObject({ delete_action: "RESTRICT", cascades_from_auth: false });
+    const objects = before.find((r) => "storage_objects" in r)!;
+    expect(Number(objects.storage_objects)).toBe(2);
+    expect(Number(objects.owned_storage_objects)).toBe(1);
+    await db.exec(
+      await readFile(
+        "supabase/migrations/202610030001_account_deletion_gate.sql",
+        "utf8",
+      ),
+    );
+    const after = (await db.exec(script)).flatMap(
+      (r) => r.rows as Record<string, unknown>[],
+    );
+    expect(after.find((r) => "auth_users_present" in r)).toMatchObject({
+      deletion_gate_function_present: true,
+    });
+    expect(
+      after.find((r) => r.trigger_name === "globeplay_account_deletion_gate"),
+    ).toMatchObject({
+      timing: "BEFORE",
+      trigger_level: "STATEMENT",
+      enabled_state: "O",
+      security_definer: true,
+    });
+    expect(
+      after.find((r) => "anon_can_execute_deletion_gate" in r),
+    ).toMatchObject({
+      anon_can_execute_deletion_gate: false,
+      authenticated_can_execute_deletion_gate: false,
+    });
+    expect(
+      Number(
+        (await db.query<{ count: string }>("select count(*) from auth.users"))
+          .rows[0].count,
+      ),
+    ).toBe(1);
+    expect(
+      Number(
+        (
+          await db.query<{ count: string }>(
+            "select count(*) from storage.objects",
+          )
+        ).rows[0].count,
+      ),
+    ).toBe(2);
+  } finally {
+    await db.close();
+  }
+}, 30000);
 it("installs a statement-before-row Auth deletion gate without deleting users and preserves other owners", async () => {
   const db = new PGlite();
   const a = "11111111-1111-4111-8111-111111111111",

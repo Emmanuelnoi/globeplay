@@ -18,7 +18,7 @@ Hosted API evidence covers the deployed core/catalog/bridge, not the newly prepa
 
 ## Unresolved operator gates
 
-1. Approve the deletion scope: the prepared flow removes the **shared login and cloud data in Angular and Next.js**, not only Next.js progress. It remains disabled until review, migration deployment, private server configuration and a disposable-account destructive acceptance test. See [data controls](./ACCOUNT_DATA_CONTROLS.md).
+1. Deletion scope was approved on 2026-10-03: **shared login and associated cloud data in Angular and Next.js**. Deployment remains pending: read-only FK/trigger/storage review, additive gate migration, private server configuration and an explicitly approved disposable-account destructive acceptance test. Deletion stays disabled until then; progress-only reset is deferred. See [data controls](./ACCOUNT_DATA_CONTROLS.md).
 2. Configure/verify actual Google provider and email callback/recovery allowlisting; existing mocks do not prove provider configuration. Google was disabled in the inspected project configuration.
 3. Complete an Angular browser smoke check if retaining the compatibility bridge; passing SQL/API tests do not prove that app's rendered behavior.
 

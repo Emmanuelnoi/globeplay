@@ -1,6 +1,8 @@
 # Shared Supabase deployment checklist
 
-Prepared instructions only. Nothing here has been applied to the hosted project. Steps 3–6 change the database when you run them. Next.js uploads must remain disabled throughout this checklist.
+Historical initial-deployment instructions. Steps 3–6 change the database if run; this is not a fresh-install recommendation for the existing project. During an initial installation, Next.js uploads must remain disabled throughout the checklist.
+
+Historical initial-install checklist: the owner has since applied/reviewed the Sprint 6 core, catalog, bridge and permission hardening; hosted API acceptance passed. **Do not rerun these initial installers.** The newly approved shared-account deletion workflow uses its own [read-only review and additive rollout](../../docs/testing/ACCOUNT_DATA_CONTROLS.md); its migration has not been deployed by the agent. Never use `supabase db push` to replay SQL Editor-installed migrations blindly.
 
 ## 1. Confirm the project and pause writes
 
