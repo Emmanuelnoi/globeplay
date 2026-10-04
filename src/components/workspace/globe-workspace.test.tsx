@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useWorkspaceStore } from "@/stores/workspace-store";
@@ -46,7 +52,7 @@ describe("GlobeWorkspace", () => {
   it("restores validated mode state from browser history", async () => {
     render(<GlobeWorkspace initialMode="explore" />);
     window.history.pushState({}, "", "/?mode=expeditions");
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    await act(async () => window.dispatchEvent(new PopStateEvent("popstate")));
 
     await waitFor(() =>
       expect(

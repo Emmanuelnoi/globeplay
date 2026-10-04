@@ -10,7 +10,7 @@ import {
   type AccountForm,
 } from "@/lib/auth/account";
 import { useAccount } from "./use-account";
-import { SyncStatus } from "./sync-status";
+import { AccountProgress } from "./account-progress";
 
 const labels = {
   "sign-in": "Sign in",
@@ -120,7 +120,7 @@ function AccountPanelContent({
                 Save display name
               </Button>
             </form>
-            <SyncStatus key={user.id} ownerId={user.id} client={client} />
+            <AccountProgress key={user.id} ownerId={user.id} client={client} />
             <Button
               variant="secondary"
               disabled={busy}
@@ -249,8 +249,8 @@ function AccountPanelContent({
         </p>
       ) : null}
       <p className="account-local-note">
-        Signing in does not upload or merge your progress. Cloud sync is not
-        connected.
+        Signing in does not upload or merge your progress. Review cloud sync to
+        select your own history and explicitly enable future uploads.
       </p>
     </section>
   );

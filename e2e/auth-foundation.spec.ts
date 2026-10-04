@@ -63,7 +63,9 @@ test("account controls preserve the globe and restore focus when closed", async 
       .getByText(/Accounts aren’t configured/)
       .or(dialog.getByLabel("Email", { exact: true })),
   ).toBeVisible({ timeout: 15_000 });
-  await expect(dialog.getByText(/Cloud sync is not connected/)).toBeVisible();
+  await expect(
+    dialog.getByText(/Signing in does not upload or merge/),
+  ).toBeVisible();
   await dialog.getByRole("button", { name: "Passport", exact: true }).click();
   await expect(
     dialog.getByRole("heading", { name: "Device Passport" }),
@@ -103,4 +105,17 @@ test("shared progress cannot be read anonymously or assigned a caller-selected o
   expect(response.headers()["referrer-policy"]).toBe("no-referrer");
   const overridden = await request.get("/auth/progress?owner=someone-else");
   expect(overridden.status()).toBe(400);
+});
+test("account deletion is unavailable anonymously and rejects cross-origin requests", async ({
+  request,
+}) => {
+  const policy = await request.get("/auth/data");
+  expect([401, 503]).toContain(policy.status());
+  expect(policy.headers()["cache-control"]).toContain("no-store");
+  expect(await policy.json()).toEqual({ available: false });
+  const denied = await request.post("/auth/data", {
+    headers: { origin: "https://attacker.test" },
+    data: { confirmation: "DELETE SHARED ACCOUNT" },
+  });
+  expect(denied.status()).toBe(403);
 });

@@ -79,7 +79,7 @@ export async function submitAccountForm(
       throw error;
     }
     return data.session
-      ? "You’re signed in. Your progress remains on this device; cloud sync is not connected."
+      ? "You’re signed in. Device history is unchanged; cloud uploads require explicit permission in Account."
       : "Check your email for the next step, or sign in if you already have an account.";
   }
   const { error } = await client.auth.signInWithPassword({
@@ -91,7 +91,7 @@ export async function submitAccountForm(
       .parse(password),
   });
   if (error) throw error;
-  return "You’re signed in. Your progress remains on this device; cloud sync is not connected.";
+  return "You’re signed in. Device history is unchanged; cloud uploads require explicit permission in Account.";
 }
 
 export async function startGoogleSignIn(client: AccountClient, origin: string) {

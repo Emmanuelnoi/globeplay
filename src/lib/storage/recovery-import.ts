@@ -133,16 +133,24 @@ function ownershipFromMetadata(
 ) {
   const ownership: GuestOwnershipMarker[] = [];
   const ids = new Set<string>();
+  const owners = new Map<string, string>();
   let excludedAccountEntries = 0;
   for (const entry of entries) {
     if (
       isGuestOwnershipMarker(entry.value) ||
       (typeof entry.key === "string" &&
-        entry.key.startsWith("cloud-guest-quiz:"))
+        /^cloud-(guest-quiz|quiz-origin):/.test(entry.key))
     ) {
       const marker = guestOwnershipMarkerSchema.parse(entry.value);
       if (entry.key !== marker.id || ids.has(marker.id))
         throw new Error("Duplicate or mismatched ownership marker");
+      const sessionId = marker.id.slice(marker.id.indexOf(":") + 1);
+      if (
+        owners.has(sessionId) &&
+        owners.get(sessionId) !== marker.payload.ownerId
+      )
+        throw new Error("Conflicting quiz ownership markers");
+      owners.set(sessionId, marker.payload.ownerId);
       ids.add(marker.id);
       ownership.push(marker);
     } else if (
@@ -274,6 +282,12 @@ function mergeOwnership(
   sourceRows: Rows,
 ) {
   const byId = new Map(current.map((marker) => [marker.id, marker]));
+  const owners = new Map(
+    current.map((marker) => [
+      marker.id.slice(marker.id.indexOf(":") + 1),
+      marker.payload.ownerId,
+    ]),
+  );
   const currentSessions = new Map(
     currentRows.sessions.map((session) => [session.id, session]),
   );
@@ -283,9 +297,16 @@ function mergeOwnership(
   const counts: RestoreCount = { added: 0, duplicates: 0, conflicts: 0 };
   const additions: GuestOwnershipMarker[] = [];
   for (const marker of source) {
-    const sessionId = marker.id.slice("cloud-guest-quiz:".length);
+    const sessionId = marker.id.slice(marker.id.indexOf(":") + 1);
     const existingSession = currentSessions.get(sessionId);
     const incomingSession = sourceSessions.get(sessionId);
+    if (
+      owners.has(sessionId) &&
+      owners.get(sessionId) !== marker.payload.ownerId
+    ) {
+      counts.conflicts++;
+      continue;
+    }
     if (
       existingSession &&
       incomingSession &&
@@ -298,6 +319,7 @@ function mergeOwnership(
     if (!old) {
       counts.added++;
       additions.push(marker);
+      owners.set(sessionId, marker.payload.ownerId);
     } else if (encodeStoredValue(old) === encodeStoredValue(marker))
       counts.duplicates++;
     else counts.conflicts++;

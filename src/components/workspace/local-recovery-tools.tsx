@@ -101,8 +101,9 @@ export function LocalRecoveryTools() {
       <details>
         <summary>Local data &amp; offline tools</summary>
         <p>
-          {queued} queued locally. Queued changes stay on this device; cloud
-          sync is not connected.
+          {queued} device recovery changes queued locally. This device queue is
+          separate from account uploads, which require explicit permission in
+          Account.
         </p>
         <p>
           {offline.ready

@@ -226,6 +226,40 @@ it("does not count auth outages as payload failures", async () => {
   await expect(f.sync.deliver()).rejects.toThrow(/Account changed/);
   expect((await f.store.list())[0].attempts).toBe(0);
 });
+it("manual retry resets only exhausted temporary failures, never immutable conflicts", async () => {
+  const f = fixture();
+  const operation = await f.store.enqueue(
+    { entity: "discovery", event },
+    `discovery:${id}`,
+  );
+  await f.store.update({
+    ...operation,
+    state: "blocked",
+    attempts: 5,
+    failureKind: "temporary",
+  });
+  await f.sync.deliver();
+  expect(f.remote.recordDiscovery).not.toHaveBeenCalled();
+  await f.store.retryTemporaryFailures();
+  expect((await f.store.list())[0]).toMatchObject({
+    state: "pending",
+    attempts: 0,
+    nextAttemptAt: null,
+  });
+  const restored = (await f.store.list())[0];
+  await f.store.update({
+    ...restored,
+    state: "blocked",
+    attempts: 1,
+    failureKind: "conflict",
+  });
+  await f.store.retryTemporaryFailures();
+  expect((await f.store.list())[0]).toMatchObject({
+    state: "blocked",
+    attempts: 1,
+    failureKind: "conflict",
+  });
+});
 it("keeps cached history intact when one remote page fails", async () => {
   const f = fixture();
   await f.store.saveSnapshot(snapshot());

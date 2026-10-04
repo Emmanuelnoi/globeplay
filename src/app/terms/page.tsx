@@ -10,9 +10,9 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <LegalPlaceholder
-      eyebrow="Policy draft / Terms"
+      eyebrow="Current behavior / Terms"
       title="Clear rules for learning and play."
-      summary="The final terms will cover accounts, saved progress, sourced geography content, rankings, expedition content, and acceptable use without overstating the current product."
+      summary="GlobePlay is a geography-learning project. Country facts and boundaries are educational references, not authoritative political or legal determinations. Practice quizzes are kept separate from non-practice mastery; imported history can contain unknown details and is labelled accordingly. Expeditions, daily challenges and competitive rankings are not promised by the current account release. Keep private backups and exports safe, select only your own history on shared devices, and do not access another person’s account or misuse the service. Local and cloud storage can fail, so progress availability is not guaranteed. Account and data controls are described in Privacy; shared Angular / Next.js account data is not independent while compatibility remains enabled. This implementation notice is not a final reviewed legal agreement."
     />
   );
 }

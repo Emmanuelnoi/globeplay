@@ -146,6 +146,68 @@ it("blocks conflicting owner or fingerprint without restoring any other records"
   expect(await check.get("metadata", marker.id)).toEqual(marker);
   check.close();
 });
+it("restores native quiz origin/version markers without granting transport", async () => {
+  await backup();
+  const db = await openProgressDatabase();
+  const origin = {
+    id: `cloud-quiz-origin:${id}`,
+    schemaVersion: 1,
+    kind: "cloud-quiz-origin",
+    payload: {
+      ownerId: a,
+      contentVersion: "fixture-v1",
+      scoringVersion: "fixture-v1",
+    },
+  };
+  await db.put("metadata", origin);
+  db.close();
+  const text = JSON.stringify(
+    await exportLocalProgress({ getItem: () => null }),
+  );
+  await deleteDB(PROGRESS_DATABASE);
+  const preview = await previewLocalRestore(text);
+  expect(preview.ownership.added).toBe(2);
+  await restoreLocalProgress(text, preview.fingerprint);
+  const restored = await openProgressDatabase();
+  expect(await restored.get("metadata", origin.id)).toEqual(origin);
+  expect(
+    await restored.get("metadata", `cloud-permission:${a}`),
+  ).toBeUndefined();
+  expect(await createAccountStore(restored, a).list()).toEqual([]);
+  await createAccountStore(restored, a).adoptGuestQuiz(
+    id,
+    "fixture-v1",
+    "fixture-v1",
+  );
+  expect(await createAccountStore(restored, a).list()).toHaveLength(1);
+  restored.close();
+});
+it("blocks a completed claim whose owner differs from the existing native origin", async () => {
+  const text = JSON.stringify(await backup());
+  await deleteDB(PROGRESS_DATABASE);
+  const db = await openProgressDatabase();
+  const origin = {
+    id: `cloud-quiz-origin:${id}`,
+    schemaVersion: 1,
+    kind: "cloud-quiz-origin",
+    payload: {
+      ownerId: b,
+      contentVersion: "fixture-v1",
+      scoringVersion: "fixture-v1",
+    },
+  };
+  await db.put("metadata", origin);
+  db.close();
+  const preview = await previewLocalRestore(text);
+  expect(preview.ownership.conflicts).toBe(1);
+  await expect(restoreLocalProgress(text, preview.fingerprint)).rejects.toThrow(
+    "Conflicting account ownership",
+  );
+  const check = await openProgressDatabase();
+  expect(await check.count("sessions")).toBe(0);
+  expect(await check.get("metadata", origin.id)).toEqual(origin);
+  check.close();
+});
 it("refuses a stale preview when only an ownership marker changes", async () => {
   const text = JSON.stringify(await backup());
   await deleteDB(PROGRESS_DATABASE);

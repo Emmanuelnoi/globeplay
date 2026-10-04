@@ -313,7 +313,10 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
             type="button"
             className="stage-account-action"
             aria-label="Account"
-            onClick={onAccountOpen}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              onAccountOpen();
+            }}
           >
             <Icon icon={CircleUserRound} size={20} />
           </button>

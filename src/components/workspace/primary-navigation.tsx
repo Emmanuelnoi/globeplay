@@ -94,7 +94,10 @@ export function PrimaryNavigation({
             <button
               type="button"
               className="navigation-item navigation-item--account"
-              onClick={onAccountOpen}
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                onAccountOpen();
+              }}
             >
               <Icon icon={CircleUserRound} size={20} />
               <span className="navigation-item__label">Account</span>

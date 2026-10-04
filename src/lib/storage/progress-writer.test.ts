@@ -32,6 +32,28 @@ async function connection() {
 }
 
 describe("atomic local discovery writes", () => {
+  it("retains future cloud permissions and still saves a device discovery", async () => {
+    const db = await connection();
+    const ownerId = "11111111-1111-4111-8111-111111111111";
+    const row = {
+      id: `cloud-permission:${ownerId}`,
+      schemaVersion: 2,
+      kind: "cloud-permission",
+      payload: {},
+    };
+    await db.put("metadata", row);
+    await createProgressWriter(db).recordDiscovery({
+      ...intent,
+      accountOwnerId: ownerId,
+    });
+    expect(await db.get("discoveries", "FRA")).toBeDefined();
+    expect(await db.get("metadata", row.id)).toEqual(row);
+    expect(
+      (await db.getAll("metadata")).filter((r) =>
+        r.id.startsWith("cloud-operation:"),
+      ),
+    ).toEqual([]);
+  });
   it("commits discovery and stable queued operation together and restores both after reload", async () => {
     const db = await connection();
     const { record, queued } =

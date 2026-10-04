@@ -484,17 +484,95 @@ a {
   border-radius: var(--radius-control);
   background: var(--surface);
 }
-.account-panel .account-sync-consent {
+.account-sync-consent {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 44px;
 }
-.account-panel .account-sync-consent input {
+.account-sync-consent input {
   width: 20px;
   min-height: 20px;
   flex: 0 0 20px;
   accent-color: var(--accent);
+}
+.account-sync-review {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  min-width: 0;
+}
+.account-sync-review fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.account-sync-review .passport-list {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.account-sync-status p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.account-sync-status summary {
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+  color: var(--accent);
+}
+.account-sync-status [role="alert"] {
+  color: var(--danger);
+}
+.account-data-deletion {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.account-data-deletion form,
+.account-data-deletion label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.account-data-deletion input:not([type="checkbox"]) {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--background);
+  color: var(--foreground);
+}
+.account-data-deletion .account-sync-consent {
+  display: flex;
+}
+.account-delete-button {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.account-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.account-prompt p {
+  flex: 1 1 280px;
+  margin: 0;
+  color: var(--muted);
 }
 .account-form-options {
   display: flex;

@@ -54,7 +54,7 @@ it("keeps anonymous play available without configured accounts", () => {
   render(<AccountPanel />);
   expect(screen.getByText(/Accounts aren’t configured/)).toBeVisible();
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
-  expect(screen.getByText(/Cloud sync is not connected/)).toBeVisible();
+  expect(screen.getByText(/Signing in does not upload or merge/)).toBeVisible();
 });
 it("shows labelled account flows and a neutral reset action", () => {
   render(<AccountPanel />);

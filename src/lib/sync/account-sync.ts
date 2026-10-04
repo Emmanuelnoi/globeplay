@@ -120,12 +120,17 @@ export function createAccountSync(options: {
             if (error instanceof DeliveryError && error.kind === "auth")
               throw error;
             const attempts = operation.attempts + 1;
+            const failureKind =
+              error instanceof DeliveryError && error.kind === "conflict"
+                ? ("conflict" as const)
+                : ("temporary" as const);
             const blocked =
               attempts >= 5 ||
               (error instanceof DeliveryError && error.kind === "conflict");
             await options.store.update({
               ...operation,
               attempts,
+              failureKind,
               state: blocked ? "blocked" : "pending",
               nextAttemptAt: blocked
                 ? null

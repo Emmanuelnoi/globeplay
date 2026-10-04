@@ -203,8 +203,57 @@ try {
     ).trim() !== "1"
   )
     throw new Error("Concurrent quiz writes changed native history");
+  // Add real legacy Auth cascades and the proposed gate only inside this
+  // disposable fixture. Both deletion attempts roll back; no live project exists.
+  sql(`alter table quiz_sessions add foreign key(user_id) references auth.users(id) on delete cascade;
+    alter table country_discoveries add foreign key(user_id) references auth.users(id) on delete cascade;`);
+  sql(
+    await readFile(
+      "supabase/migrations/202610030001_account_deletion_gate.sql",
+      "utf8",
+    ),
+  );
+  for (const deletingFirst of [false, true]) {
+    const first = session(),
+      second = session();
+    const eventId = deletingFirst
+      ? "66666666-6666-4666-8666-666666666666"
+      : "55555555-5555-4555-8555-555555555555";
+    try {
+      first.child.stdin.write(
+        `set statement_timeout='12s'; begin; ${deletingFirst ? `delete from auth.users where id='${owner}';` : `${identity} ${modern(eventId)}`} select 'DELETE_GATE_HELD';\n`,
+      );
+      await until(() => first.output().includes("DELETE_GATE_HELD"));
+      second.child.stdin.end(
+        `set statement_timeout='12s'; ${deletingFirst ? `${identity} ${modern(eventId)}` : `begin; delete from auth.users where id='${owner}'; rollback;`}`,
+      );
+      await until(
+        () =>
+          sql(
+            "select count(*) from pg_stat_activity where wait_event_type='Lock' and lower(wait_event)='advisory';",
+          ).trim() === "1",
+      );
+      first.child.stdin.end(deletingFirst ? "rollback;\n" : "commit;\n");
+      await Promise.all([first.done, second.done]);
+    } finally {
+      first.child.stdin.destroy();
+      second.child.stdin.destroy();
+      first.child.kill();
+      second.child.kill();
+    }
+  }
+  if (
+    sql(`select count(*) from auth.users where id='${owner}';`).trim() !==
+      "1" ||
+    sql(
+      "select legacy_count+event_count, event_count from globeplay_discoveries where country_id='FRA';",
+    ).trim() !== "9|4"
+  )
+    throw new Error(
+      "Auth cascade rollback/concurrent event preservation failed",
+    );
   console.log(
-    "PASS: quizzes and discoveries in both write orders wait at the shared gate and complete without deadlock. Native quiz history and exactly 7 interactions / 2 native events are retained. Scoped permissions applied successfully.",
+    "PASS: bridge quiz/discovery writes and Auth deletion cascades in both lock orders wait at the shared gate without deadlock. Deletion rollbacks preserve the user/history; exactly 9 interactions / 4 native events remain. Scoped permissions applied successfully.",
   );
 } finally {
   if (started) run(["stop", "--time", "5", container]);

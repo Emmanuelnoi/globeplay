@@ -21,11 +21,8 @@ const AccountPanel = dynamic(
   },
 );
 
-const DevicePassport = dynamic(
-  () =>
-    import("../account/device-passport").then(
-      (module) => module.DevicePassport,
-    ),
+const Passport = dynamic(
+  () => import("../account/passport").then((module) => module.Passport),
   {
     loading: () => <p role="status">Loading Passport…</p>,
   },
@@ -93,7 +90,7 @@ export function AccountDialog({
           view === "account" ? (
             <AccountPanel />
           ) : (
-            <DevicePassport />
+            <Passport onOpenAccount={() => setView("account")} />
           )
         ) : null}
         <div className="dialog-callout">

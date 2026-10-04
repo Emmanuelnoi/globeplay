@@ -134,7 +134,7 @@ export async function exportLocalProgress(storage: Pick<Storage, "getItem">) {
       if (
         isGuestOwnershipMarker(entry.value) ||
         (typeof entry.key === "string" &&
-          entry.key.startsWith("cloud-guest-quiz:"))
+          /^cloud-(guest-quiz|quiz-origin):/.test(entry.key))
       ) {
         const marker = guestOwnershipMarkerSchema.parse(entry.value);
         if (entry.key !== marker.id)

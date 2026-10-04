@@ -44,6 +44,7 @@ export const cloudOperationSchema = z
     attempts: z.number().int().min(0).max(5),
     state: z.enum(["pending", "blocked"]),
     nextAttemptAt: timestampSchema.nullable(),
+    failureKind: z.enum(["temporary", "conflict"]).optional(),
   })
   .strict();
 export type CloudOperation = z.infer<typeof cloudOperationSchema>;
@@ -237,7 +238,10 @@ export function createAccountStore(db: ProgressConnection, ownerId: string) {
         const claimId = `cloud-guest-quiz:${guestSessionId}`;
         const existing = await tx.objectStore("metadata").get(claimId);
         if (existing) {
-          const binding = guestOwnershipMarkerSchema.parse(existing).payload;
+          const marker = guestOwnershipMarkerSchema.parse(existing);
+          if (marker.kind !== "cloud-guest-binding")
+            throw new Error("Guest claim metadata mismatch");
+          const binding = marker.payload;
           if (
             binding.ownerId !== ownerId ||
             binding.fingerprint !== fingerprint
@@ -354,6 +358,43 @@ export function createAccountStore(db: ProgressConnection, ownerId: string) {
           throw new Error("Corrupt account queue; data retained");
         return operation;
       });
+    },
+    async retryTemporaryFailures() {
+      const tx = db.transaction("metadata", "readwrite");
+      void tx.done.catch(() => {});
+      try {
+        const prefix = `cloud-operation:${ownerId}:`;
+        for (const row of await tx.store.getAll(
+          IDBKeyRange.bound(prefix, `${prefix}\uffff`),
+        )) {
+          const operation = readOperation(
+            payloadOf(row, "cloud-operation"),
+            ownerId,
+          );
+          if (
+            operation.state !== "blocked" ||
+            operation.failureKind !== "temporary"
+          )
+            continue;
+          if (row.id !== operationId(ownerId, operation.key))
+            throw new Error("Corrupt account queue; retained");
+          await tx.store.put({
+            ...row,
+            payload: {
+              ...operation,
+              attempts: 0,
+              state: "pending",
+              nextAttemptAt: null,
+            },
+          });
+        }
+        await tx.done;
+      } catch (error) {
+        try {
+          tx.abort();
+        } catch {}
+        throw error;
+      }
     },
     async update(
       operation: CloudOperation,

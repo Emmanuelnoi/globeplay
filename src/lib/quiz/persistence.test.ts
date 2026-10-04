@@ -9,6 +9,8 @@ import {
 import { generateQuiz } from "./question-generator";
 import { createQuizState, quizReducer } from "./quiz-reducer";
 import { createQuizRepository } from "./persistence";
+import { writeProgressPermission } from "@/lib/sync/progress-permission";
+import { createAccountStore } from "@/lib/sync/account-store";
 import {
   parseQuizJournal,
   recoverQuizState,
@@ -59,6 +61,101 @@ function journal(completed = false, practice = false): QuizJournal {
     }
   return { state, recent: generated.recent, owner: "tab-a", revision: 1 };
 }
+const accountA = "11111111-1111-4111-8111-111111111111";
+const accountB = "22222222-2222-4222-8222-222222222222";
+const accountQuiz = "33333333-3333-4333-8333-333333333333";
+function ownedJournal(completed = false) {
+  const value = journal(completed);
+  value.state = { ...value.state, sessionId: accountQuiz };
+  return value;
+}
+it("pins a quiz to its starting account even when another account completes it", async () => {
+  const repo = createQuizRepository(db);
+  await writeProgressPermission(db, accountA, true);
+  await writeProgressPermission(db, accountB, true);
+  await repo.save(ownedJournal(), 0, accountA);
+  await repo.save({ ...ownedJournal(true), revision: 2 }, 1, accountB);
+  expect(await createAccountStore(db, accountB).list()).toEqual([]);
+  const queue = await createAccountStore(db, accountA).list();
+  expect(queue).toHaveLength(1);
+  expect(queue[0]).toMatchObject({
+    ownerId: accountA,
+    payload: { entity: "quiz", session: { id: accountQuiz } },
+  });
+  expect(
+    (await db.get("metadata", `cloud-quiz-origin:${accountQuiz}`))?.payload,
+  ).toMatchObject({ ownerId: accountA });
+});
+it("paused completion preserves account ownership without creating an upload", async () => {
+  const repo = createQuizRepository(db);
+  await writeProgressPermission(db, accountA, true);
+  await repo.save(ownedJournal(), 0, accountA);
+  await writeProgressPermission(db, accountA, false);
+  await repo.save({ ...ownedJournal(true), revision: 2 }, 1);
+  expect(await createAccountStore(db, accountA).list()).toEqual([]);
+  expect(
+    (await db.get("metadata", `cloud-guest-quiz:${accountQuiz}`))?.payload,
+  ).toMatchObject({ ownerId: accountA });
+  await expect(
+    createAccountStore(db, accountB).adoptGuestQuiz(accountQuiz, "v1", "v1"),
+  ).rejects.toThrow();
+});
+it("invalid cloud metadata cannot block device completion or be overwritten", async () => {
+  const future = {
+    id: `cloud-permission:${accountA}`,
+    schemaVersion: 2,
+    kind: "cloud-permission",
+    payload: {},
+  };
+  await db.put("metadata", future);
+  await createQuizRepository(db).save(ownedJournal(true), 0, accountA);
+  expect(await db.get("sessions", accountQuiz)).toBeDefined();
+  expect(await createAccountStore(db, accountA).list()).toEqual([]);
+  expect(await db.get("metadata", future.id)).toEqual(future);
+  const second = ownedJournal(true);
+  second.state = {
+    ...second.state,
+    sessionId: "44444444-4444-4444-8444-444444444444",
+  };
+  const invalidOrigin = {
+    id: `cloud-quiz-origin:${second.state.sessionId}`,
+    schemaVersion: 2,
+    kind: "cloud-quiz-origin",
+    payload: {},
+  };
+  await db.put("metadata", invalidOrigin);
+  await createQuizRepository(db).save(second, 0, accountA);
+  expect(await db.get("sessions", second.state.sessionId)).toBeDefined();
+  expect(await db.get("metadata", invalidOrigin.id)).toEqual(invalidOrigin);
+});
+it("cloud queue quota failure rolls back completion and ownership atomically", async () => {
+  await writeProgressPermission(db, accountA, true);
+  const original = IDBObjectStore.prototype.add;
+  const spy = vi
+    .spyOn(IDBObjectStore.prototype, "add")
+    .mockImplementation(function (this: IDBObjectStore, ...args) {
+      if (
+        this.name === "metadata" &&
+        String((args[0] as { id?: string }).id).startsWith("cloud-operation:")
+      )
+        throw new DOMException("Cloud quota", "QuotaExceededError");
+      return original.apply(this, args);
+    });
+  await expect(
+    createQuizRepository(db).save(ownedJournal(true), 0, accountA),
+  ).rejects.toThrow("Cloud quota");
+  expect(await db.count("sessions")).toBe(0);
+  expect(await db.count("outbox")).toBe(0);
+  expect(
+    await db.get("metadata", `cloud-guest-quiz:${accountQuiz}`),
+  ).toBeUndefined();
+  expect(
+    await db.get("metadata", `cloud-quiz-origin:${accountQuiz}`),
+  ).toBeUndefined();
+  spy.mockRestore();
+  await createQuizRepository(db).save(ownedJournal(true), 0, accountA);
+  expect(await createAccountStore(db, accountA).list()).toHaveLength(1);
+});
 it("restores candidates paused at the checkpoint, with no reload-time penalty", async () => {
   const input = journal();
   const q = input.state.questions[0];

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { decodeRecoveryValue } from "../src/lib/storage/recovery-import";
 
 async function open(page: Page) {
   await page.goto("/");
@@ -62,6 +63,19 @@ test("restore previews, requires confirmation, preserves existing countries and 
   await open(page);
   await explore(page, "France");
   const file = await backup(page);
+  const capture = decodeRecoveryValue(JSON.parse(file.toString()).data) as {
+    databases: Array<{ name: string; stores: Record<string, unknown[]> }>;
+  };
+  const own = capture.databases.find(
+    (db) => db.name === "globeplay-local-progress",
+  )!;
+  const restoredCount = [
+    "sessions",
+    "stats",
+    "discoveries",
+    "achievements",
+    "outbox",
+  ].reduce((total, store) => total + own.stores[store].length, 0);
   const targetContext = await context
     .browser()!
     .newContext({ viewport: page.viewportSize() ?? undefined });
@@ -102,7 +116,9 @@ test("restore previews, requires confirmation, preserves existing countries and 
       buffer: file,
     });
     await expect(
-      target.getByText(/0 new records · 2 duplicates skipped/),
+      target.getByText(
+        new RegExp(`0 new records · ${restoredCount} duplicates skipped`),
+      ),
     ).toBeVisible();
     await expect(
       target.getByRole("button", {

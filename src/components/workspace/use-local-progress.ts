@@ -9,6 +9,14 @@ export function useLocalProgress() {
     let disposed = false;
     let cleanup: (() => void) | undefined;
     let offlineCleanup: (() => void) | undefined;
+    let cloudCleanup: (() => void) | undefined;
+    void import("@/lib/sync/browser-account-progress")
+      .then(({ startBrowserCloudProgress }) => {
+        if (!disposed) cloudCleanup = startBrowserCloudProgress();
+      })
+      .catch(() => {
+        /* Local progress does not depend on cloud runtime. */
+      });
     void import("@/lib/offline/browser-runtime")
       .then(({ startOfflineRuntime }) => {
         if (!disposed) offlineCleanup = startOfflineRuntime();
@@ -27,6 +35,7 @@ export function useLocalProgress() {
       stopLeaveProtection();
       cleanup?.();
       offlineCleanup?.();
+      cloudCleanup?.();
     };
   }, []);
 }
