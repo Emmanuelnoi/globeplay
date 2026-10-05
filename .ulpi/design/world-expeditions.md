@@ -285,6 +285,14 @@ Total: 31/32. No axis is 2 or lower. No corrective redesign was required; copy r
 
 ## Build handoff
 
+### Current implementation decisions (2026-10-04)
+
+- Keep the same Nocturne identity and existing Radix/shadcn controls. Interactive expeditions may grow the dock to the existing expanded Explore bound (40dvh, maximum 360px) rather than the placeholder 148px. Mobile collapsed/half/full states keep internal scrolling and at least 45% of short-landscape height for the globe; no panel covers the globe.
+- Version-1 authored packs use integer content revisions. Exact revision/scoring mismatch preserves old progress and requires an explicit restart. Scoring is local learning-only: 100 points per correct answer, one deduction per revealed hint, zero-floor; no time bonus or ranked claim. Accuracy and active elapsed time break personal-best ties. This replaces speculative difficulty multipliers/remaining-hint bonuses until a separately versioned scoring model is specified.
+- Sources carry publisher, accessed date and a publication date or explicit undated value. Route text and named locations provide non-canvas meaning. Comparison tasks display authored sourced measurements, never guessed metrics from catalog fields. Launch review is agent editorial/source/schema review; independent human review is a release gate and must not be implied by the UI.
+- Account-owned expedition progress is local to this device and segregated from guest progress. Cloud expedition sync is not part of the existing quiz/discovery RPCs; do not enqueue or imply uploaded stamps. Passport must label the stamp source honestly.
+- Preflight for these decisions: no new accent/font/radius; no marketing/card grid; one current task/action; documented fallback, storage/conflict/version/offline states; native labelled controls, focus, touch targets and static motion. Scores consistency4/restraint4/hierarchy3/accessibility3/state3/copy3/distinctiveness3/motion4 = 27/32. Source/content and implementation/browser checks remain evidence gates, not automatic approval.
+
 Target agent: `nextjs-senior-engineer`.
 
 Implement exactly this spec. Theme Radix/shadcn components with the locked tokens in `DESIGN.md`; do not redesign or re-implement their primitives. Build the expedition content schema and runner before authoring pack-specific presentation. Reuse generic legacy route/camera techniques only behind `GlobeEngine`; do not port Bird Migration, GBIF clients, species caches, or bird-specific UI into production.

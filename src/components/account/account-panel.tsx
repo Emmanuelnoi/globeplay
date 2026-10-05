@@ -90,7 +90,7 @@ function AccountPanelContent({
             <h3>Signed in as {user.displayName}</h3>
             <p className="account-email">{user.email}</p>
             <form
-              key={user.id}
+              key={`profile:${user.id}`}
               onSubmit={(event) => {
                 event.preventDefault();
                 const data = new FormData(event.currentTarget);
@@ -120,7 +120,11 @@ function AccountPanelContent({
                 Save display name
               </Button>
             </form>
-            <AccountProgress key={user.id} ownerId={user.id} client={client} />
+            <AccountProgress
+              key={`progress:${user.id}`}
+              ownerId={user.id}
+              client={client}
+            />
             <Button
               variant="secondary"
               disabled={busy}

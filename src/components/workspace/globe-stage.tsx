@@ -27,6 +27,7 @@ import { useWorkspaceStore } from "@/stores/workspace-store";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { selectQuizCountry, useQuizStore } from "@/stores/quiz-store";
 import { answerCountry } from "@/lib/quiz/answer-country";
+import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import {
   GlobeStatusPanel,
   loadStageLabels,
@@ -74,6 +75,11 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const comparedIds = useComparisonStore((state) => state.countryIds);
   const focusVersion = useCountryStore((state) => state.focusVersion);
   const activeMode = useWorkspaceStore((state) => state.activeMode);
+  const expeditionRoute = useExpeditionRouteStore((state) => state.route);
+  const expeditionCandidate = useExpeditionRouteStore(
+    (state) => state.candidateCountryId,
+  );
+  const expeditionPicking = useExpeditionRouteStore((state) => state.picking);
   const quizPicking = useQuizStore(
     (state) =>
       state.session?.configuration.mode === "find-country" &&
@@ -160,6 +166,18 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
               useCountryStore.getState().selectCountry(id);
             else if (useWorkspaceStore.getState().activeMode === "quiz" && id)
               selectQuizCountry(id);
+            else if (
+              useWorkspaceStore.getState().activeMode === "expeditions" &&
+              id &&
+              useExpeditionRouteStore.getState().picking
+            ) {
+              useExpeditionRouteStore.getState().setCandidate(id);
+              window.dispatchEvent(
+                new CustomEvent("globeplay:expedition-country-selected", {
+                  detail: { countryId: id },
+                }),
+              );
+            }
           },
           onCountryHover: (id) => {
             if (active) setHoveredId(id);
@@ -226,14 +244,18 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     const engine = engineRef.current;
     if (!engine || (status !== "ready" && status !== "degraded")) return;
     engine.setCountryInteractionEnabled(
-      activeMode === "explore" || (activeMode === "quiz" && quizPicking),
+      activeMode === "explore" ||
+        (activeMode === "quiz" && quizPicking) ||
+        (activeMode === "expeditions" && expeditionPicking),
     );
     engine.setSelectedCountry(
       activeMode === "explore"
         ? selectedId
         : activeMode === "quiz"
           ? quizMarker
-          : null,
+          : activeMode === "expeditions"
+            ? expeditionCandidate
+            : null,
     );
     const quizFocus = activeMode === "quiz" ? quizMarker : null;
     if (quizFocus && quizFocusedRef.current !== quizFocus) {
@@ -249,7 +271,29 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       focusedVersionRef.current = focusVersion;
       engine.focusCountry(selectedId);
     }
-  }, [selectedId, focusVersion, activeMode, status, quizPicking, quizMarker]);
+  }, [
+    selectedId,
+    focusVersion,
+    activeMode,
+    status,
+    quizPicking,
+    quizMarker,
+    expeditionCandidate,
+    expeditionPicking,
+  ]);
+
+  useEffect(() => {
+    if (status === "ready" || status === "degraded")
+      engineRef.current?.setRoute?.(
+        activeMode === "expeditions" ? expeditionRoute : null,
+      );
+  }, [activeMode, status, expeditionRoute]);
+  useEffect(() => {
+    const skip = () => engineRef.current?.skipRouteAnimation?.();
+    window.addEventListener("globeplay:skip-route-animation", skip);
+    return () =>
+      window.removeEventListener("globeplay:skip-route-animation", skip);
+  }, []);
 
   useEffect(() => {
     if (status === "ready" || status === "degraded")
@@ -313,6 +357,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
             type="button"
             className="stage-account-action"
             aria-label="Account"
+            title="Account"
             onClick={(event) => {
               event.currentTarget.focus({ preventScroll: true });
               onAccountOpen();

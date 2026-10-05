@@ -4,6 +4,7 @@ import { DevicePassport } from "./device-passport";
 import { AccountProgress } from "./account-progress";
 import { useAccount } from "./use-account";
 import { AccountPrompt } from "./account-prompt";
+import { ExpeditionStamps } from "./expedition-stamps";
 
 export function Passport({ onOpenAccount }: { onOpenAccount?: () => void }) {
   const account = useAccount();
@@ -39,7 +40,7 @@ export function Passport({ onOpenAccount }: { onOpenAccount?: () => void }) {
         <DevicePassport />
       ) : verified ? (
         <AccountProgress
-          key={account.user!.id}
+          key={`account-progress:${account.user!.id}`}
           ownerId={account.user!.id}
           client={account.client!}
           passportOnly
@@ -50,6 +51,14 @@ export function Passport({ onOpenAccount }: { onOpenAccount?: () => void }) {
           remains available.
         </p>
       )}
+      {source === "device" ? (
+        <ExpeditionStamps key="device" owner="device" />
+      ) : verified ? (
+        <ExpeditionStamps
+          key={`expedition-stamps:${account.user!.id}`}
+          owner={`account:${account.user!.id}`}
+        />
+      ) : null}
     </section>
   );
 }

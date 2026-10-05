@@ -4,12 +4,14 @@ import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useQuizStore, flushQuizWrites } from "@/stores/quiz-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
+import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 
 beforeEach(async () => {
   useQuizStore.getState().reset();
   await flushQuizWrites();
   useLocalProgressStore.setState({ status: "ready", unsaved: 0, queued: 3 });
   usePreferencesStore.setState({ dirty: {} });
+  useExpeditionRouteStore.getState().setProgressState(false, false);
 });
 it("blocks a worker reload while quiz progress is still only in this tab", async () => {
   useWorkspaceStore.setState({ activeMode: "quiz" });
@@ -38,4 +40,13 @@ it("blocks updates during hydration, active saves, failures, and unsaved intent"
 it("blocks updates when a preference has not committed", () => {
   usePreferencesStore.setState({ dirty: { explore: false } });
   expect(canApplyUpdate()).toBe(false);
+});
+it("defers worker reloads during a journey or a failed expedition checkpoint", () => {
+  const expedition = useExpeditionRouteStore.getState();
+  expedition.setProgressState(true, false);
+  expect(canApplyUpdate()).toBe(false);
+  expedition.setProgressState(false, true);
+  expect(canApplyUpdate()).toBe(false);
+  expedition.setProgressState(false, false);
+  expect(canApplyUpdate()).toBe(true);
 });

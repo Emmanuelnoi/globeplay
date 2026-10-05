@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  expeditionMetadataScope,
+  type ExpeditionMetadata,
+} from "../expeditions/progress-backup";
 import { encodeStoredValue } from "./checksum";
 import { captureDatabase } from "./recovery";
 import {
@@ -37,6 +41,7 @@ export interface RestorePreview {
   retained: number;
   ownership: RestoreCount;
   excludedAccountEntries: number;
+  expeditions: RestoreCount;
 }
 const emptyRows = (): Rows => ({
   sessions: [],
@@ -135,7 +140,20 @@ function ownershipFromMetadata(
   const ids = new Set<string>();
   const owners = new Map<string, string>();
   let excludedAccountEntries = 0;
+  const expeditions: ExpeditionMetadata[] = [];
   for (const entry of entries) {
+    const scope = expeditionMetadataScope(entry.value);
+    if (scope) {
+      const row = entry.value as ExpeditionMetadata;
+      if (
+        entry.key !== row.id ||
+        expeditions.some((value) => value.id === row.id)
+      )
+        throw new Error("Duplicate or mismatched expedition metadata");
+      if (scope === "account") excludedAccountEntries++;
+      else expeditions.push(row);
+      continue;
+    }
     if (
       isGuestOwnershipMarker(entry.value) ||
       (typeof entry.key === "string" &&
@@ -159,7 +177,7 @@ function ownershipFromMetadata(
     )
       excludedAccountEntries++;
   }
-  return { ownership, excludedAccountEntries };
+  return { ownership, excludedAccountEntries, expeditions };
 }
 function parseBackup(text: string) {
   if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES)
@@ -272,8 +290,30 @@ function parseBackup(text: string) {
   }
   return { rows, retained, ...account };
 }
-function fingerprint(rows: Rows, ownership: GuestOwnershipMarker[]) {
-  return encodeStoredValue({ rows, ownership });
+function fingerprint(
+  rows: Rows,
+  ownership: GuestOwnershipMarker[],
+  expeditions: ExpeditionMetadata[],
+) {
+  return encodeStoredValue({ rows, ownership, expeditions });
+}
+function mergeExpeditions(
+  current: ExpeditionMetadata[],
+  incoming: ExpeditionMetadata[],
+) {
+  const byId = new Map(current.map((value) => [value.id, value]));
+  const counts: RestoreCount = { added: 0, duplicates: 0, conflicts: 0 };
+  const additions: ExpeditionMetadata[] = [];
+  for (const value of incoming) {
+    const previous = byId.get(value.id);
+    if (!previous) {
+      additions.push(value);
+      counts.added++;
+    } else if (encodeStoredValue(previous) === encodeStoredValue(value))
+      counts.duplicates++;
+    else counts.conflicts++;
+  }
+  return { counts, additions };
 }
 function mergeOwnership(
   current: GuestOwnershipMarker[],
@@ -420,7 +460,7 @@ export async function previewLocalRestore(
       );
   }
   return {
-    fingerprint: fingerprint(current, account.ownership),
+    fingerprint: fingerprint(current, account.ownership, account.expeditions),
     counts: merge(current, source.rows).counts,
     retained: source.retained,
     ownership: mergeOwnership(
@@ -430,6 +470,8 @@ export async function previewLocalRestore(
       source.rows,
     ).counts,
     excludedAccountEntries: source.excludedAccountEntries,
+    expeditions: mergeExpeditions(account.expeditions, source.expeditions)
+      .counts,
   };
 }
 /** One transaction for all supported progress and eligible queue additions. */
@@ -456,7 +498,10 @@ export async function restoreLocalProgress(
       current[store] = (await tx.objectStore(store).getAll()).map((value) =>
         entitySchemas[store].parse(value),
       );
-    if (fingerprint(current, account.ownership) !== expectedFingerprint)
+    if (
+      fingerprint(current, account.ownership, account.expeditions) !==
+      expectedFingerprint
+    )
       throw new Error(
         "Progress changed since preview. Preview the backup again.",
       );
@@ -474,6 +519,12 @@ export async function restoreLocalProgress(
         await tx.objectStore(store).add(record);
     for (const marker of ownership.additions)
       await tx.objectStore("metadata").add(marker);
+    const expeditions = mergeExpeditions(
+      account.expeditions,
+      source.expeditions,
+    );
+    for (const record of expeditions.additions)
+      await tx.objectStore("metadata").add(record);
     await tx.done;
     return result.counts;
   } catch (error) {

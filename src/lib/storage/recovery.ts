@@ -113,6 +113,8 @@ export async function captureDatabase(
 }
 /** Read-only recovery capture, including unsupported records retained by migration. */
 export async function exportLocalProgress(storage: Pick<Storage, "getItem">) {
+  const { expeditionMetadataScope } =
+    await import("../expeditions/progress-backup");
   const databases = await Promise.all([
     captureDatabase(PROGRESS_DATABASE, [
       ...ENTITY_STORES,
@@ -131,6 +133,10 @@ export async function exportLocalProgress(storage: Pick<Storage, "getItem">) {
   const own = databases.find((db) => db.name === PROGRESS_DATABASE);
   if (own?.stores.metadata) {
     own.stores.metadata = own.stores.metadata.filter((entry) => {
+      if (expeditionMetadataScope(entry.value) === "account") {
+        excludedAccountEntries++;
+        return false;
+      }
       if (
         isGuestOwnershipMarker(entry.value) ||
         (typeof entry.key === "string" &&

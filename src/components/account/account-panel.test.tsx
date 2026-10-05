@@ -130,6 +130,37 @@ it("renders signed-in account controls and uses local sign-out", async () => {
     expect(mocks.signOut).toHaveBeenCalledWith({ scope: "local" }),
   );
 });
+it("uses unique signed-in sibling keys and resets profile edits on account switch", () => {
+  const errors = vi.spyOn(console, "error");
+  try {
+    mocks.user = {
+      id: "user-a",
+      email: "a@example.test",
+      displayName: "Explorer A",
+    };
+    const { rerender } = render(<AccountPanel />);
+    fireEvent.change(screen.getByLabelText("Display name"), {
+      target: { value: "Unsaved A edit" },
+    });
+    mocks.user = {
+      id: "user-b",
+      email: "b@example.test",
+      displayName: "Explorer B",
+    };
+    rerender(<AccountPanel />);
+    expect(screen.getByLabelText("Display name")).toHaveValue("Explorer B");
+    expect(screen.queryByText("a@example.test")).not.toBeInTheDocument();
+    expect(
+      errors.mock.calls.some((args) =>
+        args.some((arg) =>
+          String(arg).includes("Encountered two children with the same key"),
+        ),
+      ),
+    ).toBe(false);
+  } finally {
+    errors.mockRestore();
+  }
+});
 it("password recovery requires a verified user and confirmation before updating", async () => {
   const { rerender } = render(<PasswordForm />);
   expect(screen.getByText(/Open a fresh password reset link/)).toBeVisible();
