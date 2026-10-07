@@ -93,3 +93,9 @@ The picking benchmark and decision are documented in
   inflate normal game statistics. Cloud delivery is not connected.
 - See [quiz review and recovery](./docs/testing/QUIZ_REVIEW_RECOVERY.md) for the
   checkpoint policy and reliability tests.
+
+## Authentication foundation (Sprint 6, in progress)
+
+Optional Supabase SSR clients and a guarded PKCE callback are implemented;
+account controls and cloud progress sync are not enabled yet. See
+[auth setup and security boundaries](./docs/testing/AUTH_FOUNDATION.md).
