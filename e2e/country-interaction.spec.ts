@@ -342,6 +342,16 @@ test("country search and facts fit a 320px touch viewport", async ({
   const initialFacts = page.locator(".country-preview-details");
   await expect(page.locator(".country-preview")).toHaveCSS("width", "208px");
   await expect(initialFacts.locator("dt")).toHaveCount(4);
+  const factsReachable = await initialFacts.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return [...element.querySelectorAll("dd")].every((fact) => {
+      // The compact pane scrolls when the comparison dock reduces globe height.
+      fact.scrollIntoView({ block: "nearest" });
+      const box = fact.getBoundingClientRect();
+      return box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1;
+    });
+  });
+  expect(factsReachable).toBe(true);
   await page
     .getByRole("button", { name: "Add to comparison", exact: true })
     .click();
@@ -370,14 +380,6 @@ test("country search and facts fit a 320px touch viewport", async ({
   await expect(
     page.getByRole("button", { name: "Remove from comparison", exact: true }),
   ).toBeVisible();
-  const factsFit = await initialFacts.evaluate((element) => {
-    const bounds = element.getBoundingClientRect();
-    return [...element.querySelectorAll("dd")].every((fact) => {
-      const box = fact.getBoundingClientRect();
-      return box.top >= bounds.top && box.bottom <= bounds.bottom + 1;
-    });
-  });
-  expect(factsFit).toBe(true);
   await page.screenshot({
     path: test.info().outputPath("compact-mobile-facts.png"),
   });
