@@ -12,6 +12,7 @@ import { useCountryStore } from "@/stores/country-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { GlobeStage } from "./globe-stage";
 import { useQuizStore } from "@/stores/quiz-store";
+import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 
 const mock = vi.hoisted(() => ({
   options: [] as GlobeEngineOptions[],
@@ -40,6 +41,13 @@ vi.mock("@/lib/globe/globe-engine", async () => {
 });
 beforeEach(() => {
   useQuizStore.getState().reset();
+  useExpeditionRouteStore.setState({
+    active: false,
+    unsaved: false,
+    picking: false,
+    candidateCountryId: null,
+    route: null,
+  });
   mock.options.length = 0;
   mock.initialize.mockReset();
   mock.dispose.mockReset();
@@ -50,6 +58,33 @@ beforeEach(() => {
   useComparisonStore.setState({ countryIds: ["FRA", "JPN"] });
 });
 describe("globe retry isolation", () => {
+  it("routes competitive quiz candidates through the existing adapter without changing local exploration", async () => {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => {
+      mock.options[0].onReady?.();
+      useWorkspaceStore.setState({ activeMode: "quiz" });
+      useExpeditionRouteStore.setState({
+        active: true,
+        picking: true,
+        candidateCountryId: "JPN",
+      });
+    });
+    await waitFor(() => expect(mock.selected).toHaveBeenLastCalledWith("JPN"));
+    expect(mock.focus).toHaveBeenLastCalledWith("JPN");
+    const listener = vi.fn();
+    window.addEventListener("globeplay:expedition-country-selected", listener);
+    act(() => mock.options[0].onCountrySelect?.("CAN"));
+    expect(listener).toHaveBeenCalledOnce();
+    expect(useExpeditionRouteStore.getState().candidateCountryId).toBe("CAN");
+    expect(useCountryStore.getState().selectedCountryId).toBe("FRA");
+    expect(useQuizStore.getState().session).toBeNull();
+    expect(mock.initialize).toHaveBeenCalledOnce();
+    window.removeEventListener(
+      "globeplay:expedition-country-selected",
+      listener,
+    );
+  });
   it("rotates and highlights country choices, keeps timer ticks from refocusing and restores Explore framing", async () => {
     render(<GlobeStage onAccountOpen={vi.fn()} />);
     await waitFor(() => expect(mock.initialize).toHaveBeenCalledTimes(1));

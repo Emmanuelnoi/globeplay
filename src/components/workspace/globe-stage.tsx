@@ -80,6 +80,10 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     (state) => state.candidateCountryId,
   );
   const expeditionPicking = useExpeditionRouteStore((state) => state.picking);
+  const expeditionActive = useExpeditionRouteStore((state) => state.active);
+  const hasLocalQuiz = useQuizStore((state) => state.session !== null);
+  const competitiveQuiz =
+    activeMode === "quiz" && !hasLocalQuiz && expeditionActive;
   const quizPicking = useQuizStore(
     (state) =>
       state.session?.configuration.mode === "find-country" &&
@@ -164,10 +168,17 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
             if (!active) return;
             if (useWorkspaceStore.getState().activeMode === "explore")
               useCountryStore.getState().selectCountry(id);
-            else if (useWorkspaceStore.getState().activeMode === "quiz" && id)
+            else if (
+              useWorkspaceStore.getState().activeMode === "quiz" &&
+              id &&
+              useQuizStore.getState().session
+            )
               selectQuizCountry(id);
             else if (
-              useWorkspaceStore.getState().activeMode === "expeditions" &&
+              (useWorkspaceStore.getState().activeMode === "expeditions" ||
+                (useWorkspaceStore.getState().activeMode === "quiz" &&
+                  !useQuizStore.getState().session &&
+                  useExpeditionRouteStore.getState().active)) &&
               id &&
               useExpeditionRouteStore.getState().picking
             ) {
@@ -246,18 +257,25 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     engine.setCountryInteractionEnabled(
       activeMode === "explore" ||
         (activeMode === "quiz" && quizPicking) ||
-        (activeMode === "expeditions" && expeditionPicking),
+        ((activeMode === "expeditions" || competitiveQuiz) &&
+          expeditionPicking),
     );
     engine.setSelectedCountry(
       activeMode === "explore"
         ? selectedId
-        : activeMode === "quiz"
-          ? quizMarker
-          : activeMode === "expeditions"
-            ? expeditionCandidate
-            : null,
+        : competitiveQuiz
+          ? expeditionCandidate
+          : activeMode === "quiz"
+            ? quizMarker
+            : activeMode === "expeditions"
+              ? expeditionCandidate
+              : null,
     );
-    const quizFocus = activeMode === "quiz" ? quizMarker : null;
+    const quizFocus = competitiveQuiz
+      ? expeditionCandidate
+      : activeMode === "quiz"
+        ? quizMarker
+        : null;
     if (quizFocus && quizFocusedRef.current !== quizFocus) {
       focusedVersionRef.current = -1;
       engine.focusCountry(quizFocus);
@@ -280,6 +298,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     quizMarker,
     expeditionCandidate,
     expeditionPicking,
+    competitiveQuiz,
   ]);
 
   useEffect(() => {

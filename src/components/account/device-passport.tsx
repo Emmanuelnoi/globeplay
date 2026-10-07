@@ -10,25 +10,15 @@ export function DevicePassport() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [notices, setNotices] = useState<Array<{ id: string; name: string }>>(
-    [],
-  );
-  const [dismissing, setDismissing] = useState(false);
   useEffect(() => {
     let disposed = false;
     let revision = 0;
     const load = () => {
       const current = ++revision;
       void readDevicePassport()
-        .then(async (value) => {
-          const { readDeviceAchievementNotices } =
-            await import("@/lib/achievements/engine");
-          return { value, awards: await readDeviceAchievementNotices() };
-        })
-        .then(({ value, awards }) => {
+        .then((value) => {
           if (!disposed && current === revision) {
             setSnapshot(value);
-            setNotices(awards);
             setError(false);
           }
         })
@@ -64,7 +54,7 @@ export function DevicePassport() {
         Refresh Passport
       </Button>
       <p>
-        Committed progress on this device—not cloud or account totals. Practice
+        Committed progress on this device, not cloud or account totals. Practice
         does not inflate quiz statistics.
       </p>
       {error ? (
@@ -86,38 +76,6 @@ export function DevicePassport() {
       ) : null}
       {snapshot ? (
         <>
-          {notices.length ? (
-            <aside aria-label="New device achievements">
-              <p>
-                Unlocked on this device:{" "}
-                {notices.map((n) => n.name).join(" · ")}
-              </p>
-              <Button
-                disabled={dismissing}
-                variant="secondary"
-                onClick={() => {
-                  setDismissing(true);
-                  void import("@/lib/achievements/engine")
-                    .then((m) =>
-                      m.acknowledgeDeviceAchievementNotices(
-                        notices.map((n) => n.id),
-                      ),
-                    )
-                    .then(() => {
-                      setNotices([]);
-                    })
-                    .catch(() => {
-                      setError(true);
-                    })
-                    .finally(() => {
-                      setDismissing(false);
-                    });
-                }}
-              >
-                Dismiss achievement notices
-              </Button>
-            </aside>
-          ) : null}
           <dl className="passport-metrics">
             <div>
               <dt>Countries explored</dt>
@@ -151,8 +109,8 @@ export function DevicePassport() {
             {snapshot.nextGoal}
           </p>
           <p>
-            Stamps arrive with Expeditions. Daily challenges arrive in a later
-            sprint.
+            Expedition stamps and Daily challenge history are saved separately
+            on this device. Ranked results appear only after server acceptance.
           </p>
           <details>
             <summary>Quiz mastery</summary>

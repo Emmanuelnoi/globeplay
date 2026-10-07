@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { dailyMetadataScope } from "../daily/progress-backup";
+import type { DailyMetadata } from "../daily/progress-repository";
 import {
   expeditionMetadataScope,
   type ExpeditionMetadata,
@@ -42,6 +44,7 @@ export interface RestorePreview {
   ownership: RestoreCount;
   excludedAccountEntries: number;
   expeditions: RestoreCount;
+  daily: RestoreCount;
 }
 const emptyRows = (): Rows => ({
   sessions: [],
@@ -141,7 +144,17 @@ function ownershipFromMetadata(
   const owners = new Map<string, string>();
   let excludedAccountEntries = 0;
   const expeditions: ExpeditionMetadata[] = [];
+  const daily: DailyMetadata[] = [];
   for (const entry of entries) {
+    const dailyScope = dailyMetadataScope(entry.value);
+    if (dailyScope) {
+      const row = entry.value as DailyMetadata;
+      if (entry.key !== row.id || daily.some((value) => value.id === row.id))
+        throw new Error("Duplicate or mismatched daily metadata");
+      if (dailyScope === "account") excludedAccountEntries++;
+      else daily.push(row);
+      continue;
+    }
     const scope = expeditionMetadataScope(entry.value);
     if (scope) {
       const row = entry.value as ExpeditionMetadata;
@@ -177,7 +190,7 @@ function ownershipFromMetadata(
     )
       excludedAccountEntries++;
   }
-  return { ownership, excludedAccountEntries, expeditions };
+  return { ownership, excludedAccountEntries, expeditions, daily };
 }
 function parseBackup(text: string) {
   if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES)
@@ -294,16 +307,17 @@ function fingerprint(
   rows: Rows,
   ownership: GuestOwnershipMarker[],
   expeditions: ExpeditionMetadata[],
+  daily: DailyMetadata[],
 ) {
-  return encodeStoredValue({ rows, ownership, expeditions });
+  return encodeStoredValue({ rows, ownership, expeditions, daily });
 }
-function mergeExpeditions(
-  current: ExpeditionMetadata[],
-  incoming: ExpeditionMetadata[],
+function mergeMetadata<T extends ExpeditionMetadata | DailyMetadata>(
+  current: T[],
+  incoming: T[],
 ) {
   const byId = new Map(current.map((value) => [value.id, value]));
   const counts: RestoreCount = { added: 0, duplicates: 0, conflicts: 0 };
-  const additions: ExpeditionMetadata[] = [];
+  const additions: T[] = [];
   for (const value of incoming) {
     const previous = byId.get(value.id);
     if (!previous) {
@@ -460,7 +474,12 @@ export async function previewLocalRestore(
       );
   }
   return {
-    fingerprint: fingerprint(current, account.ownership, account.expeditions),
+    fingerprint: fingerprint(
+      current,
+      account.ownership,
+      account.expeditions,
+      account.daily,
+    ),
     counts: merge(current, source.rows).counts,
     retained: source.retained,
     ownership: mergeOwnership(
@@ -470,8 +489,8 @@ export async function previewLocalRestore(
       source.rows,
     ).counts,
     excludedAccountEntries: source.excludedAccountEntries,
-    expeditions: mergeExpeditions(account.expeditions, source.expeditions)
-      .counts,
+    expeditions: mergeMetadata(account.expeditions, source.expeditions).counts,
+    daily: mergeMetadata(account.daily, source.daily).counts,
   };
 }
 /** One transaction for all supported progress and eligible queue additions. */
@@ -499,8 +518,12 @@ export async function restoreLocalProgress(
         entitySchemas[store].parse(value),
       );
     if (
-      fingerprint(current, account.ownership, account.expeditions) !==
-      expectedFingerprint
+      fingerprint(
+        current,
+        account.ownership,
+        account.expeditions,
+        account.daily,
+      ) !== expectedFingerprint
     )
       throw new Error(
         "Progress changed since preview. Preview the backup again.",
@@ -519,11 +542,11 @@ export async function restoreLocalProgress(
         await tx.objectStore(store).add(record);
     for (const marker of ownership.additions)
       await tx.objectStore("metadata").add(marker);
-    const expeditions = mergeExpeditions(
-      account.expeditions,
-      source.expeditions,
-    );
+    const expeditions = mergeMetadata(account.expeditions, source.expeditions);
     for (const record of expeditions.additions)
+      await tx.objectStore("metadata").add(record);
+    const daily = mergeMetadata(account.daily, source.daily);
+    for (const record of daily.additions)
       await tx.objectStore("metadata").add(record);
     await tx.done;
     return result.counts;

@@ -64,6 +64,45 @@ function ControlledTask({ task }: { task: ExpeditionTask }) {
   return <TaskControls task={task} answer={answer} onChange={setAnswer} />;
 }
 
+it("disables a busy preview without inventing a prerequisite warning", () => {
+  const onStart = vi.fn();
+  const view = render(
+    <ExpeditionPreview
+      pack={pack}
+      savedStops={0}
+      mismatch={false}
+      locked={false}
+      disabled
+      onStart={onStart}
+      onBack={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole("button", { name: "Start expedition" }),
+  ).toBeDisabled();
+  expect(
+    screen.queryByText(/Complete the prerequisite/),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Start expedition" }));
+  expect(onStart).not.toHaveBeenCalled();
+  view.rerender(
+    <ExpeditionPreview
+      pack={{ ...pack, prerequisiteIds: ["required-journey"] }}
+      savedStops={0}
+      mismatch={false}
+      locked
+      onStart={onStart}
+      onBack={vi.fn()}
+    />,
+  );
+  expect(screen.getByText(/Complete the prerequisite/)).toHaveTextContent(
+    "required-journey",
+  );
+  expect(
+    screen.getByRole("button", { name: "Start expedition" }),
+  ).toBeDisabled();
+});
+
 describe("expedition accessible task controls", () => {
   it("offers search as a canvas-independent country answer and does not auto-submit", () => {
     const submitted = vi.fn();

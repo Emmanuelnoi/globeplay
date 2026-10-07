@@ -446,8 +446,9 @@ function ProgressContent({
                   </ul>
                 </details>
                 <p>
-                  Stamps arrive with Expeditions. Daily challenges arrive in a
-                  later sprint.
+                  Expedition stamps and Daily challenge history stay in their
+                  owner-separated device records. They are not legacy account
+                  totals.
                 </p>
               </>
             ) : (

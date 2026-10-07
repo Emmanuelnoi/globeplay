@@ -199,3 +199,32 @@ it("never intercepts auth or API navigations, even when offline", async () => {
   expect(test.fetch).not.toHaveBeenCalled();
   expect(test.stores.size).toBe(0);
 });
+
+it("keeps worker bootstrap request identity instead of propagating a bare cached URL", async () => {
+  for (const destination of ["worker", "sharedworker"]) {
+    const test = harness();
+    await test.event("install");
+    const cached = new Response("self.bootstrap = location.hash", {
+      headers: { "content-type": "text/javascript" },
+    });
+    Object.defineProperty(cached, "url", {
+      value: "https://globe.test/_next/static/chunk.js",
+    });
+    test.stores
+      .get("globeplay-offline-core-new")!
+      .set("/_next/static/chunk.js", cached);
+    const response = (await test.event("fetch", {
+      request: {
+        url: "https://globe.test/_next/static/chunk.js",
+        method: "GET",
+        mode: "same-origin",
+        destination,
+        headers: new Headers(),
+      },
+    })) as Response;
+    expect(response.url).toBe("");
+    expect(await response.text()).toBe("self.bootstrap = location.hash");
+    expect(response.headers.get("content-type")).toBe("text/javascript");
+    expect(test.fetch).toHaveBeenCalledTimes(4);
+  }
+});

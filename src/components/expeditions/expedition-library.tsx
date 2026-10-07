@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
 import { ExpeditionSources } from "./expedition-runner";
+import { DailyEntry } from "@/components/daily/daily-entry";
 
 export type LibraryEntry = {
   id: string;
@@ -118,6 +119,7 @@ export function ExpeditionLibrary({
     <div className="expedition-library">
       <h3>Choose a connected journey</h3>
       <p>Learn relationships between places. No account or timer required.</p>
+      <DailyEntry />
       <div className="expedition-filters">
         <label>
           Topic
@@ -206,6 +208,7 @@ export function ExpeditionPreview({
   savedStops,
   mismatch,
   locked,
+  disabled = false,
   onStart,
   onBack,
 }: {
@@ -213,6 +216,7 @@ export function ExpeditionPreview({
   savedStops: number;
   mismatch: boolean;
   locked: boolean;
+  disabled?: boolean;
   onStart: () => void;
   onBack: () => void;
 }) {
@@ -261,7 +265,7 @@ export function ExpeditionPreview({
         </p>
       ) : null}
       <ExpeditionSources pack={pack} />
-      <Button variant="primary" disabled={locked} onClick={onStart}>
+      <Button variant="primary" disabled={locked || disabled} onClick={onStart}>
         {mismatch
           ? "Restart updated version"
           : savedStops && savedStops < pack.stops.length
