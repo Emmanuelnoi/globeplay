@@ -76,7 +76,9 @@ test("unconfigured accounts preserve the globe and restore focus when closed", a
 
 test("protected account updates reject cross-origin and unavailable-auth requests", async ({
   request,
+  baseURL,
 }) => {
+  const origin = new URL(baseURL ?? "http://127.0.0.1:3100").origin;
   const body = { expectedUserId: "user-a", value: "Valid name" };
   const denied = await request.post("/auth/profile", {
     headers: { origin: "https://attacker.test" },
@@ -84,7 +86,7 @@ test("protected account updates reject cross-origin and unavailable-auth request
   });
   expect(denied.status()).toBe(403);
   const disabled = await request.post("/auth/profile", {
-    headers: { origin: "http://127.0.0.1:3100" },
+    headers: { origin },
     data: body,
   });
   expect(disabled.status()).toBe(503);
