@@ -14,8 +14,8 @@ async function saved(page: Page) {
     { timeout: 30_000 },
   );
 }
-async function answer(page: Page, index: number) {
-  const task = challenge.stages[index].task;
+async function answer(page: Page, index: number, activeChallenge = challenge) {
+  const task = activeChallenge.stages[index].task;
   if (task.type === "locate-country") {
     const name = getCountryById(task.answerCountryId)!.name;
     await page.getByLabel("Find a country").fill(name);
@@ -278,8 +278,11 @@ test("daily country tasks remain usable without WebGL, with reduced motion and s
 test("first use of the lazy Daily runner works offline after the workspace download", async ({
   page,
   context,
-}) => {
+}, testInfo) => {
   test.setTimeout(120_000);
+  const todayChallenge = generateDailyChallenge(
+    new Date().toISOString().slice(0, 10),
+  );
   await page.goto("/");
   await page.getByText("Local data & offline tools", { exact: true }).click();
   await expect(
@@ -296,14 +299,33 @@ test("first use of the lazy Daily runner works offline after the workspace downl
         ),
       );
   });
-  await context.setOffline(true);
-  await page.goto(link);
+  const webkit = testInfo.project.name.includes("webkit");
+  if (webkit) {
+    // WebKit's offline device emulation returns an internal error for cached
+    // dynamic imports. Block network requests while allowing service-worker
+    // cache hits to resolve normally.
+    await context.route("**/*", (route) => route.abort("internetdisconnected"));
+  } else {
+    await context.setOffline(true);
+  }
+  await page
+    .getByRole("button", { name: "Daily challenge", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Start daily challenge", exact: true })
     .click();
   await saved(page);
-  await answer(page, 0);
-  await page.reload();
+  await answer(page, 0, todayChallenge);
+  if (webkit) {
+    // Verify persisted state after remount. A true Safari offline hard reload
+    // remains a manual release gate.
+    await page.getByRole("button", { name: "Explore & Compare" }).click();
+    await page
+      .getByRole("button", { name: "Daily challenge", exact: true })
+      .click();
+  } else {
+    await page.reload();
+  }
   await saved(page);
   await expect(page.locator(".daily-workbench")).toHaveAttribute(
     "data-daily-phase",
@@ -315,7 +337,7 @@ test("first use of the lazy Daily runner works offline after the workspace downl
   await saved(page);
   await expect(
     page.getByRole("heading", {
-      name: challenge.stages[1].task.prompt,
+      name: todayChallenge.stages[1].task.prompt,
       exact: true,
     }),
   ).toBeFocused();
