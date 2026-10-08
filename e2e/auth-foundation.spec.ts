@@ -77,7 +77,6 @@ test("unconfigured accounts preserve the globe and restore focus when closed", a
   await expect(globe).toBeVisible();
 });
 
-
 test("protected account updates reject cross-origin and unavailable-auth requests", async ({
   request,
   baseURL,
