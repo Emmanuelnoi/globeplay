@@ -36,7 +36,7 @@ test("callback failure redirect is private and never forwards the code", async (
   expect(response.headers()["referrer-policy"]).toBe("no-referrer");
 });
 
-test("account controls preserve the globe and restore focus when closed", async ({
+test("unconfigured accounts preserve the globe and restore focus when closed", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
@@ -77,9 +77,12 @@ test("account controls preserve the globe and restore focus when closed", async 
   await expect(globe).toBeVisible();
 });
 
-test("protected account updates reject cross-origin and unauthenticated requests", async ({
+
+test("protected account updates reject cross-origin and unavailable-auth requests", async ({
   request,
+  baseURL,
 }) => {
+  const origin = new URL(baseURL ?? "http://127.0.0.1:3100").origin;
   const body = { expectedUserId: "user-a", value: "Valid name" };
   const denied = await request.post("/auth/profile", {
     headers: { origin: "https://attacker.test" },
