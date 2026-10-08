@@ -1,4 +1,4 @@
-/** Migration contract, hand-authored until approved schema is applied and generated. */
+/** Superseded receipt-ledger proposal contract; not the live shared database schema. */
 export type Json =
   | null
   | boolean

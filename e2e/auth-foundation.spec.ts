@@ -36,7 +36,7 @@ test("callback failure redirect is private and never forwards the code", async (
   expect(response.headers()["referrer-policy"]).toBe("no-referrer");
 });
 
-test("unconfigured accounts preserve the globe and restore focus when closed", async ({
+test("account controls preserve the globe and restore focus when closed", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
@@ -95,4 +95,14 @@ test("protected account updates reject cross-origin and unavailable-auth request
   // Configured projects require a verified user; optional CI auth is disabled.
   expect([401, 503]).toContain(disabled.status());
   expect(disabled.headers()["cache-control"]).toContain("no-store");
+});
+test("shared progress cannot be read anonymously or assigned a caller-selected owner", async ({
+  request,
+}) => {
+  const response = await request.get("/auth/progress");
+  expect([401, 503]).toContain(response.status());
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+  const overridden = await request.get("/auth/progress?owner=someone-else");
+  expect(overridden.status()).toBe(400);
 });
