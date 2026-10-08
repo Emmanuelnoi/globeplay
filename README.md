@@ -96,6 +96,8 @@ The picking benchmark and decision are documented in
 
 ## Authentication foundation (Sprint 6, in progress)
 
-Optional Supabase SSR clients and a guarded PKCE callback are implemented;
-account controls and cloud progress sync are not enabled yet. See
-[auth setup and security boundaries](./docs/testing/AUTH_FOUNDATION.md).
+Optional Supabase SSR auth and account controls support sign-in, sign-up,
+Google handoff, password recovery and browser-scoped sign-out. Device Passport
+summarizes committed local progress. Accounts require development configuration;
+cloud progress sync is not connected. See
+[setup and remaining security gates](./docs/testing/ACCOUNTS_PASSPORT.md).

@@ -148,3 +148,15 @@ it("handles unavailable configuration and expired/failed exchanges safely", asyn
     ).headers.get("location"),
   ).toBe("https://globe.test/auth/error");
 });
+
+it("only routes recovery intent to the fixed password page after successful PKCE exchange", async () => {
+  const response = await GET(
+    new NextRequest(
+      "https://globe.test/auth/callback?code=test&intent=recovery&next=https://attacker.test",
+    ),
+  );
+  expect(response.headers.get("location")).toBe(
+    "https://globe.test/auth/password",
+  );
+  expect(mocks.exchange).toHaveBeenCalledExactlyOnceWith("test");
+});

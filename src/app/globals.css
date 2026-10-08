@@ -418,6 +418,143 @@ a {
   width: calc(100% - 18px);
 }
 
+.account-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.account-dialog .dialog-title {
+  font-size: 24px;
+  line-height: 1.25;
+  padding-right: 32px;
+}
+.account-view-options {
+  margin-block: 16px;
+}
+.account-view-options button {
+  flex: 1;
+}
+.account-panel {
+  display: grid;
+  gap: 16px;
+  margin-block: 24px;
+}
+.account-panel form {
+  display: grid;
+  gap: 12px;
+  max-width: 440px;
+}
+.account-panel label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.account-panel input {
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  padding: 8px 12px;
+  color: var(--foreground);
+}
+.account-panel p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.account-panel h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.account-email {
+  overflow-wrap: anywhere;
+}
+.account-local-note {
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.account-form-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.account-form-options button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  color: var(--muted);
+}
+.account-form-options button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--foreground);
+  background: var(--accent-soft);
+}
+.account-error {
+  color: var(--danger);
+}
+.account-feedback {
+  color: var(--foreground);
+}
+
+.device-passport {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.device-passport h3,
+.device-passport p {
+  margin: 0;
+}
+.device-passport p,
+.passport-list {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.device-passport > p {
+  color: var(--muted);
+}
+.passport-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 4px 0;
+}
+.passport-metrics dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.passport-metrics dd {
+  margin: 4px 0 0;
+  font: 20px var(--font-mono);
+}
+.device-passport summary {
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--accent);
+  padding-block: 12px;
+}
+.passport-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.passport-list li {
+  display: grid;
+  gap: 4px;
+}
+.passport-list span {
+  color: var(--muted);
+}
+
 .workspace-content {
   grid-column: 2;
   min-width: 0;

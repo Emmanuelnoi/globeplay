@@ -325,7 +325,7 @@ test("keeps four primary modes and Account reachable at 320px", async ({
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Your progress stays yours." }),
+    page.getByRole("heading", { name: "Account & Passport" }),
   ).toBeVisible();
 });
 

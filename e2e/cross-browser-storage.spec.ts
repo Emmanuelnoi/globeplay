@@ -37,6 +37,10 @@ test("device saving and offline-in-tab exploration work across browser engines",
   await expect(
     page.getByRole("status", { name: "Local progress" }),
   ).not.toContainText("queued");
+  await expect(page.locator("[data-save-status]")).toHaveAttribute(
+    "data-queued-count",
+    "1",
+  );
   await page.reload();
   await expect(page.locator("[data-save-status]")).toHaveAttribute(
     "data-queued-count",

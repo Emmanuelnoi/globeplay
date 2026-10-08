@@ -143,7 +143,7 @@ No all-caps headings except short coordinate/debug labels. Never use emoji as a 
 - Panel padding: 16px compact, 24px standard.
 - Panel gap: 12px.
 - Maximum readable form width: 440px.
-- Desktop side rail: 72px collapsed, 240px expanded.
+- Desktop side rail: fixed 72px with labelled hover/focus tooltips. It never expands over globe or dock controls.
 - Desktop stage header: exactly 56px, with title and orbital label sharing one horizontal line. No second title row.
 - Narrow stage header: 52px. Below 440px hide the coordinate eyebrow and visual status copy before truncating the full `World workspace` title; expose Account as a 44px header action.
 - Desktop bottom workbench: non-overlay, full available width, 16px vertical padding. Non-Explore modes retain the compact 148px strip. Explore contains only search and inline comparison, never the selected-country facts. Bound expanded height to 40dvh (maximum 360px) and scroll internally. Selected-country facts appear in one compact expandable side card within the globe field, not a modal. Tablet/mobile retain bounded dock/table overflow and a constrained facts card within the stage, clear of globe controls. On short landscapes preserve at least 45% of viewport height for the globe by tightening the dock cap.
@@ -198,7 +198,7 @@ Breakpoints describe layout changes, not device brands:
 
 - `< 640px`: bottom navigation; workbench is a bottom sheet; auth/profile inside an account sheet; globe controls align above the sheet; tables scroll horizontally.
 - `640–1023px`: compact rail; bottom workbench up to 720px; two-column content only where each column remains at least 280px.
-- `>= 1024px`: expandable left rail, floating account control, bottom workbench up to 1180px.
+- `>= 1024px`: compact left rail with tooltips, floating account control, bottom workbench up to 1180px.
 - `>= 1440px`: globe remains centered in the free viewport, not the whole screen; panel line lengths and widths remain capped.
 
 Landscape mobile must preserve at least 45% of viewport height for the globe. If a panel needs more room, its content scrolls internally.

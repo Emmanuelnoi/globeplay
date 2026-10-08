@@ -35,3 +35,60 @@ test("callback failure redirect is private and never forwards the code", async (
   expect(response.headers()["cache-control"]).toContain("no-store");
   expect(response.headers()["referrer-policy"]).toBe("no-referrer");
 });
+
+test("unconfigured accounts preserve the globe and restore focus when closed", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+  await page
+    .getByRole("combobox", { name: "Country or capital" })
+    .fill("France");
+  await page
+    .getByRole("combobox", { name: "Country or capital" })
+    .press("Enter");
+  await expect(
+    page.getByRole("status", { name: "Local progress" }),
+  ).toContainText("1 explored");
+  const globe = page.getByRole("group", { name: "Globe exploration" });
+  const account = page
+    .getByRole("button", { name: "Account", exact: true })
+    .filter({ visible: true })
+    .first();
+  await account.click();
+  const dialog = page.getByRole("dialog");
+  // Account controls are a cold, on-demand chunk alongside WebGL startup.
+  await expect(dialog.getByText(/Accounts aren’t configured/)).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(dialog.getByText(/Cloud sync is not connected/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Passport", exact: true }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "Device Passport" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText("Countries explored").locator(".."),
+  ).toContainText("1/239");
+  await page.screenshot({ path: testInfo.outputPath("device-passport.png") });
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await expect(account).toBeFocused();
+  await expect(globe).toBeVisible();
+});
+
+test("protected account updates reject cross-origin and unavailable-auth requests", async ({
+  request,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL ?? "http://127.0.0.1:3100").origin;
+  const body = { expectedUserId: "user-a", value: "Valid name" };
+  const denied = await request.post("/auth/profile", {
+    headers: { origin: "https://attacker.test" },
+    data: body,
+  });
+  expect(denied.status()).toBe(403);
+  const disabled = await request.post("/auth/profile", {
+    headers: { origin },
+    data: body,
+  });
+  expect(disabled.status()).toBe(503);
+  expect(disabled.headers()["cache-control"]).toContain("no-store");
+});
