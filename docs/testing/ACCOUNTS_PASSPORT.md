@@ -7,8 +7,11 @@
 
 ## Remaining Sprint 6 gates
 
+An additive migration proposal, account-scoped repository and tested merge functions are now covered in [cloud progress](./CLOUD_PROGRESS.md). Live migrations/generated types, adoption/retry integration, two-user RLS tests, new achievement awards and approved account export/deletion policy are not complete. Expedition stamps and daily history require their later sprint contracts. Do not mark Sprint 6 complete or enable cloud progress writes on the strength of mocked auth tests.
+
+Live verification needs a hosted development Supabase project, callback allowlisting, email confirmation/recovery setup and Google provider configuration. The current configuration accepts hosted HTTPS endpoints only; without credentials, account actions remain unavailable. The configured provider accepts the public key and enables email auth; Google is disabled. This connectivity check does not verify a signed-in session. No remote schema has been provisioned or modified.
 Cloud migrations/generated types, scoped repositories, merge/adoption/retry, two-user RLS tests, new achievement awards and approved account export/deletion policy are not complete. Expedition stamps and daily history require their later sprint contracts. Do not mark Sprint 6 complete or enable cloud progress writes on the strength of mocked auth tests.
 
-Live verification needs a hosted development Supabase project, callback allowlisting, email confirmation/recovery setup and Google provider configuration. The current configuration accepts hosted HTTPS endpoints only. This checkout has no `.env.local`; account actions remain unavailable by default. No project or production schema has been provisioned or modified.
+Live verification needs a hosted development Supabase project, callback allowlisting, email confirmation/recovery setup and Google provider configuration. This checkout has no `.env.local`; account actions remain unavailable by default. No remote schema has been provisioned or modified.
 
 References: [Supabase SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [password recovery](https://supabase.com/docs/reference/javascript/auth-resetpasswordforemail).
