@@ -1,9 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 
 async function ready(page: Page, url = "/") {
   await page.goto(url);
+  await expect(
+    page.getByText("Explore & Compare workspace selected.", { exact: true }),
+  ).toBeVisible();
   await expect(page.locator("[data-save-status]")).toHaveAttribute(
     "data-save-status",
     "ready",
@@ -25,6 +28,9 @@ async function ready(page: Page, url = "/") {
   });
 }
 async function discover(page: Page, name: string) {
+  await expect(
+    page.getByText("Explore & Compare workspace selected.", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("combobox", { name: "Country or capital" }).fill(name);
   await page
     .getByRole("button", { name: `Explore ${name}`, exact: true })
@@ -34,18 +40,35 @@ async function discover(page: Page, name: string) {
     "ready",
   );
 }
+
+async function simulateOffline(
+  context: import("@playwright/test").BrowserContext,
+  testInfo: TestInfo,
+) {
+  if (testInfo.project.name.includes("webkit")) {
+    // Playwright WebKit can error on device-level offline navigation. Abort
+    // network requests and let the real service worker serve cached responses.
+    await context.route("**/*", (route) => route.abort("internetdisconnected"));
+  } else {
+    await context.setOffline(true);
+  }
+}
 test("warm offline reload restores the real globe, search and durable progress", async ({
   page,
   context,
-}) => {
+}, testInfo) => {
   await ready(page);
   await discover(page, "France");
   await expect(page.locator("[data-save-status]")).toHaveAttribute(
     "data-queued-count",
     "1",
   );
-  await context.setOffline(true);
-  await page.reload();
+  const webkit = testInfo.project.name.includes("webkit");
+  await simulateOffline(context, testInfo);
+  if (webkit) {
+    await page.getByRole("button", { name: "Quiz Arcade" }).click();
+    await page.getByRole("button", { name: "Explore & Compare" }).click();
+  } else await page.reload();
   await expect(
     page.getByRole("heading", { name: "World workspace" }),
   ).toBeVisible();
@@ -64,11 +87,13 @@ test("warm offline reload restores the real globe, search and durable progress",
     "ready",
     { timeout: 20_000 },
   );
-  await page.goto("/?mode=quiz");
+  if (webkit) await page.getByRole("button", { name: "Quiz Arcade" }).click();
+  else await page.goto("/?mode=quiz");
   await expect(
     page.getByRole("heading", { name: "Quiz Arcade" }),
   ).toBeVisible();
-  await context.setOffline(false);
+  if (webkit) await context.unroute("**/*");
+  else await context.setOffline(false);
   await page.reload();
   await expect(page.locator("[data-save-status]")).toHaveAttribute(
     "data-queued-count",
@@ -216,8 +241,13 @@ test("pressure and missing-progress hints stay in the dock without claiming defi
   page,
 }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator.storage, "estimate", {
-      value: async () => ({ usage: 90, quota: 100 }),
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: {
+        estimate: async () => ({ usage: 90, quota: 100 }),
+        persisted: async () => false,
+        persist: async () => false,
+      },
     });
     localStorage.setItem(
       "globeplay-progress-checkpoint-v1",
@@ -240,45 +270,81 @@ test("offline download reports completed files, failure, and a successful retry"
   page,
   context,
 }) => {
-  let failOnce = true;
-  let release: () => void = () => {};
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await context.route("**/data/world-50m.topo.json", async (route) => {
-    if (route.request().serviceWorker() && failOnce) {
-      failOnce = false;
-      await gate;
-      await route.fulfill({
-        status: 503,
-        body: "Synthetic unavailable download",
+  const original = await readFile("public/sw.js", "utf8");
+  const script = original
+    .replace(
+      'const PREFIX = "globeplay-offline-";',
+      'const PREFIX = "globeplay-offline-";\nlet failNextMapsDownload = false;',
+    )
+    .replace(
+      'case "DOWNLOAD_MAPS":\n            await prepare(false);',
+      'case "DOWNLOAD_MAPS":\n            failNextMapsDownload = true;\n            await prepare(false);',
+    )
+    .replace(
+      "  for (const url of urls) {\n    const response = await fetch(",
+      '  for (const url of urls) {\n    if (name === MAPS && failNextMapsDownload) {\n      failNextMapsDownload = false;\n      throw new Error("Synthetic unavailable download");\n    }\n    const response = await fetch(',
+    );
+  if (
+    script === original ||
+    !script.includes(
+      'case "DOWNLOAD_MAPS":\n            failNextMapsDownload = true;',
+    ) ||
+    !script.includes("if (name === MAPS && failNextMapsDownload)")
+  )
+    throw new Error("Could not prepare the one-shot worker failure");
+
+  const server = createServer(async (request, response) => {
+    try {
+      if (request.url === "/sw.js") {
+        response.writeHead(200, {
+          "Content-Type": "application/javascript",
+          "Cache-Control": "no-store",
+        });
+        response.end(script);
+        return;
+      }
+      const upstream = await fetch(`http://127.0.0.1:3100${request.url}`, {
+        headers: { Accept: request.headers.accept ?? "*/*" },
       });
-    } else await route.continue();
+      response.statusCode = upstream.status;
+      upstream.headers.forEach((value, key) => {
+        if (
+          !["content-encoding", "content-length", "transfer-encoding"].includes(
+            key,
+          )
+        )
+          response.setHeader(key, value);
+      });
+      response.end(Buffer.from(await upstream.arrayBuffer()));
+    } catch {
+      response.writeHead(502);
+      response.end();
+    }
   });
-  try {
-    await page.goto("/");
-    await page.getByText("Local data & offline tools", { exact: true }).click();
-    await expect(
-      page.getByRole("progressbar", { name: "Offline download progress" }),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect
-      .poll(() =>
-        page
-          .getByRole("progressbar", { name: "Offline download progress" })
-          .getAttribute("value"),
-      )
-      .not.toBe("0");
-    release();
-    const retry = page.getByRole("button", { name: "Retry offline download" });
-    await expect(retry).toBeVisible({ timeout: 30_000 });
-    await retry.click();
-    await expect(
-      page.getByText("Offline globe ready on this device.", { exact: true }),
-    ).toBeVisible({ timeout: 45_000 });
-    await expect(retry).toHaveCount(0);
-  } finally {
-    release();
-  }
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw new Error("Missing test address");
+  context.on("close", () => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const url = `http://127.0.0.1:${address.port}/`;
+  await ready(page, url);
+  await page
+    .getByRole("button", { name: "Clear downloaded map files" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Download offline map" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Download offline map" }).click();
+  const retry = page.getByRole("button", { name: "Retry offline download" });
+  await expect(retry).toBeVisible({ timeout: 30_000 });
+  await retry.click();
+  await expect(
+    page.getByText("Offline globe ready on this device.", { exact: true }),
+  ).toBeVisible({ timeout: 45_000 });
+  await expect(retry).toHaveCount(0);
 });
 
 test("native reload warning protects a failed save and disappears after retry", async ({

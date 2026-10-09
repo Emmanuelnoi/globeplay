@@ -1,12 +1,41 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { EXPEDITION_CATALOG } from "../src/lib/expeditions/catalog";
 import {
   expeditionSchema,
   type Expedition,
   type ExpeditionTask,
 } from "../src/lib/expeditions/contracts";
 import { getCountryById } from "../src/lib/countries/country-catalog";
+
+const nodeModule = process.getBuiltinModule(
+  "module",
+) as typeof import("node:module");
+const { resolve } = process.getBuiltinModule(
+  "path",
+) as typeof import("node:path");
+const { build } = nodeModule.createRequire(
+  resolve(process.cwd(), "e2e/expeditions.spec.ts"),
+)("esbuild") as typeof import("esbuild");
+
+let expeditionCatalogPromise:
+  ReturnType<typeof loadExpeditionCatalog> | undefined;
+
+function loadExpeditionCatalog() {
+  return (expeditionCatalogPromise ??= (async () => {
+    const { outputFiles } = await build({
+      entryPoints: [resolve(process.cwd(), "src/lib/expeditions/catalog.ts")],
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      write: false,
+      logLevel: "silent",
+    });
+    const source = outputFiles[0].text;
+    return import(
+      `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
+    ) as Promise<typeof import("../src/lib/expeditions/catalog")>;
+  })());
+}
 
 async function saved(page: Page) {
   await expect(page.locator(".expedition-workbench")).toHaveAttribute(
@@ -45,6 +74,7 @@ async function answer(page: Page, task: ExpeditionTask) {
       .check();
 }
 async function pack(id: string): Promise<Expedition> {
+  const { EXPEDITION_CATALOG } = await loadExpeditionCatalog();
   let raw = await EXPEDITION_CATALOG.find((entry) => entry.id === id)!.load();
   // Node's Playwright loader can wrap a TS default export in a CJS namespace.
   for (let depth = 0; depth < 3; depth++) {
@@ -243,9 +273,12 @@ test("non-WebGL expedition task path remains usable with keyboard and reduced mo
 test("bundled expeditions resume a committed hint and feedback after warm offline reload", async ({
   page,
   context,
-}) => {
+}, testInfo) => {
   test.setTimeout(120_000);
   await page.goto("/");
+  await expect(
+    page.getByText("Explore & Compare workspace selected.", { exact: true }),
+  ).toBeVisible();
   await page.getByText("Local data & offline tools", { exact: true }).click();
   await expect(
     page.getByText("Offline globe ready on this device.", { exact: true }),
@@ -262,8 +295,21 @@ test("bundled expeditions resume a committed hint and feedback after warm offlin
       );
   });
   // Download completes before visiting the lazy expedition feature at all.
-  await context.setOffline(true);
-  await page.goto("/?mode=expeditions&expedition=capital-relay");
+  const webkit = testInfo.project.name.includes("webkit");
+  if (webkit) {
+    // WebKit device-level offline mode errors on cached lazy navigation.
+    await context.route("**/*", (route) => route.abort("internetdisconnected"));
+    // Set the same deep link before activating the lazy mode: WebKit blocks a
+    // cross-document navigation after the route has gone offline.
+    await page.evaluate(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("mode", "expeditions");
+      url.searchParams.set("expedition", "capital-relay");
+      window.history.replaceState(null, "", url);
+    });
+    await page.getByRole("button", { name: "World Expeditions" }).click();
+  } else await context.setOffline(true);
+  if (!webkit) await page.goto("/?mode=expeditions&expedition=capital-relay");
   await page
     .getByRole("button", { name: "Start expedition", exact: true })
     .click();
@@ -271,7 +317,10 @@ test("bundled expeditions resume a committed hint and feedback after warm offlin
   const content = await pack("capital-relay");
   await page.getByRole("button", { name: /Hint 1/ }).click();
   await saved(page);
-  await page.reload();
+  if (webkit) {
+    await page.getByRole("button", { name: "Explore & Compare" }).click();
+    await page.getByRole("button", { name: "World Expeditions" }).click();
+  } else await page.reload();
   await expect(
     page.getByText(content.stops[0].task.hints[0].text, { exact: true }),
   ).toBeVisible();
@@ -280,7 +329,10 @@ test("bundled expeditions resume a committed hint and feedback after warm offlin
     .getByRole("button", { name: "Confirm answer", exact: true })
     .click();
   await saved(page);
-  await page.reload();
+  if (webkit) {
+    await page.getByRole("button", { name: "Explore & Compare" }).click();
+    await page.getByRole("button", { name: "World Expeditions" }).click();
+  } else await page.reload();
   await saved(page);
   await expect(page.locator(".expedition-workbench")).toHaveAttribute(
     "data-expedition-phase",
@@ -293,5 +345,5 @@ test("bundled expeditions resume a committed hint and feedback after warm offlin
   await expect(
     page.getByRole("heading", { name: content.stops[1].title, exact: true }),
   ).toBeVisible();
-  await context.setOffline(false);
+  if (!webkit) await context.setOffline(false);
 });

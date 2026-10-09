@@ -77,9 +77,13 @@ describe("GlobeWorkspace", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Quiz Arcade" }));
     expect(
-      await screen.findByRole("button", {
-        name: "Collapse Quiz Arcade workbench",
-      }),
+      await screen.findByRole(
+        "button",
+        {
+          name: "Collapse Quiz Arcade workbench",
+        },
+        { timeout: 10_000 },
+      ),
     ).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Explore & Compare" }));

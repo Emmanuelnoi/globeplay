@@ -40,6 +40,9 @@ test("account controls preserve the globe and restore focus when closed", async 
   page,
 }, testInfo) => {
   await page.goto("/");
+  await expect(
+    page.getByText("Explore & Compare workspace selected.", { exact: true }),
+  ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Country or capital" })
     .fill("France");

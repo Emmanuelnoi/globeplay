@@ -197,7 +197,7 @@ test("inline dock preserves the globe in short landscape and keeps collapse reac
     page.getByRole("button", { name: "More", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "View countries in comparison (2/5)" })
+    .getByRole("button", { name: "2/5 in comparison. View countries" })
     .click();
   await expect(
     page.getByRole("region", { name: "Country comparison", exact: true }),
