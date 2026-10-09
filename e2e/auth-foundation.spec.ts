@@ -79,6 +79,56 @@ test("account controls preserve the globe and restore focus when closed", async 
   await expect(globe).toBeVisible();
 });
 
+test("one persistent header Account entry stays visible across viewport sizes and zoom", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const account = page.getByRole("button", { name: "Account", exact: true });
+  const header = page.locator(".stage-heading");
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 768, height: 600 },
+    { width: 1306, height: 856 },
+    { width: 1306, height: 400 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(account).toHaveCount(1);
+    await expect(account).toBeVisible();
+    await expect(header).toHaveCSS(
+      "height",
+      viewport.width <= 720 ? "52px" : "56px",
+    );
+    const box = await account.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBe(44);
+    expect(box!.height).toBe(44);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+    // A visible element covered by another control still fails this check.
+    await account.click({ trial: true });
+  }
+  // CSS zoom exercises enlarged content; narrow viewports above independently
+  // cover browser-zoom's responsive layout behavior.
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "2";
+  });
+  await account.click({ trial: true });
+  const zoomed = await account.boundingBox();
+  expect(zoomed!.x + zoomed!.width).toBeLessThanOrEqual(1306);
+  await account.focus();
+  await account.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(account).toBeFocused();
+  await account.press("Space");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(account).toBeFocused();
+});
+
 test("protected account updates reject cross-origin and unauthenticated requests", async ({
   request,
 }) => {

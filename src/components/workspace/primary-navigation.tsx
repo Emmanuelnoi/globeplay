@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Binoculars,
-  CircleUserRound,
-  Gamepad2,
-  Medal,
-  Route,
-} from "lucide-react";
+import { Binoculars, Gamepad2, Medal, Route } from "lucide-react";
 import Link from "next/link";
 
 import { Icon } from "@/components/ui/icon";
@@ -33,13 +27,11 @@ const modes = [
 interface PrimaryNavigationProps {
   activeMode: WorkspaceMode;
   onModeChange: (mode: WorkspaceMode) => void;
-  onAccountOpen: () => void;
 }
 
 export function PrimaryNavigation({
   activeMode,
   onModeChange,
-  onAccountOpen,
 }: PrimaryNavigationProps) {
   return (
     <TooltipProvider delayDuration={400}>
@@ -88,25 +80,6 @@ export function PrimaryNavigation({
             </Tooltip>
           ))}
         </div>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              className="navigation-item navigation-item--account"
-              onClick={(event) => {
-                event.currentTarget.focus({ preventScroll: true });
-                onAccountOpen();
-              }}
-            >
-              <Icon icon={CircleUserRound} size={20} />
-              <span className="navigation-item__label">Account</span>
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right" className="desktop-tooltip">
-            Account
-          </TooltipContent>
-        </Tooltip>
       </nav>
     </TooltipProvider>
   );

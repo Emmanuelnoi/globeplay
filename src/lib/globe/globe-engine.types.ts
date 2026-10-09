@@ -37,6 +37,18 @@ export interface GlobeEngineController {
   setComparedCountries(countryIds: readonly string[]): void;
   focusCountry(countryId: string): void;
   setCountryInteractionEnabled(enabled: boolean): void;
+  setRoute?(route: GlobeRouteCommand | null): void;
+  skipRouteAnimation?(): void;
+}
+
+export interface GlobeRouteCommand {
+  stops: readonly {
+    id: string;
+    countryId: string;
+    latitude: number;
+    longitude: number;
+  }[];
+  activeIndex: number;
 }
 
 export class WebGLUnavailableError extends Error {

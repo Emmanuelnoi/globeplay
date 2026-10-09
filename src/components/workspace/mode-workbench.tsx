@@ -33,6 +33,21 @@ const QuizWorkbench = dynamic(
   },
 );
 
+const ExpeditionWorkbench = dynamic(
+  () =>
+    import("../expeditions/expedition-workbench").then(
+      (module) => module.ExpeditionWorkbench,
+    ),
+  {
+    loading: () => (
+      <section className="mode-workbench" aria-label="World Expeditions">
+        <h2>World Expeditions</h2>
+        <p role="status">Loading expedition controls…</p>
+      </section>
+    ),
+  },
+);
+
 interface ModeWorkbenchProps {
   mode: WorkspaceMode;
   onAction: (message: string) => void;
@@ -65,6 +80,7 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
   }, [mode]);
 
   if (mode === "quiz") return <QuizWorkbench />;
+  if (mode === "expeditions") return <ExpeditionWorkbench />;
 
   if (mode === "explore")
     return (

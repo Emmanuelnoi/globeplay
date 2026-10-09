@@ -1,0 +1,290 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { EXPEDITION_CATALOG } from "../src/lib/expeditions/catalog";
+import {
+  expeditionSchema,
+  type Expedition,
+  type ExpeditionTask,
+} from "../src/lib/expeditions/contracts";
+import { getCountryById } from "../src/lib/countries/country-catalog";
+
+async function saved(page: Page) {
+  await expect(page.locator(".expedition-workbench")).toHaveAttribute(
+    "data-expedition-save",
+    "saved",
+  );
+}
+async function answer(page: Page, task: ExpeditionTask) {
+  if (task.type === "locate-country") {
+    const name = getCountryById(task.answerCountryId)!.name;
+    await page.getByLabel("Find a country").fill(name);
+    await page.getByRole("button", { name, exact: true }).click();
+  } else if (task.type === "order-places") {
+    const order = task.places.map((place) => place.id);
+    for (let index = 0; index < task.answerOrder.length; index++) {
+      const id = task.answerOrder[index];
+      let current = order.indexOf(id);
+      while (current > index) {
+        const label = task.places.find((place) => place.id === id)!.label;
+        await page
+          .getByRole("button", { name: `Move ${label} up`, exact: true })
+          .click();
+        [order[current], order[current - 1]] = [
+          order[current - 1],
+          order[current],
+        ];
+        current--;
+      }
+    }
+  } else
+    await page
+      .getByRole("radio", {
+        name: task.options.find((option) => option.id === task.answerId)!.label,
+        exact: true,
+      })
+      .check();
+}
+async function pack(id: string): Promise<Expedition> {
+  let raw = await EXPEDITION_CATALOG.find((entry) => entry.id === id)!.load();
+  // Node's Playwright loader can wrap a TS default export in a CJS namespace.
+  for (let depth = 0; depth < 3; depth++) {
+    if (raw && typeof raw === "object" && "default" in raw && !("stops" in raw))
+      raw = (raw as { default: unknown }).default;
+  }
+  return expeditionSchema.parse(raw);
+}
+
+test("expeditions support all five tasks, feedback refresh, stamps and a stable globe", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const visited = new Set<string>();
+  for (const id of [
+    "capital-relay",
+    "climate-lines",
+    "wonders-of-the-world",
+    "border-quest",
+    "time-zone-chase",
+  ]) {
+    const content = await pack(id);
+    await page.goto(`/?mode=expeditions&expedition=${id}`);
+    await page
+      .getByRole("button", { name: "Start expedition", exact: true })
+      .click();
+    await saved(page);
+    await page.screenshot({ path: testInfo.outputPath(`${id}-runner.png`) });
+    const canvas = await page.locator("canvas.globe-canvas").elementHandle();
+    for (let index = 0; index < content.stops.length; index++) {
+      const task = content.stops[index].task;
+      visited.add(task.type);
+      if (index === 0 && id === "capital-relay") {
+        await page.getByRole("button", { name: /Hint 1/ }).click();
+        await saved(page);
+        await page.reload();
+        await expect(
+          page.getByText(task.hints[0].text, { exact: true }),
+        ).toBeVisible();
+      }
+      await answer(page, task);
+      await page
+        .getByRole("button", { name: "Confirm answer", exact: true })
+        .click();
+      await saved(page);
+      await expect(page.locator(".expedition-workbench")).toHaveAttribute(
+        "data-expedition-phase",
+        "feedback",
+      );
+      await expect(
+        page.getByRole("heading", { name: /^Correct ·/ }),
+      ).toBeFocused();
+      if (index === 0 && id === "capital-relay") {
+        await page.reload();
+        await saved(page);
+        await expect(page.locator(".expedition-workbench")).toHaveAttribute(
+          "data-expedition-phase",
+          "feedback",
+        );
+      }
+      await page
+        .getByRole("button", {
+          name:
+            index === content.stops.length - 1
+              ? "See results"
+              : "Continue to next stop",
+          exact: true,
+        })
+        .click();
+      await saved(page);
+    }
+    await expect(
+      page.getByRole("heading", { name: "Expedition complete", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Passport stamp earned and saved on this device."),
+    ).toBeVisible();
+    await page.locator(".expedition-workbench-body").evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await page.screenshot({ path: testInfo.outputPath(`${id}-results.png`) });
+    if (id !== "capital-relay")
+      expect(
+        await page
+          .locator("canvas.globe-canvas")
+          .evaluate((element, initial) => element === initial, canvas),
+      ).toBe(true);
+    expect(
+      await page.locator("canvas.globe-canvas").count(),
+    ).toBeLessThanOrEqual(1);
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(
+      axe.violations.filter(
+        ({ impact }) => impact === "serious" || impact === "critical",
+      ),
+    ).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  expect([...visited].sort()).toEqual([
+    "compare-insight",
+    "locate-country",
+    "multiple-choice",
+    "order-places",
+    "route-clue",
+  ]);
+  expect(errors).toEqual([]);
+  const finalCanvas = await page.locator("canvas.globe-canvas").elementHandle();
+  await page
+    .getByRole("button", { name: "Choose next expedition", exact: true })
+    .click();
+  await page.screenshot({
+    path: testInfo.outputPath("expedition-library.png"),
+  });
+  await page.getByRole("button", { name: "Quiz Arcade", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Quiz Arcade", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "World Expeditions", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "World Expeditions", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page
+      .locator("canvas.globe-canvas")
+      .evaluate((element, initial) => element === initial, finalCanvas),
+  ).toBe(true);
+});
+
+test("non-WebGL expedition task path remains usable with keyboard and reduced motion", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      type: string,
+      ...args: unknown[]
+    ) {
+      if (type.startsWith("webgl")) return null;
+      return Reflect.apply(get, this, [type, ...args]);
+    } as typeof get;
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?mode=expeditions&expedition=capital-relay");
+  await page
+    .getByRole("button", { name: "Start expedition", exact: true })
+    .click();
+  await saved(page);
+  const content = await pack("capital-relay");
+  await answer(page, content.stops[0].task);
+  await page
+    .getByRole("button", { name: "Confirm answer", exact: true })
+    .focus();
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await expect(page.getByRole("heading", { name: /^Correct ·/ })).toBeFocused();
+  await page
+    .getByRole("button", { name: "Continue to next stop", exact: true })
+    .click();
+  await saved(page);
+  await expect(page.locator(".expedition-workbench")).toHaveAttribute(
+    "data-expedition-phase",
+    "answering",
+  );
+  await page
+    .getByRole("button", { name: "Collapse World Expeditions workbench" })
+    .click();
+  await expect(page.locator(".expedition-workbench")).toHaveAttribute(
+    "data-collapsed",
+    "true",
+  );
+  await page
+    .getByRole("button", { name: "Expand World Expeditions workbench" })
+    .click();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("bundled expeditions resume a committed hint and feedback after warm offline reload", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.getByText("Local data & offline tools", { exact: true }).click();
+  await expect(
+    page.getByText("Offline globe ready on this device.", { exact: true }),
+  ).toBeVisible({ timeout: 45_000 });
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller)
+      await new Promise<void>((resolve) =>
+        navigator.serviceWorker.addEventListener(
+          "controllerchange",
+          () => resolve(),
+          { once: true },
+        ),
+      );
+  });
+  // Download completes before visiting the lazy expedition feature at all.
+  await context.setOffline(true);
+  await page.goto("/?mode=expeditions&expedition=capital-relay");
+  await page
+    .getByRole("button", { name: "Start expedition", exact: true })
+    .click();
+  await saved(page);
+  const content = await pack("capital-relay");
+  await page.getByRole("button", { name: /Hint 1/ }).click();
+  await saved(page);
+  await page.reload();
+  await expect(
+    page.getByText(content.stops[0].task.hints[0].text, { exact: true }),
+  ).toBeVisible();
+  await answer(page, content.stops[0].task);
+  await page
+    .getByRole("button", { name: "Confirm answer", exact: true })
+    .click();
+  await saved(page);
+  await page.reload();
+  await saved(page);
+  await expect(page.locator(".expedition-workbench")).toHaveAttribute(
+    "data-expedition-phase",
+    "feedback",
+  );
+  await page
+    .getByRole("button", { name: "Continue to next stop", exact: true })
+    .click();
+  await saved(page);
+  await expect(
+    page.getByRole("heading", { name: content.stops[1].title, exact: true }),
+  ).toBeVisible();
+  await context.setOffline(false);
+});

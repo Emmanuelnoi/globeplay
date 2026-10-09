@@ -16,6 +16,7 @@ import { PrimaryNavigation } from "./primary-navigation";
 import { useComparisonUrl } from "./use-comparison-url";
 import { useLocalProgress } from "./use-local-progress";
 import { AccountPrompt } from "../account/account-prompt";
+import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 
 interface GlobeWorkspaceProps {
   initialMode: WorkspaceMode;
@@ -28,6 +29,26 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   const setAnnouncement = useWorkspaceStore((state) => state.setAnnouncement);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountReturnFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    let protectedUrl = window.location.href;
+    const unsubscribe = useExpeditionRouteStore.subscribe((state, previous) => {
+      if (state.unsaved && !previous.unsaved)
+        protectedUrl = window.location.href;
+    });
+    const preventUnsafeHistory = (event: PopStateEvent) => {
+      if (!useExpeditionRouteStore.getState().unsaved) return;
+      event.stopImmediatePropagation();
+      window.history.replaceState(null, "", protectedUrl);
+      setAnnouncement(
+        "Your expedition checkpoint is not saved. Retry saving before leaving this journey.",
+      );
+    };
+    window.addEventListener("popstate", preventUnsafeHistory, true);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("popstate", preventUnsafeHistory, true);
+    };
+  }, [setAnnouncement]);
   useComparisonUrl();
   useLocalProgress();
 
@@ -39,6 +60,12 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   const handleModeChange = useCallback(
     (mode: WorkspaceMode) => {
       if (mode === activeMode) return;
+      if (useExpeditionRouteStore.getState().unsaved) {
+        setAnnouncement(
+          "Your expedition checkpoint is not saved. Retry saving before changing modes.",
+        );
+        return;
+      }
 
       const url = new URL(window.location.href);
       if (mode === "explore") url.searchParams.delete("mode");
@@ -48,11 +75,17 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
       setActiveMode(mode);
       captureProductEvent({ name: "workspace_mode_changed", mode });
     },
-    [activeMode, setActiveMode],
+    [activeMode, setActiveMode, setAnnouncement],
   );
 
   const handleAccountOpen = useCallback(
     (source: "workspace_header" | "navigation_rail") => {
+      if (useExpeditionRouteStore.getState().unsaved) {
+        setAnnouncement(
+          "Save your expedition checkpoint before opening Account.",
+        );
+        return;
+      }
       accountReturnFocus.current =
         document.activeElement instanceof HTMLElement
           ? document.activeElement
@@ -60,15 +93,11 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
       setAccountOpen(true);
       captureProductEvent({ name: "account_prompt_opened", source });
     },
-    [],
+    [setAnnouncement],
   );
 
   const handleHeaderAccountOpen = useCallback(() => {
     handleAccountOpen("workspace_header");
-  }, [handleAccountOpen]);
-
-  const handleNavigationAccountOpen = useCallback(() => {
-    handleAccountOpen("navigation_rail");
   }, [handleAccountOpen]);
 
   return (
@@ -76,7 +105,6 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
       <PrimaryNavigation
         activeMode={activeMode}
         onModeChange={handleModeChange}
-        onAccountOpen={handleNavigationAccountOpen}
       />
 
       <main id="workspace-content" className="workspace-content" tabIndex={-1}>

@@ -2,6 +2,7 @@ import { useOfflineStore } from "@/stores/offline-store";
 import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { hasUnsavedQuiz, hasActiveQuiz } from "@/stores/quiz-store";
+import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 
 let registration: ServiceWorkerRegistration | undefined;
 let runtimeGeneration = 0;
@@ -112,6 +113,8 @@ export function canApplyUpdate() {
   return (
     !hasUnsavedQuiz() &&
     !hasActiveQuiz() &&
+    !useExpeditionRouteStore.getState().active &&
+    !useExpeditionRouteStore.getState().unsaved &&
     state.status === "ready" &&
     state.unsaved === 0 &&
     Object.keys(usePreferencesStore.getState().dirty).length === 0

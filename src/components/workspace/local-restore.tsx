@@ -90,6 +90,13 @@ export function LocalRestore() {
               ? ` ${preview.excludedAccountEntries} account entries in this older backup will be skipped.`
               : ""}
           </p>
+          <p>
+            Device expedition checkpoints and stamps:{" "}
+            {preview.expeditions?.added ?? 0} to add ·{" "}
+            {preview.expeditions?.duplicates ?? 0} duplicates ·{" "}
+            {preview.expeditions?.conflicts ?? 0} conflicts kept unchanged.
+            Account-owned expedition progress is excluded.
+          </p>
           {preview.ownership.conflicts > 0 ? (
             <p role="alert">
               This backup assigns a quiz differently from this device. Restore
@@ -105,7 +112,9 @@ export function LocalRestore() {
               busy ||
               !canRestore ||
               preview.ownership.conflicts > 0 ||
-              (totals.added === 0 && preview.ownership.added === 0)
+              (totals.added === 0 &&
+                preview.ownership.added === 0 &&
+                (preview.expeditions?.added ?? 0) === 0)
             }
             onClick={async () => {
               setBusy(true);
