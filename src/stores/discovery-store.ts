@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { getCountryById } from "@/lib/countries/country-catalog";
+import { captureGameplayOwner } from "@/lib/sync/gameplay-owner";
 import type {
   DiscoveryIntent,
   DiscoverySource,
@@ -32,6 +33,27 @@ export const useDiscoveryStore = create<{
     }),
   recordDiscovery: (id, source) => {
     if (!getCountryById(id)) return;
+    const account = captureGameplayOwner();
+    if (
+      account &&
+      useDiscoveryStore.getState().records[id] &&
+      typeof window !== "undefined"
+    ) {
+      // A real revisit is a new event, not adoption of the older guest aggregate.
+      window.dispatchEvent(
+        new CustomEvent("globeplay:account-interaction", {
+          detail: {
+            ownerId: account.ownerId,
+            event: {
+              eventId: crypto.randomUUID(),
+              countryId: id,
+              source,
+              occurredAt: new Date().toISOString(),
+            },
+          },
+        }),
+      );
+    }
     set((state) =>
       state.records[id]
         ? state
@@ -42,6 +64,7 @@ export const useDiscoveryStore = create<{
                 countryId: id,
                 source,
                 firstDiscoveredAt: new Date().toISOString(),
+                ...(account ? { accountOwnerId: account.ownerId } : {}),
               },
             },
           },

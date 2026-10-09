@@ -2,6 +2,8 @@ import { getCountryById } from "@/lib/countries/country-catalog";
 import { encodeStoredValue } from "./checksum";
 import type { ProgressConnection } from "./database";
 import type { DiscoveryIntent } from "./discovery-intent";
+import { readProgressPermission } from "@/lib/sync/progress-permission";
+import { z } from "zod";
 import {
   discoverySchema,
   outboxSchema,
@@ -70,7 +72,21 @@ export function createProgressWriter(db: ProgressConnection): ProgressWriter {
         idempotencyKey: `anonymous:${operationId}`,
         payload: candidate,
       });
-      const tx = db.transaction(["discoveries", "outbox"], "readwrite");
+      let permission = false;
+      if (
+        intent.accountOwnerId &&
+        z.uuid().safeParse(intent.accountOwnerId).success
+      ) {
+        try {
+          permission = await readProgressPermission(db, intent.accountOwnerId);
+        } catch {
+          /* Corrupt/future cloud settings never block device exploration. */
+        }
+      }
+      const tx = db.transaction(
+        ["discoveries", "outbox", "metadata"],
+        "readwrite",
+      );
       void tx.done.catch(() => {});
       try {
         const existing = await tx.objectStore("discoveries").get(country.id);
@@ -79,9 +95,44 @@ export function createProgressWriter(db: ProgressConnection): ProgressWriter {
         if (existing === undefined) {
           await tx.objectStore("discoveries").add(record);
           await tx.objectStore("outbox").add(operation);
+          if (permission && intent.accountOwnerId) {
+            // One actual first-discovery interaction, not a historical aggregate.
+            const event = {
+              eventId: operationId,
+              countryId: country.id,
+              source: intent.source,
+              occurredAt: candidate.data.firstDiscoveredAt,
+            };
+            const key = `discovery:${operationId}`;
+            await tx.objectStore("metadata").add({
+              id: `cloud-operation:${intent.accountOwnerId}:${key}`,
+              schemaVersion: 1,
+              kind: "cloud-operation",
+              payload: {
+                schemaVersion: 1,
+                ownerId: intent.accountOwnerId,
+                key,
+                payload: { entity: "discovery", event },
+                attempts: 0,
+                state: "pending",
+                nextAttemptAt: null,
+              },
+            });
+          }
         }
         const queued = await tx.objectStore("outbox").count();
         await tx.done;
+        void import("@/lib/achievements/engine")
+          .then(({ awardDeviceAchievements }) => awardDeviceAchievements(db))
+          .then(() => {
+            if (typeof window !== "undefined")
+              window.dispatchEvent(new Event("globeplay:achievements-changed"));
+          })
+          .catch(() => {
+            /* Canonical discovery already committed; awards can retry. */
+          });
+        if (typeof window !== "undefined")
+          window.dispatchEvent(new Event("globeplay:discovery-saved"));
         return { record, queued };
       } catch (error) {
         try {

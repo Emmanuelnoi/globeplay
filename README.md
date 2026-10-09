@@ -90,14 +90,21 @@ The picking benchmark and decision are documented in
   missed-only practice. The globe stays mounted across modes and questions.
 - IndexedDB journals support paused reload recovery; completion atomically saves
   history, statistics and a stable local outbox operation. Practice does not
-  inflate normal game statistics. Cloud delivery is not connected.
+  inflate normal game statistics. Cloud delivery requires explicit account consent.
 - See [quiz review and recovery](./docs/testing/QUIZ_REVIEW_RECOVERY.md) for the
   checkpoint policy and reliability tests.
 
-## Authentication foundation (Sprint 6, in progress)
+## Accounts and cloud progress (Sprint 6)
 
 Optional Supabase SSR auth and account controls support sign-in, sign-up,
 Google handoff, password recovery and browser-scoped sign-out. Device Passport
-summarizes committed local progress. Accounts require development configuration;
-cloud progress sync is not connected. See
+summarizes committed local progress; Account Passport keeps cloud history separate.
+Signing in never uploads device history: review individual quizzes and explicitly
+enable future progress sync. Pausing retains pending records. Accounts require
+development configuration. The independent modern database model and optional
+Angular compatibility bridge are deployed and hosted API tests passed.
+Shared-account deletion scope is approved for both apps; the implementation stays
+disabled pending reviewed deployment and acceptance. Live Google/recovery setup
+remains an operator acceptance gate. See
+[cloud progress and deployment gates](./docs/testing/CLOUD_PROGRESS.md) and
 [setup and remaining security gates](./docs/testing/ACCOUNTS_PASSPORT.md).

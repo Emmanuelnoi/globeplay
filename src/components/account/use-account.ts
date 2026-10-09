@@ -35,6 +35,9 @@ export function useAccount() {
         };
         const { data } = client.auth.onAuthStateChange((event) => {
           if (event === "INITIAL_SESSION") return;
+          // Invalidate in-flight verification before deferring SDK calls.
+          revision++;
+          setState({ status: "loading", client, user: null });
           clearTimeout(timer);
           // Do not await another SDK auth method inside its auth-change lock.
           timer = setTimeout(() => {

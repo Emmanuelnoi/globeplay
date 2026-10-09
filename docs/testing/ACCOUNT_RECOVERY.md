@@ -1,0 +1,8 @@
+# Sprint 6 — device recovery ownership
+
+- Device exports omit reserved `cloud-*` metadata (queues, snapshots, preferences), except validated minimal quiz ownership markers. They contain device learning history and those markers' account UUIDs: keep files private. Export is read-only and does not remove omitted data from IndexedDB.
+- Restore preserves completed claims and native quiz origin/content/scoring versions atomically with supported local records. Existing markers are immutable: owner/fingerprint/version conflicts block the whole restore. Preview fingerprints include ownership, so a concurrent claim invalidates the preview even if entity records did not change. Future/malformed/duplicate markers fail closed.
+- Older unfiltered backups skip cloud queue/cache/consent entries with an explicit preview count. Restore never downloads cloud data, dispatches queues, adopts guest history, transfers ownership or grants consent. The quiz writer's actual anonymous completed-quiz queue keys now round-trip alongside the older UUID-keyed operations.
+- These markers are local safeguards, not signed ownership certificates. A pre-claim backup has no knowledge of later assignments, and editing a backup can alter local data. Server authorization/idempotency and a reviewed adoption policy remain necessary before activating uploads. This is **not** an account-data export or account deletion implementation.
+
+Coverage: account-data exclusion/source preservation, restore/replay, cross-account rejection after restore, ownership conflicts and stale previews, future/duplicate markers, older unfiltered files and native quiz queue keys. No live data is modified by these tests.

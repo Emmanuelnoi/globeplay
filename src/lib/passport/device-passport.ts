@@ -136,6 +136,9 @@ export async function readDevicePassport(): Promise<DevicePassport> {
   const { openProgressDatabase } = await import("@/lib/storage/database");
   const db = await openProgressDatabase();
   try {
+    const { awardDeviceAchievements } =
+      await import("@/lib/achievements/engine");
+    await awardDeviceAchievements(db);
     return await readPassportSnapshot(db);
   } finally {
     db.close();

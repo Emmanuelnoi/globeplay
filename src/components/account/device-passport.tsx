@@ -10,15 +10,25 @@ export function DevicePassport() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [notices, setNotices] = useState<Array<{ id: string; name: string }>>(
+    [],
+  );
+  const [dismissing, setDismissing] = useState(false);
   useEffect(() => {
     let disposed = false;
     let revision = 0;
     const load = () => {
       const current = ++revision;
       void readDevicePassport()
-        .then((value) => {
+        .then(async (value) => {
+          const { readDeviceAchievementNotices } =
+            await import("@/lib/achievements/engine");
+          return { value, awards: await readDeviceAchievementNotices() };
+        })
+        .then(({ value, awards }) => {
           if (!disposed && current === revision) {
             setSnapshot(value);
+            setNotices(awards);
             setError(false);
           }
         })
@@ -28,11 +38,15 @@ export function DevicePassport() {
     };
     load();
     window.addEventListener("globeplay:quiz-saved", load);
+    window.addEventListener("globeplay:discovery-saved", load);
+    window.addEventListener("globeplay:achievements-changed", load);
     window.addEventListener("globeplay:progress-restored", load);
     window.addEventListener("focus", load);
     return () => {
       disposed = true;
       window.removeEventListener("globeplay:quiz-saved", load);
+      window.removeEventListener("globeplay:discovery-saved", load);
+      window.removeEventListener("globeplay:achievements-changed", load);
       window.removeEventListener("globeplay:progress-restored", load);
       window.removeEventListener("focus", load);
     };
@@ -72,6 +86,38 @@ export function DevicePassport() {
       ) : null}
       {snapshot ? (
         <>
+          {notices.length ? (
+            <aside aria-label="New device achievements">
+              <p>
+                Unlocked on this device:{" "}
+                {notices.map((n) => n.name).join(" · ")}
+              </p>
+              <Button
+                disabled={dismissing}
+                variant="secondary"
+                onClick={() => {
+                  setDismissing(true);
+                  void import("@/lib/achievements/engine")
+                    .then((m) =>
+                      m.acknowledgeDeviceAchievementNotices(
+                        notices.map((n) => n.id),
+                      ),
+                    )
+                    .then(() => {
+                      setNotices([]);
+                    })
+                    .catch(() => {
+                      setError(true);
+                    })
+                    .finally(() => {
+                      setDismissing(false);
+                    });
+                }}
+              >
+                Dismiss achievement notices
+              </Button>
+            </aside>
+          ) : null}
           <dl className="passport-metrics">
             <div>
               <dt>Countries explored</dt>
@@ -103,6 +149,10 @@ export function DevicePassport() {
           <p className="passport-next-goal">
             <strong>Next goal: </strong>
             {snapshot.nextGoal}
+          </p>
+          <p>
+            Stamps arrive with Expeditions. Daily challenges arrive in a later
+            sprint.
           </p>
           <details>
             <summary>Quiz mastery</summary>

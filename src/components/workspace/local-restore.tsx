@@ -82,12 +82,31 @@ export function LocalRestore() {
             databases are never overwritten. {preview.retained}{" "}
             archived/unsupported entries remain in your backup.
           </p>
+          <p>
+            {preview.ownership.added} quiz ownership markers to preserve ·{" "}
+            {preview.ownership.conflicts} ownership conflicts. Cloud history,
+            account queues and upload consent are not restored.
+            {preview.excludedAccountEntries > 0
+              ? ` ${preview.excludedAccountEntries} account entries in this older backup will be skipped.`
+              : ""}
+          </p>
+          {preview.ownership.conflicts > 0 ? (
+            <p role="alert">
+              This backup assigns a quiz differently from this device. Restore
+              is blocked to keep account ownership unchanged.
+            </p>
+          ) : null}
           {!canRestore ? (
             <p>Save your current local changes before restoring.</p>
           ) : null}
           <Button
             variant="secondary"
-            disabled={busy || !canRestore || totals.added === 0}
+            disabled={
+              busy ||
+              !canRestore ||
+              preview.ownership.conflicts > 0 ||
+              (totals.added === 0 && preview.ownership.added === 0)
+            }
             onClick={async () => {
               setBusy(true);
               setMessage("");

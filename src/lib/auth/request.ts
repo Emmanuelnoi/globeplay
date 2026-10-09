@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthConfiguration } from "./config";
+import type { Database } from "@/lib/sync/hosted-database.types";
 
 /** Keep refreshed cookies and SDK cache headers on the exact returned response. */
 export function createRequestAuth(
@@ -9,7 +10,7 @@ export function createRequestAuth(
 ) {
   const configuration = getAuthConfiguration();
   if (!configuration) return null;
-  return createServerClient(configuration.url, configuration.key, {
+  return createServerClient<Database>(configuration.url, configuration.key, {
     cookieOptions: {
       sameSite: "lax",
       secure: request.nextUrl.protocol === "https:",

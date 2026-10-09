@@ -8,7 +8,15 @@ import {
 } from "@/lib/storage/schemas";
 import { completedSession } from "./quiz-reducer";
 import { parseQuizJournal, type QuizJournal } from "./journal";
-import { encodeStoredValue } from "@/lib/storage/checksum";
+import { encodeStoredValue, checksum } from "@/lib/storage/checksum";
+import {
+  readQuizOrigin,
+  CURRENT_QUIZ_CONTENT,
+  CURRENT_QUIZ_SCORING,
+} from "@/lib/sync/quiz-origin";
+import { guestOwnershipMarkerSchema } from "@/lib/storage/account-ownership";
+import { readProgressPermission } from "@/lib/sync/progress-permission";
+import { z } from "zod";
 
 export class QuizConflictError extends Error {
   override name = "QuizConflictError";
@@ -110,14 +118,74 @@ export function createQuizRepository(db: ProgressConnection) {
         invalid,
       };
     },
-    async save(input: QuizJournal, expectedRevision: number) {
+    async save(
+      input: QuizJournal,
+      expectedRevision: number,
+      accountOwnerId?: string | null,
+    ) {
       const journal = parseQuizJournal(input);
+      const originId = `cloud-quiz-origin:${journal.state.sessionId}`;
+      const rawOriginBefore = await db.get("metadata", originId);
+      let originBefore: ReturnType<typeof readQuizOrigin> = null;
+      try {
+        originBefore = readQuizOrigin(rawOriginBefore);
+      } catch {
+        /* Invalid cloud metadata must not block canonical device saves. */
+      }
+      const origin = rawOriginBefore
+        ? originBefore
+        : accountOwnerId
+          ? {
+              ownerId: z.uuid().parse(accountOwnerId),
+              contentVersion: CURRENT_QUIZ_CONTENT,
+              scoringVersion: CURRENT_QUIZ_SCORING,
+            }
+          : null;
+      const completed = completedSession(journal.state);
+      const cloudPayload =
+        origin && completed
+          ? {
+              entity: "quiz" as const,
+              session: sessionSchema.parse({
+                schemaVersion: 1,
+                id: completed.id,
+                data: completed,
+              }),
+              contentVersion: origin.contentVersion,
+              scoringVersion: origin.scoringVersion,
+            }
+          : null;
+      const cloudFingerprint = cloudPayload
+        ? await checksum(cloudPayload)
+        : null;
+      let permitted = false;
+      if (origin) {
+        try {
+          permitted = await readProgressPermission(db, origin.ownerId);
+        } catch {
+          /* Fail closed for uploads, not for local gameplay. */
+        }
+      }
       const tx = db.transaction(
         ["metadata", "sessions", "stats", "outbox"],
         "readwrite",
       );
       void tx.done.catch(() => {});
       try {
+        const rawOriginNow = await tx.objectStore("metadata").get(originId);
+        if (
+          encodeStoredValue(rawOriginNow) !== encodeStoredValue(rawOriginBefore)
+        )
+          throw new QuizConflictError(
+            "Quiz account changed; checkpoint retained",
+          );
+        if (origin && !rawOriginNow)
+          await tx.objectStore("metadata").add({
+            id: originId,
+            schemaVersion: 1,
+            kind: "cloud-quiz-origin",
+            payload: origin,
+          });
         const key = `quiz:${journal.state.sessionId}`;
         const current = await tx.objectStore("metadata").get(key);
         if (
@@ -205,6 +273,46 @@ export function createQuizRepository(db: ProgressConnection) {
               payload: session,
             }),
           );
+          if (origin && cloudPayload && cloudFingerprint) {
+            const claimId = `cloud-guest-quiz:${session.id}`;
+            const existingClaim = await tx.objectStore("metadata").get(claimId);
+            const claim = guestOwnershipMarkerSchema.parse({
+              id: claimId,
+              schemaVersion: 1,
+              kind: "cloud-guest-binding",
+              payload: {
+                ownerId: origin.ownerId,
+                fingerprint: cloudFingerprint,
+              },
+            });
+            if (
+              existingClaim &&
+              encodeStoredValue(
+                guestOwnershipMarkerSchema.parse(existingClaim),
+              ) !== encodeStoredValue(claim)
+            )
+              throw new QuizConflictError(
+                "Quiz belongs to a different account; data retained",
+              );
+            if (!existingClaim) await tx.objectStore("metadata").add(claim);
+            if (permitted) {
+              const key = `quiz:${session.id}:${cloudFingerprint}`;
+              await tx.objectStore("metadata").add({
+                id: `cloud-operation:${origin.ownerId}:${key}`,
+                schemaVersion: 1,
+                kind: "cloud-operation",
+                payload: {
+                  schemaVersion: 1,
+                  ownerId: origin.ownerId,
+                  key,
+                  payload: cloudPayload,
+                  attempts: 0,
+                  state: "pending",
+                  nextAttemptAt: null,
+                },
+              });
+            }
+          }
         }
         await tx.objectStore("metadata").put({
           id: key,
@@ -213,6 +321,20 @@ export function createQuizRepository(db: ProgressConnection) {
           payload: journal,
         });
         await tx.done;
+        if (completed) {
+          // Awards failure must not misreport a successfully committed quiz as lost.
+          void import("@/lib/achievements/engine")
+            .then(({ awardDeviceAchievements }) => awardDeviceAchievements(db))
+            .then(() => {
+              if (typeof window !== "undefined")
+                window.dispatchEvent(
+                  new Event("globeplay:achievements-changed"),
+                );
+            })
+            .catch(() => {
+              /* Passport retry can rederive from canonical history. */
+            });
+        }
         return journal;
       } catch (error) {
         try {

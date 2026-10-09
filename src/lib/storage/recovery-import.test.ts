@@ -13,6 +13,10 @@ import {
 } from "./recovery-import";
 import { encodeStoredValue } from "./checksum";
 import { entitySchemas } from "./schemas";
+import {
+  ACHIEVEMENTS,
+  awardDeviceAchievements,
+} from "@/lib/achievements/engine";
 beforeEach(async () => {
   await Promise.all(
     [PROGRESS_DATABASE, ...LEGACY_DATABASES.map((source) => source.name)].map(
@@ -100,6 +104,8 @@ async function savedBackup() {
       },
     }),
   );
+  // Include the derived geography awards deterministically before capturing.
+  await awardDeviceAchievements(db);
   db.close();
   return JSON.stringify(await exportLocalProgress({ getItem: () => null }));
 }
@@ -119,7 +125,10 @@ it("previews without creating storage, restores atomically and deduplicates repl
   expect(await db.count("outbox")).toBe(1);
   expect(await db.count("sessions")).toBe(1);
   expect(await db.count("stats")).toBe(1);
-  expect(await db.count("achievements")).toBe(1);
+  expect(await db.count("achievements")).toBe(1 + ACHIEVEMENTS.length);
+  expect(
+    (await db.get("achievements", "first-discovery"))?.data.unlockedAt,
+  ).toBe("2020-01-01T00:00:00.000Z");
   expect((await db.get("discoveries", "FRA"))?.data.firstDiscoveredAt).toBe(
     "2020-01-01T00:00:00.000Z",
   );

@@ -15,6 +15,7 @@ import { ModeWorkbench } from "./mode-workbench";
 import { PrimaryNavigation } from "./primary-navigation";
 import { useComparisonUrl } from "./use-comparison-url";
 import { useLocalProgress } from "./use-local-progress";
+import { AccountPrompt } from "../account/account-prompt";
 
 interface GlobeWorkspaceProps {
   initialMode: WorkspaceMode;
@@ -81,6 +82,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
       <main id="workspace-content" className="workspace-content" tabIndex={-1}>
         <GlobeStage onAccountOpen={handleHeaderAccountOpen} />
         <ModeWorkbench mode={activeMode} onAction={setAnnouncement} />
+        <AccountPrompt onOpenAccount={handleHeaderAccountOpen} />
       </main>
 
       <p

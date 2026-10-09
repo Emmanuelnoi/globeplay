@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   profile: vi.fn(),
 }));
 vi.mock("@/lib/auth/request", () => ({ createRequestAuth: mocks.auth }));
-vi.mock("@/lib/sync/shared-repository", () => ({
-  createSharedProgressReader: mocks.reader,
+vi.mock("@/lib/sync/modern-repository", () => ({
+  createModernProgressRepository: mocks.reader,
 }));
 import { GET } from "./route";
 const owner = "11111111-1111-4111-8111-111111111111";
@@ -34,7 +34,7 @@ it("binds reads to the verified account and makes responses private and uncachea
   );
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
-    source: "shared-angular-tables",
+    source: "globeplay-modern-v1",
     readOnly: true,
     quizzes: [],
     next: null,
@@ -91,11 +91,11 @@ it("preserves refreshed cookies and never exposes provider failures", async () =
 it("dispatches shared discovery/profile pages without any write route", async () => {
   const page = await GET(
     new NextRequest(
-      `https://globeplay.test/auth/progress?entity=discoveries&after=${owner}`,
+      "https://globeplay.test/auth/progress?entity=discoveries&after=FRA",
     ),
   );
   expect(page.status).toBe(200);
-  expect(mocks.discoveries).toHaveBeenCalledWith(owner);
+  expect(mocks.discoveries).toHaveBeenCalledWith("FRA");
   const profile = await GET(
     new NextRequest("https://globeplay.test/auth/progress?entity=profile"),
   );

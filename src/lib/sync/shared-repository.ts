@@ -11,7 +11,7 @@ import { mergeDiscoveries } from "./merge";
 import type { Discovery } from "@/lib/storage/schemas";
 import { encodeStoredValue } from "@/lib/storage/checksum";
 
-/** Shared tables are the source of truth. No event-table fallback or live writes. */
+/** Legacy audit/compatibility reader only; production progress uses the modern model. */
 export function createSharedProgressReader(
   client: SupabaseClient<SharedDatabase>,
   ownerId: string,

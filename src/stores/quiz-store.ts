@@ -5,6 +5,7 @@ import type { QuizJournal } from "@/lib/quiz/journal";
 import type { QuizRepository } from "@/lib/quiz/persistence";
 import type { Session, Stats } from "@/lib/storage/schemas";
 import { useWorkspaceStore } from "./workspace-store";
+import { captureGameplayOwner } from "@/lib/sync/gameplay-owner";
 
 interface QuizStore {
   session: QuizState | null;
@@ -33,6 +34,7 @@ let writes = Promise.resolve();
 let pending = 0;
 let lastCheckpoint = 0;
 const revisions = new Map<string, number>();
+const accountOwners = new Map<string, string | null>();
 let tabOwner: string | undefined;
 const owner = () => (tabOwner ??= crypto.randomUUID());
 async function refreshQuizRecords() {
@@ -67,6 +69,7 @@ function persist(state: QuizState, recent: RecentCountries): Promise<void> {
     const saved = await repository.save(
       { state, recent, revision: expected + 1, owner: owner() },
       expected,
+      accountOwners.get(state.sessionId),
     );
     revisions.set(state.sessionId, saved.revision);
     if (state.status === "completed" || state.status === "stopped")
@@ -143,6 +146,7 @@ export const useQuizStore = create<QuizStore>((set, get) => ({
     )
       return;
     const currentGeneration = ++generation;
+    const accountOwner = captureGameplayOwner()?.ownerId ?? null;
     set({ starting: true, error: "" });
     try {
       const [engine, generator] = await Promise.all([
@@ -158,6 +162,7 @@ export const useQuizStore = create<QuizStore>((set, get) => ({
         Date.now(),
       );
       reducer = engine.quizReducer;
+      accountOwners.set(session.sessionId, accountOwner);
       if (document.hidden || useWorkspaceStore.getState().activeMode !== "quiz")
         session = reducer(session, { type: "pause", now: session.startedAt });
       set({
@@ -216,6 +221,10 @@ export const useQuizStore = create<QuizStore>((set, get) => ({
       },
       missed,
       Date.now(),
+    );
+    accountOwners.set(
+      session.sessionId,
+      captureGameplayOwner()?.ownerId ?? null,
     );
     set({ session, reviewCountryId: null });
     void persist(session, get().recent);
