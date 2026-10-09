@@ -68,7 +68,9 @@ test("discoveries and queued writes survive reload, offline exploration, and rec
   await explore(page, "France");
   expect(await progress(page)).toEqual(before);
   await page.getByText("Local data & offline tools", { exact: true }).click();
-  await expect(page.getByText(/2 queued locally/)).toBeVisible();
+  await expect(
+    page.getByText(/2 device recovery changes queued locally/),
+  ).toBeVisible();
 });
 
 test("recognizes legacy discoveries and migrates dock preferences without deleting their source", async ({
