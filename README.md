@@ -61,7 +61,7 @@ Deployment operations are documented in the
 - Locked Nocturne Orbital Console tokens, self-hosted fonts, Radix primitives, and
   Lucide icons.
 - Accessible live regions, skip navigation, error/offline/not-found states, and
-  explicitly non-production legal placeholders.
+  current-behavior privacy/terms notices that still require legal approval.
 - Security headers and a CSP baseline; privacy-safe observability adapters are
   disabled until separately opted in; no analytics provider is installed.
 - Vitest component contracts plus Playwright desktop/mobile and axe smoke tests.
@@ -127,3 +127,11 @@ remains an operator acceptance gate. See
   prepared, not deployed; do not enable flags before approving the deployment
   and hosted security checks. See [Sprint 8 acceptance](./docs/testing/SPRINT8_ACCEPTANCE.md)
   and the [diagnostics event map](./docs/testing/SPRINT8_EVENT_MAP.md).
+
+## Release status (Sprint 9)
+
+The release browser matrix, accessibility, security, performance, service-worker
+upgrade and rollback checks are tracked in
+[Sprint 9 acceptance](./docs/testing/SPRINT9_RELEASE_ACCEPTANCE.md). A passing
+build or pull request is not production sign-off; hosted and human review gates
+remain explicit.

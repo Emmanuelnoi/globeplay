@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Keep pull-request runs focused. Release and scheduled runs opt into the
+// complete cross-browser suite with GLOBEPLAY_RELEASE_MATRIX=1.
+const releaseMatrix = process.env.GLOBEPLAY_RELEASE_MATRIX === "1";
+
 export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
@@ -38,6 +42,13 @@ export default defineConfig({
       testMatch: "**/cross-browser-storage.spec.ts",
       use: { ...devices["Desktop Firefox"] },
     },
+    ...(releaseMatrix
+      ? [
+          { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+          { name: "webkit", use: { ...devices["Desktop Safari"] } },
+          { name: "iphone-webkit", use: { ...devices["iPhone 13"] } },
+        ]
+      : []),
   ],
   webServer: {
     command: "pnpm start --port 3100",

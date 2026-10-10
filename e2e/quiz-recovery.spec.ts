@@ -188,11 +188,19 @@ test("denied quiz storage keeps answers usable and never claims they are saved",
   page,
 }) => {
   await page.addInitScript(() => {
-    indexedDB.open = () => {
-      throw new DOMException("Denied", "SecurityError");
-    };
+    Object.defineProperty(window, "indexedDB", {
+      configurable: true,
+      value: {
+        open() {
+          throw new DOMException("Denied", "SecurityError");
+        },
+      },
+    });
   });
   await page.goto("/?mode=quiz");
+  await expect(
+    page.getByRole("heading", { name: "Quiz Arcade", exact: true }),
+  ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Quiz format", exact: true })
     .selectOption("flag-id");

@@ -18,6 +18,7 @@ export function CountrySearch() {
   const listId = useId();
   const hintId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const pointerActivatingResult = useRef(false);
   const hasQuery = query.trim().length > 0;
   const showResults = open && hasQuery;
   const results = hasQuery ? searchCountries(query, 10) : [];
@@ -53,7 +54,23 @@ export function CountrySearch() {
     <div
       className="country-search"
       onBlur={(event) => {
+        // WebKit can report a null relatedTarget when a result button is
+        // activated. Keep the row mounted until its click handler has run.
+        if (pointerActivatingResult.current) return;
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onPointerDownCapture={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest(".country-search-results")
+        )
+          pointerActivatingResult.current = true;
+      }}
+      onClick={() => {
+        pointerActivatingResult.current = false;
+      }}
+      onPointerCancel={() => {
+        pointerActivatingResult.current = false;
       }}
       onKeyDownCapture={(event) => {
         if (event.key !== "Escape") return;

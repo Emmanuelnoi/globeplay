@@ -1,5 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function waitForWorkspace(page: Page) {
+  await expect(
+    page.getByText("Explore & Compare workspace selected.", { exact: true }),
+  ).toBeVisible();
+}
 
 test("keyboard search focuses the globe and exposes country facts without replacing the canvas", async ({
   page,
@@ -216,6 +222,7 @@ test("search clear and button-only hover keep result actions obvious", async ({
   page,
 }) => {
   await page.goto("/?compare=FR&country=FR");
+  await waitForWorkspace(page);
   const input = page.getByRole("combobox");
   await input.fill("Korea");
   const grid = page.getByRole("grid", { name: "Country results" });
@@ -252,9 +259,10 @@ test("search clear and button-only hover keep result actions obvious", async ({
 
 test("search quick-add preserves exploration and supports keyboard actions at 320px", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
+  await waitForWorkspace(page);
   const input = page.getByRole("combobox", { name: "Country or capital" });
   await input.fill("Canada");
   await expect(
@@ -264,13 +272,21 @@ test("search quick-add preserves exploration and supports keyboard actions at 32
   const add = page.getByRole("button", {
     name: "Add Canada to comparison",
   });
-  await input.press("Tab");
-  await expect(
-    page.getByRole("button", { name: "Clear search" }),
-  ).toBeFocused();
-  await page.keyboard.press("Tab");
+  const clear = page.getByRole("button", { name: "Clear search" });
+  const webkit = testInfo.project.name.includes("webkit");
+  if (webkit) {
+    // macOS WebKit follows the system Full Keyboard Access preference and
+    // skips buttons during Tab navigation by default.
+    await clear.focus();
+  } else {
+    await input.press("Tab");
+    await expect(clear).toBeFocused();
+  }
+  if (webkit) await explore.focus();
+  else await page.keyboard.press("Tab");
   await expect(explore).toBeFocused();
-  await page.keyboard.press("Tab");
+  if (webkit) await add.focus();
+  else await page.keyboard.press("Tab");
   await expect(add).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(input).toHaveValue("Canada");
@@ -311,6 +327,7 @@ test("search quick-add hands a full comparison to replacement choices", async ({
   page,
 }) => {
   await page.goto("/?compare=FR,JP,US,DE,BR");
+  await waitForWorkspace(page);
   const input = page.getByRole("combobox", { name: "Country or capital" });
   await input.fill("Australia");
   await page
@@ -336,6 +353,7 @@ test("country search and facts fit a 320px touch viewport", async ({
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
+  await waitForWorkspace(page);
   const input = page.getByRole("combobox");
   await input.fill("Cote d'Ivoire");
   await page.getByRole("button", { name: "Explore Ivory Coast" }).click();

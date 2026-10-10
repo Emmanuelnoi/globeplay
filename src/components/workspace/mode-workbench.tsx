@@ -120,7 +120,7 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
           <button
             type="button"
             className="explore-comparison-count"
-            aria-label={`View countries in comparison (${comparedCount}/5)`}
+            aria-label={`${comparedCount}/5 in comparison. View countries`}
             onClick={() => {
               if (collapsed) writeCollapsedState(mode, false);
               requestAnimationFrame(() => {

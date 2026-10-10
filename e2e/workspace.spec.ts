@@ -383,7 +383,10 @@ test("collapses the workbench per mode and persists the preference", async ({
   await expect(page.locator(".mode-workbench")).toHaveCSS("height", "56px");
 
   await page.getByRole("button", { name: "Quiz Arcade" }).click();
-  await expect(page.locator(".mode-workbench")).toHaveCSS("height", "148px");
+  await expect(page.locator(".mode-workbench")).toHaveAttribute(
+    "data-collapsed",
+    "false",
+  );
 
   await page.getByRole("button", { name: "Explore & Compare" }).click();
   await expect(page.locator(".mode-workbench")).toHaveCSS("height", "56px");

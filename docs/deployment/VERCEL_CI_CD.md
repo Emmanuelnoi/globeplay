@@ -6,11 +6,15 @@ deployment.
 
 ## Deployment flow
 
-- A pull request into `main` runs the `Quality checks` job.
+- A pull request into `main` or a `feat/sprint-*` integration branch runs the
+  quality and browser checks.
 - An internal pull request deploys to Vercel Preview after quality checks pass.
 - A push to `main` deploys to Vercel Production after quality checks pass.
 - Pull requests from forks do not receive deployment secrets and are not
   deployed.
+- The separately scheduled or manually dispatched release browser workflow runs
+  the full Chromium, mobile Chromium, Firefox, desktop WebKit and iPhone WebKit
+  suites. A green pull-request smoke run does not replace this release gate.
 
 The deployment URL is attached to the corresponding GitHub environment in the
 workflow run.
