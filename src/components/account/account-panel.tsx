@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   accountErrorMessage,
@@ -41,7 +41,15 @@ function AccountPanelContent({
     error: boolean;
   } | null>(null);
   const messageRef = useRef<HTMLParagraphElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const fieldId = useId();
   const locked = useRef(false);
+  function changeForm(value: AccountForm) {
+    if (locked.current) return;
+    setForm(value);
+    setFeedback(null);
+    requestAnimationFrame(() => headingRef.current?.focus());
+  }
   async function run(action: () => Promise<string>) {
     if (locked.current) return;
     locked.current = true;
@@ -87,82 +95,74 @@ function AccountPanelContent({
       {status === "ready" && client ? (
         user ? (
           <>
-            <h3>Signed in as {user.displayName}</h3>
-            <p className="account-email">{user.email}</p>
-            <form
-              key={`profile:${user.id}`}
-              onSubmit={(event) => {
-                event.preventDefault();
-                const data = new FormData(event.currentTarget);
-                void run(async () => {
-                  await updateDisplayName(
-                    user.id,
-                    String(data.get("displayName") ?? ""),
-                  );
-                  refresh();
-                  return "Display name saved.";
-                });
-              }}
-            >
-              <label>
-                Display name
-                <input
-                  name="displayName"
-                  defaultValue={user.displayName}
-                  required
-                  minLength={2}
-                  maxLength={40}
-                  autoComplete="nickname"
-                  disabled={busy}
-                />
-              </label>
-              <Button disabled={busy} type="submit">
-                Save display name
+            <div className="account-identity">
+              <div>
+                <h3>{user.displayName}</h3>
+                <p className="account-email">{user.email}</p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await signOutThisBrowser(client);
+                    refresh();
+                    return "Signed out.";
+                  })
+                }
+              >
+                Sign out
               </Button>
-            </form>
+            </div>
+            <details className="account-profile">
+              <summary>Edit profile</summary>
+              <form
+                key={`profile:${user.id}`}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const data = new FormData(event.currentTarget);
+                  void run(async () => {
+                    await updateDisplayName(
+                      user.id,
+                      String(data.get("displayName") ?? ""),
+                    );
+                    refresh();
+                    return "Display name saved.";
+                  });
+                }}
+              >
+                <label>
+                  Display name
+                  <input
+                    name="displayName"
+                    defaultValue={user.displayName}
+                    required
+                    minLength={2}
+                    maxLength={40}
+                    autoComplete="nickname"
+                    disabled={busy}
+                  />
+                </label>
+                <Button disabled={busy} type="submit">
+                  Save
+                </Button>
+              </form>
+            </details>
             <AccountProgress
               key={`progress:${user.id}`}
               ownerId={user.id}
               client={client}
             />
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await signOutThisBrowser(client);
-                  refresh();
-                  return "Signed out of this browser. Your local progress is still here.";
-                })
-              }
-            >
-              Sign out of this browser
-            </Button>
           </>
         ) : (
           <>
-            <div
-              className="account-form-options"
-              role="group"
-              aria-label="Account action"
-            >
-              {(["sign-in", "sign-up", "reset"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  disabled={busy}
-                  aria-pressed={form === value}
-                  onClick={() => {
-                    setForm(value);
-                    setFeedback(null);
-                  }}
-                >
-                  {value === "reset" ? "Reset password" : labels[value]}
-                </button>
-              ))}
-            </div>
+            <h3 ref={headingRef} tabIndex={-1}>
+              {form === "reset" ? "Reset password" : labels[form]}
+            </h3>
             <form
               key={form}
+              className="account-entry-form"
               onSubmit={(event) => {
                 event.preventDefault();
                 const element = event.currentTarget;
@@ -198,9 +198,22 @@ function AccountPanelContent({
                 />
               </label>
               {form !== "reset" ? (
-                <label>
-                  Password
+                <div className="account-password-field">
+                  <div className="account-password-label">
+                    <label htmlFor={`${fieldId}-password`}>Password</label>
+                    {form === "sign-in" ? (
+                      <button
+                        className="account-text-action"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => changeForm("reset")}
+                      >
+                        Forgot password?
+                      </button>
+                    ) : null}
+                  </div>
                   <input
+                    id={`${fieldId}-password`}
                     name="password"
                     type="password"
                     required
@@ -211,22 +224,30 @@ function AccountPanelContent({
                     maxLength={form === "sign-up" ? 128 : 1024}
                     disabled={busy}
                     aria-describedby={
-                      form === "sign-up" ? "account-password-hint" : undefined
+                      form === "sign-up"
+                        ? `${fieldId}-password-hint`
+                        : undefined
                     }
                   />
-                </label>
+                </div>
               ) : null}
               {form === "sign-up" ? (
-                <p id="account-password-hint">
+                <p
+                  className="account-password-hint"
+                  id={`${fieldId}-password-hint`}
+                >
                   Use 12–128 characters. You may need to confirm your email.
                 </p>
               ) : null}
-              <Button type="submit" disabled={busy}>
+              <Button variant="primary" type="submit" disabled={busy}>
                 {busy ? "Please wait…" : labels[form]}
               </Button>
             </form>
             {form !== "reset" ? (
               <Button
+                className="account-google-action"
+                aria-label="Continue with Google"
+                type="button"
                 variant="secondary"
                 disabled={busy}
                 onClick={() =>
@@ -236,9 +257,21 @@ function AccountPanelContent({
                   })
                 }
               >
-                Continue with Google
+                Google
               </Button>
             ) : null}
+            <p className="account-entry-navigation">
+              <button
+                className="account-text-action"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  changeForm(form === "sign-in" ? "sign-up" : "sign-in")
+                }
+              >
+                {form === "sign-in" ? "Create account" : "Back to sign in"}
+              </button>
+            </p>
           </>
         )
       ) : null}
@@ -252,10 +285,6 @@ function AccountPanelContent({
           {feedback.message}
         </p>
       ) : null}
-      <p className="account-local-note">
-        Signing in does not upload or merge your progress. Review cloud sync to
-        select your own history and explicitly enable future uploads.
-      </p>
     </section>
   );
 }

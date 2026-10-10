@@ -594,7 +594,7 @@ export class GlobeEngine implements GlobeEngineController {
     this.routeTween = null;
   };
 
-  focusCountry(countryId: string) {
+  focusCountry(countryId: string, options?: { zoom: "maximum" }) {
     this.cancelRouteAnimation();
     const country = getCountryById(countryId);
     if (!country || !this.earthGroup || !this.controls) return;
@@ -605,10 +605,10 @@ export class GlobeEngine implements GlobeEngineController {
     this.controls.enableDamping = false;
     this.controls.update();
     this.earthGroup.updateMatrixWorld(true);
-    const distance = Math.max(
-      this.controls.minDistance,
-      this.camera.position.length(),
-    );
+    const distance =
+      options?.zoom === "maximum"
+        ? this.controls.minDistance
+        : Math.max(this.controls.minDistance, this.camera.position.length());
     this.camera.position.copy(
       this.earthGroup
         .localToWorld(countryPosition(country.latitude, country.longitude))
@@ -681,6 +681,7 @@ export class GlobeEngine implements GlobeEngineController {
     }
     const cameraChanged = this.controls.update();
     if (this.needsRender || cameraChanged || this.controls.autoRotate) {
+      this.countryInteraction?.updateMarkerScale();
       this.renderer.render(this.scene, this.camera);
       this.renderCount += 1;
       this.renderer.domElement.dataset.renderCount = String(this.renderCount);

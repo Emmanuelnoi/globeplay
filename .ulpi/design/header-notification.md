@@ -1,0 +1,29 @@
+# Minimal header notification
+
+Every screen must read as the same product if placed side by side.
+
+Design read: an earned achievement appears as a compact inline instrument in the top navigation, immediately before globe status. Keep locked Nocturne Orbital Console tokens/Radix/Lucide; no new card/background/glow/animation. One short notice, one X action. Bind DESIGN.md. This supersedes bottom-notification placement and its dock-size adjustments.
+
+## Placement and content
+
+Move the single persistent WorkspaceNotifications component out of GlobeWorkspace main bottom and into GlobeStage stage-heading__actions, immediately before stage-status (Globe ready). Mount once across mode changes, hydrate event listeners unchanged, no scene/canvas remount. Achievements show Trophy icon and only achievement name: strip exact trailing ' · saved on this device' from achievement message for display, hide generic 'Achievement unlocked' label visually but retain polite announcement context. Other notices show concise message with title screen-reader accessible as appropriate; do not destructively strip nonachievement messages. No paragraphs stacked. Keep full text available via accessible text and title for truncated long names. Queue count compact '+N' with accessible remaining-notices text.
+
+X icon button 44px desktop/48px touch, ghost, accessible name 'Dismiss notification', tooltip same name. Pending action disabled, accessible saving state via sr-only live text and aria-busy; no replacing X with long text. Durable acknowledgement, failure retention/retry and subsequent focus behavior unchanged. Visible actual error may wrap below header notice (short context if safely possible), no lost errors. Error alert retains dismissal retry explanation. Do not auto-dismiss or navigate on notification click.
+
+## Responsive and styling
+
+Desktop header stays56px, notice flex-shrink min-width0/max-width suitable (around240px), text ellipsis, 8pxgap, muted text with tokenaccent trophy. Header identity can shrink/truncate; remove its coordinate eyebrow earlier when notice present if needed. Mobile keep notification within topnav with full clickableX, account button visible. If one line cannot accommodate title/notice/actions, allow only notice-bearing narrowheader two compact rows up to96px; no overlay ofglobe or horizontaloverflow320px. Title/notice readable withellipsis, queuedcount+Xvisible. Existing no-noticeheaderheight unaffected; status remains to right/inDOMafter notice. Remove old bottom-notification CSS and landscape dock shrink selectors in globals and discovery-rankings.css because no extra bottomrow now. All field/control/globe semantics unaffected.
+
+## States/accessibility/preflight
+
+Empty rendersnull with no extra navgap. Queue present retains nextnotice on dismiss; pending preventsdup; error keeps earnednotice. Hydration/localDBfailure doesnot removeearnednotice. Polite atomic announce context + name, no new repeated announcements duecamera/modechanges. Keyboard reachesX andtooltip, restoresfocus to nextX orworkspacecontent as before. Contrast uses existing muted/surface>8:1, accent focus; reducedmotion no newmotion. Zeronewtokenvalues/colors/fonts/dependencies; no nestedcard/prose/unrelatedstats. Oneicon,shortname,X andoptionalqueuecount. Scoresdistinctiveness3,hierarchy4,consistency4,accessibility3,states4,copy4,restraint4,motion3=29/32. Browser visual acceptance pending.
+
+Delegate Nextengineering minimal_login: implement exactly with existing UI primitives. Own workspace-notifications.tsx/globe-stage.tsx/globe-workspace.tsx/scoped globals+discovery-rankings CSS, adapt existing notification/workspace tests selectors if needed. Read localNextCSS/clientguides. No store/service/secret/dependencychanges, no tests added, no browser/commits. Root scopednotification/workspace tests plus type/lint/format. Preserve all earlier uncommitted UI.
+
+Implementation review: single notice mounted in persistent stage header before globe status. Short achievement name plus Trophy, X tooltip, compact queue and live acknowledgement; obsolete bottom styles removed. Narrow header uses two rows below560px, touch dismiss remains48px below640px. Nine tests passed across existing notification and workspace suites; scoped lint/format/whitespace checks passed. Browser suite was not run; changes remain uncommitted.
+
+## Notification card color revision
+
+User explicitly requests a different color while preserving the theme. Supersede earlier no-card/background rule for this single header notice. Use a compact solid tinted surface: color-mix(in srgb, var(--warning)12%, var(--surface-elevated)), thin border color-mix(in srgb,var(--warning)50%,var(--surface-elevated)), radius-control6px, padding0 4px0 12px, no glow/shadow/animation. Amber is an earned-notice accent exception to DESIGN.md; core blue navigation/actions unchanged. Achievement trophy/shortname and queuecount amber var(--warning); dismiss icon muted or amber with distinct hover using same warning-soft surface. Other notification kinds may share amber surface without implying destructive error; actual error remains danger-text and visible. Focus remains blue tokenaccent. Keep name/title/icon rather than color alone. Desktop44px X and touch48px, border may add2px actual headerheight; allow narrow notice-bearingheader up to100px if needed. Do not increase text, change queue/dismiss behavior or placement. Forcedcolors retains explicit outline/border using systemcolors. Delegate minimal_login CSS-only implementation and no tests; root tokencontrast/format review.
+
+Color implementation review: border raised to60%warning for cleareredge; Xhover uses24%warning mix. Ambertext on12%tint calculates9.11:1,mutedtext7.29:1. Narrowheader98px accommodates actualborder; forcedcolors retains systemborder/text. CSS formatting and whitespacechecks passed. No behavior/test changes.

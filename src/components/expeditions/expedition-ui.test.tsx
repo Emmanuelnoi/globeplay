@@ -192,7 +192,6 @@ it("isolates broken content and clears explicit library filters", () => {
       ]}
       progress={[]}
       loading={false}
-      offline={false}
       onPreview={vi.fn()}
       onRetry={retry}
     />,
@@ -203,7 +202,7 @@ it("isolates broken content and clears explicit library filters", () => {
     target: { value: "advanced" },
   });
   expect(screen.queryByText(pack.learningObjective)).not.toBeInTheDocument();
-  expect(screen.getByText(/Content unavailable/)).toBeInTheDocument();
+  expect(screen.getByText(/Unavailable:/)).toBeInTheDocument();
 });
 it("explains version updates without replacing the old record", () => {
   render(
@@ -280,4 +279,45 @@ it("presents stamp, personal best, and expandable answer review", () => {
   ).toBeInTheDocument();
   expect(screen.getByText(/Personal best/)).toHaveTextContent("300 points");
   expect(screen.getAllByText(/Correct answer: United States/)).toHaveLength(3);
+});
+it("presents a semantic route manifest with version-matched progress and one readiness caption", () => {
+  const preview = vi.fn();
+  render(
+    <ExpeditionLibrary
+      entries={[{ id: pack.id, title: pack.title, pack }]}
+      progress={[
+        {
+          packId: pack.id,
+          contentVersion: pack.contentVersion,
+          completedStops: 1,
+          totalStops: 3,
+          completed: false,
+        },
+        {
+          packId: pack.id,
+          contentVersion: 0,
+          completedStops: 3,
+          totalStops: 3,
+          completed: true,
+        },
+      ]}
+      loading={false}
+      onPreview={preview}
+      onRetry={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole("table", { name: "Expedition route manifest" }),
+  ).toHaveTextContent("Synthetic journey");
+  expect(
+    screen.getByRole("progressbar", {
+      name: "Synthetic journey saved progress",
+    }),
+  ).toHaveAttribute("value", "1");
+  expect(screen.getByText("1/3 saved")).toBeVisible();
+  expect(screen.queryByText("Available offline")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Text ready/)).not.toBeInTheDocument();
+  expect(screen.queryByText(pack.learningObjective)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Continue journey" }));
+  expect(preview).toHaveBeenCalledWith(pack);
 });

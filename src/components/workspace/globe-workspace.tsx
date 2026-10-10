@@ -17,7 +17,6 @@ import { useComparisonUrl } from "./use-comparison-url";
 import { useLocalProgress } from "./use-local-progress";
 import { AccountPrompt } from "../account/account-prompt";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
-import { WorkspaceNotifications } from "./workspace-notifications";
 
 interface GlobeWorkspaceProps {
   initialMode: WorkspaceMode;
@@ -122,8 +121,13 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   }, [handleAccountOpen]);
   useEffect(() => {
     const openQuiz = () => handleModeChange("quiz");
+    const openExplore = () => handleModeChange("explore");
     window.addEventListener("globeplay:open-quiz", openQuiz);
-    return () => window.removeEventListener("globeplay:open-quiz", openQuiz);
+    window.addEventListener("globeplay:open-explore", openExplore);
+    return () => {
+      window.removeEventListener("globeplay:open-quiz", openQuiz);
+      window.removeEventListener("globeplay:open-explore", openExplore);
+    };
   }, [handleModeChange]);
 
   return (
@@ -137,7 +141,6 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
         <GlobeStage onAccountOpen={handleHeaderAccountOpen} />
         <ModeWorkbench mode={activeMode} onAction={setAnnouncement} />
         <AccountPrompt onOpenAccount={handleHeaderAccountOpen} />
-        <WorkspaceNotifications />
       </main>
 
       <p

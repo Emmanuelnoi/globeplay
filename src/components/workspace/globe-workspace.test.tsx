@@ -39,6 +39,16 @@ describe("GlobeWorkspace", () => {
       globe,
     );
     expect(window.location.search).toBe("?mode=quiz");
+    await act(async () => {
+      window.dispatchEvent(new Event("globeplay:open-explore"));
+    });
+    expect(
+      await screen.findByRole("heading", { name: "Explore & Compare" }),
+    ).toBeVisible();
+    expect(screen.getByRole("group", { name: "Globe exploration" })).toBe(
+      globe,
+    );
+    expect(window.location.search).toBe("");
   });
 
   it("restores the URL mode even when the offline shell defaults to explore", async () => {

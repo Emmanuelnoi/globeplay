@@ -54,7 +54,7 @@ it("keeps anonymous play available without configured accounts", () => {
   render(<AccountPanel />);
   expect(screen.getByText(/Accounts aren’t configured/)).toBeVisible();
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
-  expect(screen.getByText(/Signing in does not upload or merge/)).toBeVisible();
+  expect(screen.getByText(/exploring and playing locally/)).toBeVisible();
 });
 it("shows labelled account flows and a neutral reset action", () => {
   render(<AccountPanel />);
@@ -63,14 +63,13 @@ it("shows labelled account flows and a neutral reset action", () => {
     "autocomplete",
     "current-password",
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Create account", pressed: false }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   expect(screen.getByLabelText("Password")).toHaveAttribute(
     "autocomplete",
     "new-password",
   );
-  fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+  fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Send reset link" })).toBeVisible();
 });
@@ -120,12 +119,8 @@ it("renders signed-in account controls and uses local sign-out", async () => {
     displayName: "Explorer A",
   };
   render(<AccountPanel />);
-  expect(
-    screen.getByRole("heading", { name: "Signed in as Explorer A" }),
-  ).toBeVisible();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sign out of this browser" }),
-  );
+  expect(screen.getByRole("heading", { name: "Explorer A" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   await waitFor(() =>
     expect(mocks.signOut).toHaveBeenCalledWith({ scope: "local" }),
   );
@@ -139,6 +134,7 @@ it("uses unique signed-in sibling keys and resets profile edits on account switc
       displayName: "Explorer A",
     };
     const { rerender } = render(<AccountPanel />);
+    fireEvent.click(screen.getByText("Edit profile"));
     fireEvent.change(screen.getByLabelText("Display name"), {
       target: { value: "Unsaved A edit" },
     });
@@ -148,6 +144,7 @@ it("uses unique signed-in sibling keys and resets profile edits on account switc
       displayName: "Explorer B",
     };
     rerender(<AccountPanel />);
+    fireEvent.click(screen.getByText("Edit profile"));
     expect(screen.getByLabelText("Display name")).toHaveValue("Explorer B");
     expect(screen.queryByText("a@example.test")).not.toBeInTheDocument();
     expect(

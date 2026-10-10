@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { useCountryStore } from "@/stores/country-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
+import { getCountryById } from "@/lib/countries/country-catalog";
 import { CountryComparison } from "./country-comparison";
 beforeEach(() => {
   useComparisonStore.setState({
@@ -33,9 +34,9 @@ describe("inline comparison", () => {
     expect(
       screen.getByRole("button", { name: "Remove France from comparison" }),
     ).toHaveClass("comparison-remove");
-    expect(
-      screen.getByRole("button", { name: "Clear comparison" }),
-    ).toHaveClass("comparison-remove");
+    expect(screen.getByRole("button", { name: "Clear all" })).toHaveClass(
+      "comparison-clear-all",
+    );
     fireEvent.click(screen.getByRole("button", { name: /Population/ }));
     expect(
       screen.getByRole("columnheader", { name: /Population/ }),
@@ -48,14 +49,8 @@ describe("inline comparison", () => {
       screen.getByRole("button", { name: "Remove France from comparison" }),
     );
     expect(useComparisonStore.getState().countryIds).toEqual(["JPN"]);
-    expect(
-      screen.getByText(/Not available means missing, not zero/),
-    ).toBeVisible();
-    const disclosure = screen.getByText("About these indicators");
-    expect(disclosure.closest("details")).not.toHaveAttribute("open");
-    fireEvent.click(disclosure);
-    expect(disclosure.closest("details")).toHaveAttribute("open");
-    expect(screen.getByText(/not personal income/)).toBeVisible();
+    expect(screen.queryByText(/October 2025 snapshot/)).not.toBeInTheDocument();
+    expect(screen.queryByText("About data")).not.toBeInTheDocument();
   });
   it("offers explicit replacement and a useful empty state", () => {
     useComparisonStore.setState({ pendingCountryId: "USA" });
@@ -73,13 +68,43 @@ describe("inline comparison", () => {
         name: "Remove United States from comparison",
       }),
     );
-    expect(
-      screen.getByText(/Explore a country, then choose Add to comparison/),
-    ).toBeVisible();
+    expect(screen.getByText(/Add up to five countries/)).toBeVisible();
+  });
+  it("switches one data representation and selects a real metric", () => {
+    render(<CountryComparison />);
+    expect(screen.getByRole("button", { name: "Table" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByLabelText("Compare by")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Chart" }));
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Compare by"), {
+      target: { value: "hdi" },
+    });
+    expect(screen.getAllByRole("meter")).toHaveLength(2);
+    expect(screen.getByRole("meter", { name: /France.*HDI/ })).toHaveAttribute(
+      "min",
+      "0",
+    );
+    const franceMeter = screen.getByRole("meter", { name: /France.*HDI/ });
+    expect(franceMeter).toHaveAttribute(
+      "value",
+      String(getCountryById("FRA")!.hdi),
+    );
+    expect(franceMeter).toHaveAttribute(
+      "max",
+      String(
+        Math.max(getCountryById("FRA")!.hdi!, getCountryById("JPN")!.hdi!),
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(screen.getByRole("table")).toBeVisible();
+    expect(screen.queryByRole("meter")).not.toBeInTheDocument();
   });
   it("announces clearing with the resulting comparison count", () => {
     render(<CountryComparison />);
-    fireEvent.click(screen.getByRole("button", { name: "Clear comparison" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     expect(useWorkspaceStore.getState().announcement).toBe(
       "Comparison cleared. 0 countries in comparison.",
     );

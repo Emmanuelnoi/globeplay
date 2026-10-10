@@ -65,7 +65,42 @@ describe("pure quiz lifecycle", () => {
     ).toBe(next);
     expect(initial.results).toHaveLength(0);
   });
-  it.each(["confirm", "tick", "skip"] as const)(
+  it("clears only the active candidate without resetting time or results", () => {
+    const questionId = questions[0].id;
+    const selected = quizReducer(start(), {
+      type: "select",
+      questionId,
+      answer: questions[0].correctAnswer,
+      now: 2_000,
+    });
+    const cleared = quizReducer(selected, {
+      type: "clear",
+      questionId,
+      now: 3_000,
+    });
+    expect(cleared.selected).toBeNull();
+    expect(cleared.activeSince).toBe(selected.activeSince);
+    expect(cleared.elapsedBeforePause).toBe(selected.elapsedBeforePause);
+    expect(cleared.score).toBe(selected.score);
+    expect(cleared.results).toBe(selected.results);
+    expect(remainingQuestionTime(cleared, 3_000)).toBe(43_000);
+    expect(
+      quizReducer(selected, { type: "clear", questionId: "stale", now: 3_000 }),
+    ).toBe(selected);
+    const paused = quizReducer(selected, { type: "pause", now: 3_000 });
+    expect(quizReducer(paused, { type: "clear", questionId, now: 3_000 })).toBe(
+      paused,
+    );
+    const feedback = quizReducer(selected, {
+      type: "confirm",
+      questionId,
+      now: 3_000,
+    });
+    expect(
+      quizReducer(feedback, { type: "clear", questionId, now: 3_000 }),
+    ).toBe(feedback);
+  });
+  it.each(["confirm", "tick", "skip", "clear"] as const)(
     "late %s becomes one timeout rather than awarding late points",
     (type) => {
       let state = start();

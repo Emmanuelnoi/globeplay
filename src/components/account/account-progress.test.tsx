@@ -56,9 +56,7 @@ beforeEach(() => {
 });
 it("never adopts on mount or selection and requires explicit unchecked consent", async () => {
   render(<AccountProgress ownerId="a" client={client} />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Review cloud sync" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Set up sync" }));
   const boxes = await screen.findAllByRole("checkbox");
   expect(boxes.every((b) => !(b as HTMLInputElement).checked)).toBe(true);
   const confirm = screen.getByRole("button", {
@@ -79,17 +77,15 @@ it("never adopts on mount or selection and requires explicit unchecked consent",
 });
 it("cancel review leaves permission and local history untouched", async () => {
   render(<AccountProgress ownerId="a" client={client} />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Review cloud sync" }),
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "Cancel review" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Set up sync" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(mocks.grant).not.toHaveBeenCalled();
   expect(mocks.pause).not.toHaveBeenCalled();
 });
 it("status events do not start uploads or fetch account history", async () => {
   render(<AccountProgress ownerId="a" client={client} />);
-  await screen.findByRole("button", { name: "Review cloud sync" });
+  await screen.findByRole("button", { name: "Set up sync" });
   await act(async () =>
     window.dispatchEvent(new Event("globeplay:account-progress-changed")),
   );
@@ -107,7 +103,7 @@ it("closes late controllers and ignores previous account results", async () => {
   const view = render(<AccountProgress ownerId="a" client={client} />);
   await waitFor(() => expect(mocks.open).toHaveBeenCalledOnce());
   view.rerender(<AccountProgress ownerId="b" client={client} />);
-  await screen.findByRole("button", { name: "Review cloud sync" });
+  await screen.findByRole("button", { name: "Set up sync" });
   await act(async () => done({ ...mocks }));
   expect(mocks.close).toHaveBeenCalledOnce();
   expect(mocks.status).toHaveBeenCalledOnce();
@@ -118,7 +114,7 @@ it("account Passport never substitutes guest totals or unknown legacy accuracy",
     await screen.findByText(/No cached account history yet/),
   ).toBeVisible();
   expect(
-    screen.queryByRole("button", { name: "Review cloud sync" }),
+    screen.queryByRole("button", { name: "Set up sync" }),
   ).not.toBeInTheDocument();
 });
 it("only retries failed uploads after an explicit action and warns conflicts are not overwritten", async () => {
@@ -134,7 +130,7 @@ it("only retries failed uploads after an explicit action and warns conflicts are
   });
   expect(mocks.retryFailed).not.toHaveBeenCalled();
   expect(
-    screen.getByText(/Conflicting saved records are not overwritten/),
+    screen.getByText(/Saved conflicts are never overwritten/),
   ).toBeVisible();
   fireEvent.click(retry);
   await waitFor(() => expect(mocks.retryFailed).toHaveBeenCalledOnce());

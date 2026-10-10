@@ -58,7 +58,7 @@ test("rankings expose real aggregate units, UTC filters and a public-only offlin
     page.getByRole("columnheader", { name: "Server time (seconds)" }),
   ).toBeVisible();
   await expect(page.getByText("Explorer ABCD1234")).toBeVisible();
-  expect(await page.getByRole("combobox").count()).toBe(2);
+  expect(await page.getByRole("combobox").count()).toBe(1);
   const canvas = await page.locator("canvas.globe-canvas").elementHandle();
   for (const name of [
     "Explore & Compare",
@@ -77,15 +77,17 @@ test("rankings expose real aggregate units, UTC filters and a public-only offlin
     ).toBe(true);
   }
   await expect(page.getByRole("table")).toBeVisible();
-  await page.getByRole("combobox").nth(0).selectOption("monthly");
+  await page.getByRole("radio", { name: "Monthly" }).check();
   await expect(
     page.getByText("No accepted results in this period yet."),
   ).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
-  await page.getByRole("combobox").nth(0).selectOption("daily");
+  await page.getByRole("radio", { name: "Daily", exact: true }).check();
   await expect(page.getByRole("table")).toBeVisible();
-  await page.getByText("How rankings work", { exact: true }).click();
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Rankings", exact: true }).click();
   await expect(page.getByText(/Identical values share a rank/)).toBeVisible();
+  await page.getByRole("button", { name: "Close dialog" }).click();
   await page.screenshot({ path: info.outputPath("rankings-ready.png") });
   const cache = await page.evaluate(() =>
     Object.entries(localStorage).filter(([key]) =>
@@ -123,9 +125,8 @@ test("rankings retain prior public rows on failure, expose Retry and remain keyb
   await expect(retry).toBeFocused();
   failing = false;
   await retry.press("Enter");
-  await expect(
-    page.getByText("2 participants. Rankings loaded."),
-  ).toBeVisible();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByText("Rankings loaded.")).toHaveCount(1);
   const results = await new AxeBuilder({ page })
     .include(".rankings-workbench")
     .analyze();
@@ -141,7 +142,7 @@ test("disabled rankings report deployment unavailable rather than fabricated sco
   expect(response.status()).toBe(503);
   expect(await response.json()).toEqual({ status: "unavailable" });
   await page.goto("/?mode=rankings");
-  await expect(page.getByText(/not deployed or available yet/)).toBeVisible();
+  await expect(page.getByText("Rankings unavailable")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("rankings-unavailable.png") });
 });
@@ -185,7 +186,7 @@ test("all four modes remain usable without WebGL in short landscape and 200 perc
     window.dispatchEvent(new Event("globeplay:achievements-changed"));
   });
   await expect(
-    page.getByText("First discovery · saved on this device"),
+    page.getByText("First discovery", { exact: true }),
   ).toBeVisible();
   for (const [mode, name] of [
     ["explore", "Explore & Compare"],
@@ -206,7 +207,16 @@ test("all four modes remain usable without WebGL in short landscape and 200 perc
     const globe = await page.locator(".globe-viewport").boundingBox();
     expect(globe!.height).toBeGreaterThanOrEqual(390 * 0.45 - 2);
     const notice = await page.locator(".workspace-notifications").boundingBox();
-    expect(notice!.y).toBeGreaterThanOrEqual(globe!.y + globe!.height);
+    const header = await page.locator(".stage-heading").boundingBox();
+    expect(notice!.y).toBeGreaterThanOrEqual(header!.y);
+    expect(notice!.y + notice!.height).toBeLessThanOrEqual(
+      header!.y + header!.height,
+    );
+    await expect(
+      page.locator(
+        ".stage-heading__actions > .workspace-notifications + .stage-status",
+      ),
+    ).toHaveCount(1);
     await page.screenshot({
       path: info.outputPath(`${mode}-short-landscape.png`),
     });
@@ -242,6 +252,6 @@ test("all four modes remain usable without WebGL in short landscape and 200 perc
   if (await rankingsExpand.isVisible()) await rankingsExpand.click();
   await page.locator(".rankings-workbench").scrollIntoViewIfNeeded();
   await expect(page.getByRole("combobox").nth(0)).toBeVisible();
-  await page.getByRole("combobox").nth(0).selectOption("weekly");
+  await page.getByRole("radio", { name: "Weekly" }).check();
   await page.screenshot({ path: info.outputPath("rankings-200percent.png") });
 });

@@ -32,7 +32,7 @@ export type QuizEvent =
       readonly now: number;
     }
   | {
-      readonly type: "confirm" | "skip" | "tick" | "next";
+      readonly type: "confirm" | "skip" | "tick" | "next" | "clear";
       readonly questionId: string;
       readonly now: number;
     }
@@ -217,6 +217,10 @@ export function quizReducer(state: QuizState, event: QuizEvent): QuizState {
   )
     return record(state, now, "timeout");
   switch (event.type) {
+    case "clear":
+      return state.selected === null
+        ? state
+        : { ...state, selected: null, lastEventAt: now };
     case "pause":
       return {
         ...state,

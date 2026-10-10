@@ -67,6 +67,8 @@ test("discoveries and queued writes survive reload, offline exploration, and rec
   ).toContainText("Saved on this device · 2 explored");
   await explore(page, "France");
   expect(await progress(page)).toEqual(before);
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
   await page.getByText("Local data & offline tools", { exact: true }).click();
   await expect(
     page.getByText(/2 device recovery changes queued locally/),

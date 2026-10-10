@@ -166,7 +166,7 @@ test("mocked signed-in ranked issue requires consent and preserves exact failed 
     .click();
   await expect(
     dialog.getByRole("button", {
-      name: "Sign out of this browser",
+      name: "Sign out",
       exact: true,
     }),
   ).toBeVisible();

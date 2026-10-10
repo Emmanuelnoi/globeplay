@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
+import { formatDate } from "../src/lib/format-date-time";
 import { generateDailyChallenge } from "../src/lib/daily/challenge";
 import { getCountryById } from "../src/lib/countries/country-catalog";
 
@@ -150,7 +151,10 @@ test("daily runs retain hints and feedback, preserve seeded options and export a
   );
   await page.getByText("Daily learning history", { exact: true }).click();
   await expect(
-    page.getByRole("button", { name: `${day} · best 280/300`, exact: true }),
+    page.getByRole("button", {
+      name: `${formatDate(day)} · best 280/300`,
+      exact: true,
+    }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Explore & Compare", exact: true })
@@ -284,10 +288,13 @@ test("first use of the lazy Daily runner works offline after the workspace downl
     new Date().toISOString().slice(0, 10),
   );
   await page.goto("/");
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
   await page.getByText("Local data & offline tools", { exact: true }).click();
   await expect(
     page.getByText("Offline globe ready on this device.", { exact: true }),
   ).toBeVisible({ timeout: 45_000 });
+  await page.getByRole("button", { name: "Close dialog" }).click();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller)

@@ -30,15 +30,27 @@ test("desktop navigation releases empty rail space so quiz controls remain click
 });
 
 async function setup(page: Page, mode: string, difficulty = "easy") {
+  const formatLabels: Record<string, string> = {
+    "find-country": "Find country",
+    "capital-match": "Capital match",
+    "flag-id": "Flag identification",
+    "facts-guess": "Country facts",
+  };
   await page
-    .getByRole("combobox", { name: "Quiz format", exact: true })
-    .selectOption(mode);
+    .getByRole("radio", { name: formatLabels[mode], exact: true })
+    .check();
   await page
-    .getByRole("combobox", { name: "Difficulty", exact: true })
-    .selectOption(difficulty);
+    .getByRole("radio", {
+      name: difficulty[0].toUpperCase() + difficulty.slice(1),
+      exact: true,
+    })
+    .check();
   await page
-    .getByRole("combobox", { name: "Question count", exact: true })
-    .selectOption("5");
+    .getByRole("slider", { name: "Question count", exact: true })
+    .fill("5");
+  await page
+    .getByRole("checkbox", { name: "Auto-next", exact: true })
+    .uncheck();
   await page.getByRole("button", { name: "Start quiz", exact: true }).click();
   await expect(page.locator(".quiz-workbench")).toHaveAttribute(
     "data-quiz-status",
@@ -133,7 +145,9 @@ test("all four quiz formats complete with explicit answers and review on one per
     await expect(
       page.getByRole("heading", { name: "Quiz complete" }),
     ).toBeVisible();
-    await expect(page.getByText(/Quiz saved on this device/)).toBeVisible();
+    await expect(page.locator(".quiz-save-notice")).toContainText(
+      "Saved on this device",
+    );
     await expect(page.locator("canvas.globe-canvas")).toHaveCount(1);
     expect(
       await page
@@ -234,10 +248,13 @@ test("packaged flag quizzes start offline after the anonymous shell is prepared"
   await expect(
     page.getByText("Explore & Compare workspace selected.", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
   await page.getByText("Local data & offline tools", { exact: true }).click();
   await expect(
     page.getByText("Offline globe ready on this device.", { exact: true }),
   ).toBeVisible({ timeout: 45_000 });
+  await page.getByRole("button", { name: "Close dialog" }).click();
   const webkit = testInfo.project.name.includes("webkit");
   if (webkit) {
     // Let service-worker cache hits run while blocking uncached network fetches.

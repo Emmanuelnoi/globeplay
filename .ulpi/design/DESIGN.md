@@ -95,27 +95,27 @@ Do not introduce a second accent for individual features. Quiz, expeditions, com
 
 OKLCH equivalents:
 
-| Role | OKLCH | Hex |
-|---|---|---|
-| Background | `oklch(12.9% 0.041 264.7)` | `#020617` |
-| Elevated | `oklch(18.3% 0.048 263.5)` | `#071127` |
-| Surface | `oklch(20.9% 0.053 263.3)` | `#0b1730` |
+| Role           | OKLCH                      | Hex       |
+| -------------- | -------------------------- | --------- |
+| Background     | `oklch(12.9% 0.041 264.7)` | `#020617` |
+| Elevated       | `oklch(18.3% 0.048 263.5)` | `#071127` |
+| Surface        | `oklch(20.9% 0.053 263.3)` | `#0b1730` |
 | Strong surface | `oklch(25.3% 0.066 262.2)` | `#102142` |
-| Text | `oklch(97.7% 0.011 274.9)` | `#f5f7ff` |
-| Muted text | `oklch(76.8% 0.037 264.3)` | `#a8b4cc` |
-| Subtle text | `oklch(64.2% 0.044 263.5)` | `#7f8da8` |
-| Accent | `oklch(65.7% 0.183 260.5)` | `#4b8dff` |
+| Text           | `oklch(97.7% 0.011 274.9)` | `#f5f7ff` |
+| Muted text     | `oklch(76.8% 0.037 264.3)` | `#a8b4cc` |
+| Subtle text    | `oklch(64.2% 0.044 263.5)` | `#7f8da8` |
+| Accent         | `oklch(65.7% 0.183 260.5)` | `#4b8dff` |
 
 Measured contrast targets:
 
-| Pair | Ratio | Use |
-|---|---:|---|
-| `--gp-text` / `--gp-bg` | 18.86:1 | primary text |
-| `--gp-text-muted` / `--gp-bg` | 9.67:1 | supporting text |
-| `--gp-text-subtle` / `--gp-bg` | 6.03:1 | quiet metadata |
-| `--gp-text` / `--gp-surface` | 16.64:1 | panel text |
-| `--gp-text-muted` / `--gp-surface` | 8.53:1 | panel metadata |
-| `--gp-text-inverse` / `--gp-accent` | 6.30:1 | filled primary actions |
+| Pair                                |   Ratio | Use                    |
+| ----------------------------------- | ------: | ---------------------- |
+| `--gp-text` / `--gp-bg`             | 18.86:1 | primary text           |
+| `--gp-text-muted` / `--gp-bg`       |  9.67:1 | supporting text        |
+| `--gp-text-subtle` / `--gp-bg`      |  6.03:1 | quiet metadata         |
+| `--gp-text` / `--gp-surface`        | 16.64:1 | panel text             |
+| `--gp-text-muted` / `--gp-surface`  |  8.53:1 | panel metadata         |
+| `--gp-text-inverse` / `--gp-accent` |  6.30:1 | filled primary actions |
 
 Semantic colors may not be used as small text without a contrast check. Pair state icons with labels; never rely on color alone.
 
@@ -146,7 +146,7 @@ No all-caps headings except short coordinate/debug labels. Never use emoji as a 
 - Desktop side rail: fixed 72px with labelled hover/focus tooltips. It never expands over globe or dock controls.
 - Desktop stage header: exactly 56px, with title and orbital label sharing one horizontal line. No second title row.
 - Narrow stage header: 52px. Below 440px hide the coordinate eyebrow and visual status copy before truncating the full `World workspace` title; expose Account as a 44px header action.
-- Desktop bottom workbench: non-overlay, full available width, 16px vertical padding. Non-Explore modes retain the compact 148px strip. Explore contains only search and inline comparison, never the selected-country facts. Bound expanded height to 40dvh (maximum 360px) and scroll internally. Selected-country facts appear in one compact expandable side card within the globe field, not a modal. Tablet/mobile retain bounded dock/table overflow and a constrained facts card within the stage, clear of globe controls. On short landscapes preserve at least 45% of viewport height for the globe by tightening the dock cap.
+- Desktop bottom workbench: non-overlay, full available width, 16px vertical padding. The interactive learning docks replace the old fixed 148px strip with content-driven, bounded panels. Each mode has a common header and a task-specific composition, specified in `interactive-learning-docks.md`. Explore contains only search and inline comparison, never the selected-country facts. Bound expanded height to 40dvh (maximum 360px) and scroll internally. Selected-country facts appear in one compact expandable side card within the globe field, not a modal. Tablet/mobile retain bounded dock/table overflow and a constrained facts card within the stage, clear of globe controls. On short landscapes preserve at least 45% of viewport height for the globe by tightening the dock cap.
 - Workbench collapse: 56px desktop and 64px mobile, with the title and 44px toggle retained. Persist this preference per mode locally and default first visits to expanded.
 - Radius: 6px controls; 12px panels/dialogs. Pills only for tags, status, segmented controls, or avatars.
 
@@ -229,13 +229,43 @@ Landscape mobile must preserve at least 45% of viewport height for the globe. If
 
 ## Design preflight
 
-| Axis | Score (0–4) | Evidence |
-|---|---:|---|
-| Product identity | 4 | named direction, product register, globe-first invariant, signature locator |
-| Design-system fit | 4 | Radix/shadcn behavior mapped to locked product tokens |
-| Information architecture | 4 | one persistent globe, one active mode, explicit panel hierarchy |
-| Interaction completeness | 4 | keyboard, pointer, touch, reduced-motion, loading/error/offline behavior |
-| Responsive design | 4 | concrete rail, sheet, table, and landscape rules |
-| Accessibility | 4 | WCAG 2.2 AA targets and canvas alternatives defined |
-| Anti-slop compliance | 4 | specific bans and disciplined use of translucency, radius, accent, icons |
-| Implementation readiness | 4 | exact tokens, dimensions, motion timings, and component rules |
+| Axis                     | Score (0–4) | Evidence                                                                    |
+| ------------------------ | ----------: | --------------------------------------------------------------------------- |
+| Product identity         |           4 | named direction, product register, globe-first invariant, signature locator |
+| Design-system fit        |           4 | Radix/shadcn behavior mapped to locked product tokens                       |
+| Information architecture |           4 | one persistent globe, one active mode, explicit panel hierarchy             |
+| Interaction completeness |           4 | keyboard, pointer, touch, reduced-motion, loading/error/offline behavior    |
+| Responsive design        |           4 | concrete rail, sheet, table, and landscape rules                            |
+| Accessibility            |           4 | WCAG 2.2 AA targets and canvas alternatives defined                         |
+| Anti-slop compliance     |           4 | specific bans and disciplined use of translucency, radius, accent, icons    |
+| Implementation readiness |           4 | exact tokens, dimensions, motion timings, and component rules               |
+
+## Interactive learning docks amendment (2026-10-08)
+
+The user requests a more creative and approachable presentation of information and statistics for all four primary modes. Keep the Nocturne Orbital Console identity; change composition and interaction substantially. A **learning ribbon** connects a meaningful measurement to the next useful action, rather than displaying unexplained numbers. Ruled data, a format chooser, a connected route itinerary, and a ranking board provide variation within this identity. The orbital locator remains the product signature.
+
+Reference provenance: opening https://www.globeplay.world/ was rejected by browser approval because access was declined. No live-site visual review is claimed. The local Angular source in `../3d-global-dashboard` was inspected: game-hub template, stats-panel template, leaderboard template and globe template. Took visible format choices, descriptive difficulties, grouped real statistics, progress feedback and directly selectable ranking periods. Rejected emoji controls, duplicate modal statistics, generic equal cards, and the old panel arrangement. Synthesis: task-specific interactive instruments within the existing persistent-globe workspace, with progressive disclosure for secondary history and recovery.
+
+Dock tokens are existing tokens only: surface/elevated/strong, foreground/muted/accent, Manrope and IBM Plex Mono, 4/8/12/16/24/32 spacing, 6px controls and 12px panel geometry, 120ms control feedback and 180ms disclosure feedback. Numeric emphasis may use the existing 28/34 display role. Desktop expanded cap: min(44dvh, 400px), mobile cap: 42dvh; short landscape cap: 40dvh. Retain explicit existing expedition full-height mode on portrait only. Collapsed: 56px desktop, 64px narrow. Target new controls 48px on touch, 44px desktop. Content scrolls within the dock; header stays visible. No fixed overlay over the globe, no canvas remount. These rules supersede earlier dock height/composition rules; the country side-card stays in the globe.
+
+### Visual information revision
+
+After user review, learning docks prioritize labelled Lucide controls, authentic SVG coverage/route graphics, and ruled semantic data tables. Default visible prose is limited to one short instruction per task plus necessary live safety/status text. Secondary explanations use disclosure. Tables and charts are alternate views of the same country data, never duplicated stacks. Quiz/Ranking selectors have one visible control per setting. See the Revision 2 section of `interactive-learning-docks.md` for the implementation contract.
+
+### Minimal account entry
+
+Account entry uses a narrow single-column form with one primary action and quiet secondary links. No stacked navigation tabs, explanatory callout or decorative header. Existing authenticated sync and ownership safeguards remain visible. See `minimal-login.md` for flows and component rules.
+
+### Minimal signed-in account
+
+Signed-in account uses one identity row with Sign out, a ruled cloud status section and maintenance disclosures. Profile editing and account data are secondary. Sync setup retains explicit ownership selection and unchecked future-progress consent. See `minimal-signed-in.md`.
+
+### Header achievement notices
+
+Earned notices now sit inline in the top navigation before globe status, using a Lucide trophy, short name and X dismiss action. Preserve durable acknowledgement and retry. Narrow notice-bearing headers may use two compact rows; no extra bottom row or dock shrink. See `header-notification.md`.
+
+The user authorizes a restrained amber accent for the header notification card: derive its dark tint and border from the existing warning token and elevated surface. This earned-notice exception keeps all primary navigation and controls electric blue; it adds no palette family or animation.
+
+### Angular-inspired quiz flow
+
+Quiz setup uses visible difficulty choices and a question-count slider; play uses a circular timer, explicit selection/confirm/clear, and optional automatic feedback advancement. Results lead with replay and globe return. All persistence, pause and ownership boundaries remain. See `angular-quiz-flow.md`.

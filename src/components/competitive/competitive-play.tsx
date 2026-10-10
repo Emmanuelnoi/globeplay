@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Same packaged SVG flags as local quiz. */
+import { formatDate, formatCountdown } from "@/lib/format-date-time";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/components/account/use-account";
@@ -245,8 +246,8 @@ export function CompetitivePlay({
           : "Optional ranked play"}
       </h3>
       <p className="competitive-status">
-        Online, server-issued play · {visibleRun?.date ?? date} UTC. Local
-        practice remains separate.
+        Online, server-issued play · {formatDate(visibleRun?.date ?? date)} UTC.
+        Local practice remains separate.
       </p>
       {changed ? (
         <p role="alert">
@@ -521,8 +522,8 @@ function CompetitiveTask({
       {quiz ? (
         <>
           <p role="timer" aria-live="off">
-            About {Math.ceil(remaining / 1000)}s remaining · server clock
-            decides scoring
+            About {formatCountdown(remaining)}s remaining · server clock decides
+            scoring
           </p>
           {remaining === 0 ? (
             <p>
@@ -639,7 +640,7 @@ function CompetitiveTask({
                 <a href={source.url} target="_blank" rel="noreferrer">
                   {source.title}
                 </a>{" "}
-                · {source.publisher} · accessed {source.accessedOn}
+                · {source.publisher} · accessed {formatDate(source.accessedOn)}
               </li>
             ))}
           </ul>

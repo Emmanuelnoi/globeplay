@@ -18,6 +18,7 @@ interface QuizStore {
   history: Session[];
   stats: Stats | null;
   reviewCountryId: string | null;
+  reviewFocusVersion: number;
   initialize: () => Promise<void>;
   retrySave: () => Promise<void>;
   recover: (journal: QuizJournal) => Promise<void>;
@@ -108,6 +109,7 @@ export const useQuizStore = create<QuizStore>((set, get) => ({
   history: [],
   stats: null,
   reviewCountryId: null,
+  reviewFocusVersion: 0,
   initialize: async () => {
     initialization ??= (async () => {
       try {

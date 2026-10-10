@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/format-date-time";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
@@ -25,7 +26,7 @@ export function ExpeditionSources({
                 {source.title}{" "}
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
-              <span> · accessed {source.accessedOn}</span>
+              <span> · accessed {formatDate(source.accessedOn)}</span>
             </li>
           ))}
       </ul>
