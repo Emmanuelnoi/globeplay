@@ -63,7 +63,7 @@ Deployment operations are documented in the
 - Accessible live regions, skip navigation, error/offline/not-found states, and
   explicitly non-production legal placeholders.
 - Security headers and a CSP baseline; privacy-safe observability adapters are
-  disabled until configured.
+  disabled until separately opted in; no analytics provider is installed.
 - Vitest component contracts plus Playwright desktop/mobile and axe smoke tests.
 
 ## Globe and country interaction
@@ -77,7 +77,8 @@ Deployment operations are documented in the
 - Comparison changes reuse outline buffers and pooled markers, not the canvas.
   Discovery hooks deduplicate canonical IDs; IndexedDB atomically persists first
   discoveries and their local outbox. Dock tools provide offline downloads,
-  read-only progress export, and storage diagnostics. Cloud sync is not enabled.
+  read-only progress export, and storage diagnostics. Cloud delivery requires
+  separate account consent.
 - Packaged country indicators are not live data. Missing values display
   “Not available,” never zero.
 
@@ -108,3 +109,21 @@ disabled pending reviewed deployment and acceptance. Live Google/recovery setup
 remains an operator acceptance gate. See
 [cloud progress and deployment gates](./docs/testing/CLOUD_PROGRESS.md) and
 [setup and remaining security gates](./docs/testing/ACCOUNTS_PASSPORT.md).
+
+## Daily Challenge and Rankings (Sprint 8)
+
+- Daily World Challenge reuses the expedition dock: three deterministic stages
+  per UTC date, versioned content, refresh-safe hints/feedback, personal bests and
+  non-punitive history. Local/offline learning remains the default.
+- Result text and image-card downloads are explicit, aggregate-only and
+  spoiler-safe. Achievement notices stay queued until explicitly dismissed.
+- Optional ranked Daily and medium/ten-question quizzes are server-issued, with
+  database timing, revision checks and idempotent request receipts. Local,
+  imported and legacy histories never become ranked proof.
+- Rankings provide mode/UTC-period filters, shared ties, your own rank and a
+  dated public-only offline cache. Public names are generated Explorer aliases,
+  not emails or profile names.
+- Competitive APIs are **disabled by default**. Additive SQL proposals are
+  prepared, not deployed; do not enable flags before approving the deployment
+  and hosted security checks. See [Sprint 8 acceptance](./docs/testing/SPRINT8_ACCEPTANCE.md)
+  and the [diagnostics event map](./docs/testing/SPRINT8_EVENT_MAP.md).

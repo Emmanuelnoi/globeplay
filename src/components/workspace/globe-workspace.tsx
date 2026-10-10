@@ -17,6 +17,7 @@ import { useComparisonUrl } from "./use-comparison-url";
 import { useLocalProgress } from "./use-local-progress";
 import { AccountPrompt } from "../account/account-prompt";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
+import { WorkspaceNotifications } from "./workspace-notifications";
 
 interface GlobeWorkspaceProps {
   initialMode: WorkspaceMode;
@@ -96,9 +97,34 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
     [setAnnouncement],
   );
 
+  useEffect(() => {
+    const openDaily = () => {
+      if (useExpeditionRouteStore.getState().unsaved) {
+        setAnnouncement(
+          "Save your pending journey before opening Daily World Challenge.",
+        );
+        return;
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.set("mode", "expeditions");
+      url.searchParams.set("daily", new Date().toISOString().slice(0, 10));
+      url.searchParams.delete("expedition");
+      window.history.pushState({ mode: "expeditions" }, "", url);
+      setActiveMode("expeditions");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    };
+    window.addEventListener("globeplay:open-daily", openDaily);
+    return () => window.removeEventListener("globeplay:open-daily", openDaily);
+  }, [setActiveMode, setAnnouncement]);
+
   const handleHeaderAccountOpen = useCallback(() => {
     handleAccountOpen("workspace_header");
   }, [handleAccountOpen]);
+  useEffect(() => {
+    const openQuiz = () => handleModeChange("quiz");
+    window.addEventListener("globeplay:open-quiz", openQuiz);
+    return () => window.removeEventListener("globeplay:open-quiz", openQuiz);
+  }, [handleModeChange]);
 
   return (
     <div className="workspace-shell">
@@ -111,6 +137,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
         <GlobeStage onAccountOpen={handleHeaderAccountOpen} />
         <ModeWorkbench mode={activeMode} onAction={setAnnouncement} />
         <AccountPrompt onOpenAccount={handleHeaderAccountOpen} />
+        <WorkspaceNotifications />
       </main>
 
       <p

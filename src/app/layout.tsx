@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s · GlobePlay",
   },
   description:
-    "Explore Earth, play geography challenges, and build interactive expeditions.",
+    "Explore Earth, practice geography quizzes and daily challenges, and follow sourced expeditions.",
   applicationName: "GlobePlay",
   manifest: "/manifest.webmanifest",
   robots: { index: true, follow: true },
@@ -25,6 +25,18 @@ export const metadata: Metadata = {
     title: "GlobePlay",
     description: "Explore Earth through play.",
     siteName: "GlobePlay",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "GlobePlay",
+    description:
+      "Explore Earth through geography quizzes, sourced expeditions and daily challenges.",
+    images: [
+      {
+        url: "/opengraph-image",
+        alt: "GlobePlay world workspace and orbital locator.",
+      },
+    ],
   },
 };
 

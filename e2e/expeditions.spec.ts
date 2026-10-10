@@ -70,6 +70,13 @@ test("expeditions support all five tasks, feedback refresh, stamps and a stable 
   ]) {
     const content = await pack(id);
     await page.goto(`/?mode=expeditions&expedition=${id}`);
+    // This regression measures a live canvas across journey interactions.
+    // Finish its geometry setup before timing an unrelated IDB save: geometry
+    // initialization can briefly monopolize the browser's main thread.
+    await expect(page.locator(".globe-stage")).toHaveAttribute(
+      "data-status",
+      "ready",
+    );
     await page
       .getByRole("button", { name: "Start expedition", exact: true })
       .click();

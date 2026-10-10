@@ -42,6 +42,20 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/api/daily",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
+      ...["competitive-quiz", "competitive-status", "rankings"].map((path) => ({
+        source: `/api/${path}`,
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      })),
+      {
         source: "/sw.js",
         headers: [
           {

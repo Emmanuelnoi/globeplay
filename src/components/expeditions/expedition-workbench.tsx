@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { ChevronDown, ChevronUp, Maximize2, Route } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -34,6 +35,19 @@ import {
 } from "./expedition-library";
 import { ExpeditionRunner } from "./expedition-runner";
 import { ExpeditionResults } from "./expedition-results";
+
+const DailyWorkbench = dynamic(
+  () =>
+    import("../daily/daily-workbench").then((module) => module.DailyWorkbench),
+  {
+    loading: () => (
+      <section className="mode-workbench expedition-workbench">
+        <h2>Daily World Challenge</h2>
+        <p role="status">Loading daily controls…</p>
+      </section>
+    ),
+  },
+);
 
 export function ExpeditionWorkbench() {
   const account = useAccount();
@@ -79,11 +93,54 @@ export function ExpeditionWorkbench() {
       </section>
     );
   return (
-    <ExpeditionSession
+    <ExpeditionRoutes
       key={pinnedOwner}
       owner={pinnedOwner}
       identityChanged={unsaved && resolvedOwner !== pinnedOwner}
     />
+  );
+}
+
+function ExpeditionRoutes({
+  owner,
+  identityChanged,
+}: {
+  owner: string;
+  identityChanged: boolean;
+}) {
+  const [date, setDate] = useState<string | null>(() =>
+    typeof window === "undefined"
+      ? null
+      : new URL(window.location.href).searchParams.get("daily"),
+  );
+  useEffect(() => {
+    const navigate = () => {
+      if (!useExpeditionRouteStore.getState().unsaved)
+        setDate(new URL(window.location.href).searchParams.get("daily"));
+    };
+    window.addEventListener("popstate", navigate);
+    return () => window.removeEventListener("popstate", navigate);
+  }, []);
+  const open = (next: string | null) => {
+    if (useExpeditionRouteStore.getState().unsaved) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("expedition");
+    if (next === null) url.searchParams.delete("daily");
+    else url.searchParams.set("daily", next);
+    window.history.pushState(null, "", url);
+    setDate(next);
+  };
+  return date !== null ? (
+    <DailyWorkbench
+      key={`${owner}:${date}`}
+      owner={owner}
+      date={date}
+      identityChanged={identityChanged}
+      onBack={() => open(null)}
+      onOpenDate={(next) => open(next)}
+    />
+  ) : (
+    <ExpeditionSession owner={owner} identityChanged={identityChanged} />
   );
 }
 
@@ -511,7 +568,8 @@ function ExpeditionSession({
             pack={pack}
             savedStops={record?.journey.checkpoint.attempts.length ?? 0}
             mismatch={mismatch}
-            locked={locked || blocked || busy}
+            locked={locked}
+            disabled={blocked || busy}
             onStart={start}
             onBack={exit}
           />

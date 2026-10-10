@@ -52,11 +52,11 @@ export const modeContent: Record<WorkspaceMode, ModeContent> = {
     eyebrow: "Field 04 / Calibrating",
     title: "Rankings",
     description:
-      "Compare verified geography performance across daily, weekly, and all-time fields.",
+      "Read accepted server-issued results by mode and UTC period. Local practice remains separate.",
     action: "View ranking periods",
-    status: "Compare daily, weekly, and all-time results.",
+    status: "Read daily, weekly, monthly, and all-time results when available.",
     icon: Medal,
-    metric: "03",
+    metric: "04",
     metricLabel: "ranking periods",
   },
 };

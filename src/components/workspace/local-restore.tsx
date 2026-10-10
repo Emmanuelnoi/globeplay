@@ -97,6 +97,12 @@ export function LocalRestore() {
             {preview.expeditions?.conflicts ?? 0} conflicts kept unchanged.
             Account-owned expedition progress is excluded.
           </p>
+          <p>
+            Device daily checkpoints: {preview.daily?.added ?? 0} to add ·{" "}
+            {preview.daily?.duplicates ?? 0} duplicates ·{" "}
+            {preview.daily?.conflicts ?? 0} conflicts kept unchanged.
+            Account-owned daily progress is excluded.
+          </p>
           {preview.ownership.conflicts > 0 ? (
             <p role="alert">
               This backup assigns a quiz differently from this device. Restore
@@ -114,7 +120,8 @@ export function LocalRestore() {
               preview.ownership.conflicts > 0 ||
               (totals.added === 0 &&
                 preview.ownership.added === 0 &&
-                (preview.expeditions?.added ?? 0) === 0)
+                (preview.expeditions?.added ?? 0) === 0 &&
+                (preview.daily?.added ?? 0) === 0)
             }
             onClick={async () => {
               setBusy(true);

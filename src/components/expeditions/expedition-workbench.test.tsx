@@ -24,6 +24,22 @@ vi.mock("@/lib/expeditions/progress-repository", () => ({
   loadExpeditionProgress: mocks.load,
   listExpeditionProgress: mocks.list,
 }));
+// These tests exercise owner/save/navigation safeguards, not lazy pack loading.
+// Resolve one validated bundled fixture before tests start so a cold dynamic
+// catalog transform cannot consume Testing Library's element-wait timeout.
+vi.mock("@/lib/expeditions/catalog", async () => {
+  const [{ default: pack }, { createExpeditionRepository }] = await Promise.all(
+    [
+      import("@/lib/expeditions/content/wonders-of-the-world"),
+      import("@/lib/expeditions/repository"),
+    ],
+  );
+  const catalog = [{ ...pack, bundled: true, load: async () => pack }];
+  return {
+    EXPEDITION_CATALOG: catalog,
+    expeditionRepository: createExpeditionRepository(catalog),
+  };
+});
 beforeEach(() => {
   mocks.account.status = "disabled";
   mocks.account.user = null;

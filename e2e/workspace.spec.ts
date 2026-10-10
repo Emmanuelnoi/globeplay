@@ -220,7 +220,8 @@ test("uses the locked blue theme and compact desktop geometry", async ({
 
   expect(theme.accent).toBe("#4b8dff");
   expect(theme.headingHeight).toBe(56);
-  expect(theme.workbenchHeight).toBeLessThanOrEqual(180);
+  // Daily entry and local recovery status now share the Explore dock.
+  expect(theme.workbenchHeight).toBeLessThanOrEqual(240);
   expect(theme.globeWidth).toBeGreaterThanOrEqual(570);
   await expect(
     page.getByRole("combobox", { name: "Country or capital" }),

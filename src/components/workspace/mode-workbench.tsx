@@ -20,6 +20,7 @@ import { CountrySearch } from "./country-search";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { LocalProgressStatus } from "./local-progress-status";
+import { DailyEntry } from "@/components/daily/daily-entry";
 
 const QuizWorkbench = dynamic(
   () => import("../quiz/quiz-workbench").then((module) => module.QuizWorkbench),
@@ -43,6 +44,23 @@ const ExpeditionWorkbench = dynamic(
       <section className="mode-workbench" aria-label="World Expeditions">
         <h2>World Expeditions</h2>
         <p role="status">Loading expedition controls…</p>
+      </section>
+    ),
+  },
+);
+const RankingsWorkbench = dynamic(
+  () =>
+    import("../rankings/rankings-workbench").then(
+      (module) => module.RankingsWorkbench,
+    ),
+  {
+    loading: () => (
+      <section
+        className="mode-workbench expedition-workbench"
+        aria-label="Rankings"
+      >
+        <h2>Rankings</h2>
+        <p role="status">Loading rankings controls…</p>
       </section>
     ),
   },
@@ -81,6 +99,7 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
 
   if (mode === "quiz") return <QuizWorkbench />;
   if (mode === "expeditions") return <ExpeditionWorkbench />;
+  if (mode === "rankings") return <RankingsWorkbench />;
 
   if (mode === "explore")
     return (
@@ -135,6 +154,7 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
           <CountrySearch />
           <LocalProgressStatus />
           <CountryComparison />
+          <DailyEntry compact />
         </div>
       </section>
     );

@@ -115,6 +115,19 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       const cache = await caches.open(name);
       const cached = await cache.match(url.pathname);
+      // Cached Response.url is the bare precache URL. Worker bootstraps use a
+      // fragment for configuration; propagating that bare URL erases it.
+      // A synthetic response keeps the original requested worker URL instead.
+      if (
+        cached &&
+        (request.destination === "worker" ||
+          request.destination === "sharedworker")
+      )
+        return new Response(cached.body, {
+          status: cached.status,
+          statusText: cached.statusText,
+          headers: cached.headers,
+        });
       // Cleared maps stay uncached until the user explicitly downloads again.
       return cached || fetch(request);
     })(),

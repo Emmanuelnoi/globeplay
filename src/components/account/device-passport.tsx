@@ -64,7 +64,7 @@ export function DevicePassport() {
         Refresh Passport
       </Button>
       <p>
-        Committed progress on this device—not cloud or account totals. Practice
+        Committed progress on this device, not cloud or account totals. Practice
         does not inflate quiz statistics.
       </p>
       {error ? (
@@ -151,8 +151,8 @@ export function DevicePassport() {
             {snapshot.nextGoal}
           </p>
           <p>
-            Stamps arrive with Expeditions. Daily challenges arrive in a later
-            sprint.
+            Expedition stamps and Daily challenge history are saved separately
+            on this device. Ranked results appear only after server acceptance.
           </p>
           <details>
             <summary>Quiz mastery</summary>

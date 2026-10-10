@@ -115,6 +115,7 @@ export async function captureDatabase(
 export async function exportLocalProgress(storage: Pick<Storage, "getItem">) {
   const { expeditionMetadataScope } =
     await import("../expeditions/progress-backup");
+  const { dailyMetadataScope } = await import("../daily/progress-backup");
   const databases = await Promise.all([
     captureDatabase(PROGRESS_DATABASE, [
       ...ENTITY_STORES,
@@ -133,7 +134,10 @@ export async function exportLocalProgress(storage: Pick<Storage, "getItem">) {
   const own = databases.find((db) => db.name === PROGRESS_DATABASE);
   if (own?.stores.metadata) {
     own.stores.metadata = own.stores.metadata.filter((entry) => {
-      if (expeditionMetadataScope(entry.value) === "account") {
+      if (
+        expeditionMetadataScope(entry.value) === "account" ||
+        dailyMetadataScope(entry.value) === "account"
+      ) {
         excludedAccountEntries++;
         return false;
       }

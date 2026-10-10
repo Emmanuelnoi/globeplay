@@ -20,6 +20,15 @@ import { QuizCountryAnswer } from "./quiz-country-answer";
 import { useQuizRuntime } from "./use-quiz-runtime";
 import { LocalProgressStatus } from "@/components/workspace/local-progress-status";
 import { QuizResults, QuizSavedProgress } from "./quiz-review";
+import { DailyEntry } from "@/components/daily/daily-entry";
+import dynamic from "next/dynamic";
+const CompetitivePlay = dynamic(
+  () =>
+    import("@/components/competitive/competitive-play").then(
+      (module) => module.CompetitivePlay,
+    ),
+  { loading: () => <p role="status">Loading ranked controls…</p> },
+);
 
 export const quizModeLabels: Record<QuizMode, string> = {
   "find-country": "Find country",
@@ -59,6 +68,7 @@ export function QuizWorkbench() {
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [count, setCount] = useState<(typeof QUESTION_COUNTS)[number]>(10);
   const [stopping, setStopping] = useState(false);
+  const [competitive, setCompetitive] = useState(false);
   const questionRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const setupRef = useRef<HTMLSelectElement>(null);
@@ -105,6 +115,7 @@ export function QuizWorkbench() {
       data-mode="quiz"
       data-collapsed={collapsed}
       data-quiz-status={status ?? "setup"}
+      data-competitive={competitive}
     >
       <div className="quiz-workbench-header">
         <div className="workbench-title-row">
@@ -136,7 +147,13 @@ export function QuizWorkbench() {
         className="quiz-workbench-body"
         hidden={collapsed}
       >
-        {!session ? (
+        {competitive ? (
+          <CompetitivePlay
+            kind="quiz"
+            mode={mode}
+            onExit={() => setCompetitive(false)}
+          />
+        ) : !session ? (
           <div>
             <form
               onSubmit={(event) => {
@@ -209,7 +226,22 @@ export function QuizWorkbench() {
                 {starting ? "Preparing quiz…" : "Start quiz"}
               </Button>
             </form>
+            {difficulty === "medium" && count === 10 ? (
+              <Button
+                type="button"
+                disabled={starting}
+                onClick={() => setCompetitive(true)}
+              >
+                Explore optional ranked quiz
+              </Button>
+            ) : (
+              <p>
+                Optional ranked play uses Medium difficulty and 10 questions.
+                Other formats remain local learning.
+              </p>
+            )}
             <QuizSavedProgress />
+            <DailyEntry />
           </div>
         ) : terminal ? (
           <div className="quiz-terminal">

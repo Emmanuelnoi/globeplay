@@ -26,10 +26,14 @@ export function TaskControls({
   task,
   answer,
   onChange,
+  preserveOptionOrder = false,
+  disabled = false,
 }: {
   task: ExpeditionTask;
   answer: string | string[];
   onChange: (answer: string | string[]) => void;
+  preserveOptionOrder?: boolean;
+  disabled?: boolean;
 }) {
   const [query, setQuery] = useState("");
   if (task.type === "locate-country") {
@@ -45,12 +49,14 @@ export function TaskControls({
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search by country name"
           autoComplete="off"
+          disabled={disabled}
         />
         <ul aria-label="Country answer results">
           {results.map((country) => (
             <li key={country.id}>
               <Button
                 type="button"
+                disabled={disabled}
                 onClick={() => onChange(country.id)}
                 aria-pressed={answer === country.id}
               >
@@ -95,7 +101,7 @@ export function TaskControls({
                 <Button
                   type="button"
                   size="icon"
-                  disabled={index === 0}
+                  disabled={disabled || index === 0}
                   aria-label={`Move ${label} up`}
                   onClick={() => move(index, -1)}
                 >
@@ -104,7 +110,7 @@ export function TaskControls({
                 <Button
                   type="button"
                   size="icon"
-                  disabled={index === order.length - 1}
+                  disabled={disabled || index === order.length - 1}
                   aria-label={`Move ${label} down`}
                   onClick={() => move(index, 1)}
                 >
@@ -149,9 +155,10 @@ export function TaskControls({
       <fieldset className="quiz-choices">
         <legend>{task.accessiblePrompt}</legend>
         {[...task.options]
-          .sort(
-            (a, b) =>
-              choiceRank(task.prompt + a.id) - choiceRank(task.prompt + b.id),
+          .sort((a, b) =>
+            preserveOptionOrder
+              ? 0
+              : choiceRank(task.prompt + a.id) - choiceRank(task.prompt + b.id),
           )
           .map((option) => (
             <label
@@ -161,6 +168,7 @@ export function TaskControls({
             >
               <input
                 type="radio"
+                disabled={disabled}
                 name="expedition-answer"
                 checked={answer === option.id}
                 onChange={() => onChange(option.id)}
