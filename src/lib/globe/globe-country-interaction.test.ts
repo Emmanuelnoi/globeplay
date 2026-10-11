@@ -73,7 +73,7 @@ function fixture() {
       ),
     );
   }
-  return { interaction, canvas, onSelect, onHover, pointer, group };
+  return { interaction, canvas, onSelect, onHover, pointer, group, camera };
 }
 
 describe("globe interaction", () => {
@@ -161,4 +161,23 @@ describe("globe interaction", () => {
     expect(countryPosition(0, -90).z).toBeCloseTo(2);
     expect(countryPosition(90, 0).y).toBeCloseTo(2);
   });
+});
+
+it("keeps the selected locator small at both near and far zoom distances", () => {
+  const { interaction, canvas, group, camera } = fixture();
+  Object.defineProperty(canvas, "clientHeight", { value: 400 });
+  interaction.setSelectedCountry("DJI");
+  const marker = group.getObjectByName("globe-selected-locator")!;
+  for (const distance of [3, 8]) {
+    camera.position.copy(marker.position).normalize().multiplyScalar(distance);
+    camera.lookAt(0, 0, 0);
+    interaction.updateMarkerScale();
+    group.updateMatrixWorld(true);
+    const left = marker.localToWorld(new Vector3(-0.052, 0, 0)).project(camera);
+    const right = marker.localToWorld(new Vector3(0.052, 0, 0)).project(camera);
+    expect(Math.hypot(right.x - left.x, right.y - left.y) * 200).toBeCloseTo(
+      14,
+      1,
+    );
+  }
 });

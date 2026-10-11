@@ -1,5 +1,21 @@
 "use client";
+/* Packaged local SVG flags do not require image optimization. */
+/* eslint-disable @next/next/no-img-element */
 import { useState } from "react";
+import {
+  X,
+  Table2,
+  ChartNoAxesColumn,
+  Users,
+  CircleDollarSign,
+  HeartPulse,
+  Smile,
+  ChartNoAxesCombined,
+  Globe2,
+  type LucideIcon,
+} from "lucide-react";
+import { DockIconAction } from "./dock-icon-action";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { getCountryById } from "@/lib/countries/country-catalog";
 import {
@@ -13,13 +29,49 @@ import {
 import { useCountryStore } from "@/stores/country-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 
-const columns: { key: ComparisonSort; label: string }[] = [
-  { key: "name", label: "Country" },
-  { key: "population", label: "Population (people)" },
-  { key: "gdpPerCapita", label: "GDP per capita (USD)" },
-  { key: "hdi", label: "HDI (0–1)" },
-  { key: "lifeExpectancy", label: "Life expectancy (years)" },
-  { key: "happiness", label: "Happiness (0–10)" },
+const columns: {
+  key: ComparisonSort;
+  label: string;
+  short: string;
+  unit?: string;
+  icon: LucideIcon;
+}[] = [
+  { key: "name", label: "Country", short: "Country", icon: Globe2 },
+  {
+    key: "population",
+    label: "Population (people)",
+    short: "Population",
+    unit: "people",
+    icon: Users,
+  },
+  {
+    key: "gdpPerCapita",
+    label: "GDP per capita (USD)",
+    short: "GDP / person",
+    unit: "USD",
+    icon: CircleDollarSign,
+  },
+  {
+    key: "hdi",
+    label: "HDI (0–1)",
+    short: "HDI",
+    unit: "0–1",
+    icon: ChartNoAxesCombined,
+  },
+  {
+    key: "lifeExpectancy",
+    label: "Life expectancy (years)",
+    short: "Life expectancy",
+    unit: "years",
+    icon: HeartPulse,
+  },
+  {
+    key: "happiness",
+    label: "Happiness (0–10)",
+    short: "Happiness",
+    unit: "0–10",
+    icon: Smile,
+  },
 ];
 export function CompareCountryButton({ id }: { id: string }) {
   const included = useComparisonStore((state) => state.countryIds.includes(id));
@@ -43,6 +95,16 @@ export function CompareCountryButton({ id }: { id: string }) {
     </>
   );
 }
+type LensMetric = Exclude<ComparisonSort, "name">;
+const lensFormats: Record<LensMetric, { digits: number; currency?: boolean }> =
+  {
+    population: { digits: 0 },
+    gdpPerCapita: { digits: 0, currency: true },
+    hdi: { digits: 3 },
+    lifeExpectancy: { digits: 1 },
+    happiness: { digits: 2 },
+  };
+
 export function CountryComparison() {
   const ids = useComparisonStore((state) => state.countryIds);
   const sort = useComparisonStore((state) => state.sort);
@@ -54,13 +116,18 @@ export function CountryComparison() {
   const selectedId = useCountryStore((state) => state.selectedCountryId);
   const countries = sortComparedCountries(ids, sort, direction);
   const pending = pendingId ? getCountryById(pendingId) : undefined;
-  const [shareMessage, setShareMessage] = useState("");
-  if (!countries.length && !pending)
-    return (
-      <p className="comparison-empty">
-        Explore a country, then choose Add to comparison in its facts card.
-      </p>
-    );
+  const [representation, setRepresentation] = useState<"table" | "chart">(
+    "table",
+  );
+  const [lens, setLens] = useState<LensMetric>("population");
+  const maximum = Math.max(
+    0,
+    ...countries.map((country) => country[lens] ?? 0),
+  );
+  const focus = (id: string) => {
+    useCountryStore.getState().selectCountry(id, true);
+    useWorkspaceStore.getState().setActiveMode("explore");
+  };
   return (
     <section
       id="country-comparison"
@@ -68,9 +135,139 @@ export function CountryComparison() {
       aria-label="Country comparison"
       tabIndex={-1}
     >
-      <h3>
-        Country comparison <span>{ids.length}/5 in comparison</span>
-      </h3>
+      <div className="comparison-heading">
+        <h3>Country comparison</h3>
+        <span>{ids.length}/5 in comparison</span>
+        {countries.length ? (
+          <div
+            className="comparison-view-control"
+            role="group"
+            aria-label="Comparison view"
+          >
+            <Button
+              aria-pressed={representation === "table"}
+              onClick={() => setRepresentation("table")}
+            >
+              <Icon icon={Table2} size={16} />
+              Table
+            </Button>
+            <Button
+              aria-pressed={representation === "chart"}
+              onClick={() => setRepresentation("chart")}
+            >
+              <Icon icon={ChartNoAxesColumn} size={16} />
+              Chart
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {countries.length ? (
+        <div className="comparison-selection-row">
+          <ul
+            className="comparison-country-chips"
+            aria-label="Compared countries"
+          >
+            {countries.map((country) => (
+              <li key={country.id}>
+                <button
+                  type="button"
+                  onClick={() => focus(country.id)}
+                  aria-label={`Explore ${country.name} from comparison strip`}
+                >
+                  <img
+                    src={`/flags/${country.alpha2.toLowerCase()}.svg`}
+                    width={24}
+                    height={16}
+                    alt=""
+                  />
+                  {country.name}
+                </button>
+                <DockIconAction
+                  label={`Remove ${country.name} from comparison strip`}
+                  icon={X}
+                  onClick={() => remove(country.id)}
+                />
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="secondary"
+            className="comparison-clear-all"
+            onClick={clear}
+          >
+            Clear all
+          </Button>
+        </div>
+      ) : (
+        <div className="comparison-start">
+          <Icon icon={Table2} size={32} />
+          <p>Add up to five countries to compare.</p>
+          <div>
+            {["GHA", "JPN"].map((id) => {
+              const country = getCountryById(id);
+              return country ? (
+                <Button
+                  key={id}
+                  variant="secondary"
+                  onClick={() => useComparisonStore.getState().addCountry(id)}
+                >
+                  <img
+                    src={`/flags/${country.alpha2.toLowerCase()}.svg`}
+                    width={24}
+                    height={16}
+                    alt=""
+                  />
+                  Compare {country.name}
+                </Button>
+              ) : null;
+            })}
+          </div>
+        </div>
+      )}
+      {countries.length && representation === "chart" ? (
+        <div className="comparison-lens" aria-label="Country comparison chart">
+          <label htmlFor="comparison-lens-metric">Compare by</label>
+          <select
+            id="comparison-lens-metric"
+            value={lens}
+            onChange={(event) => setLens(event.target.value as LensMetric)}
+          >
+            {columns
+              .filter((column) => column.key !== "name")
+              .map((column) => (
+                <option key={column.key} value={column.key}>
+                  {column.label}
+                </option>
+              ))}
+          </select>
+          <ul>
+            {countries.map((country) => {
+              const value = country[lens];
+              const format = lensFormats[lens];
+              return (
+                <li key={country.id}>
+                  <button type="button" onClick={() => focus(country.id)}>
+                    {country.name}
+                  </button>
+                  <span>{metric(value, format.digits, format.currency)}</span>
+                  {value !== null ? (
+                    <meter
+                      min={0}
+                      max={maximum || 1}
+                      value={value}
+                      aria-label={`${country.name}: ${metric(value, format.digits, format.currency)}; ${columns.find((column) => column.key === lens)?.label}`}
+                    />
+                  ) : (
+                    <span className="comparison-missing">
+                      No indicator in this snapshot
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
       {pending ? (
         <section
           className="comparison-replace"
@@ -103,7 +300,7 @@ export function CountryComparison() {
           </Button>
         </section>
       ) : null}
-      {countries.length ? (
+      {countries.length && representation === "table" ? (
         <div
           className="comparison-scroll"
           role="region"
@@ -119,6 +316,7 @@ export function CountryComparison() {
                 {columns.map((column) => (
                   <th
                     key={column.key}
+                    aria-label={column.label}
                     scope="col"
                     aria-sort={
                       sort === column.key
@@ -128,8 +326,16 @@ export function CountryComparison() {
                         : "none"
                     }
                   >
-                    <button type="button" onClick={() => setSort(column.key)}>
-                      {column.label}
+                    <button
+                      type="button"
+                      aria-label={`Sort by ${column.label}`}
+                      onClick={() => setSort(column.key)}
+                    >
+                      <Icon icon={column.icon} size={16} />
+                      <span>
+                        {column.short}
+                        {column.unit ? <small>{column.unit}</small> : null}
+                      </span>
                       {sort === column.key
                         ? direction === "asc"
                           ? " ↑"
@@ -160,8 +366,16 @@ export function CountryComparison() {
                           useWorkspaceStore.getState().setActiveMode("explore");
                         }}
                       >
-                        {country.name}
-                        <span>{country.capital}</span>
+                        <img
+                          src={`/flags/${country.alpha2.toLowerCase()}.svg`}
+                          width={28}
+                          height={20}
+                          alt=""
+                        />
+                        <span className="comparison-country-name">
+                          {country.name}
+                          <small>{country.capital}</small>
+                        </span>
                         {exploring ? (
                           <span className="comparison-exploring">
                             Exploring
@@ -175,14 +389,12 @@ export function CountryComparison() {
                     <td>{metric(country.lifeExpectancy)}</td>
                     <td>{metric(country.happiness, 2)}</td>
                     <td>
-                      <Button
-                        variant="secondary"
+                      <DockIconAction
                         className="comparison-remove"
-                        aria-label={`Remove ${country.name} from comparison`}
+                        label={`Remove ${country.name} from comparison`}
+                        icon={X}
                         onClick={() => remove(country.id)}
-                      >
-                        Remove
-                      </Button>
+                      />
                     </td>
                   </tr>
                 );
@@ -190,52 +402,7 @@ export function CountryComparison() {
             </tbody>
           </table>
         </div>
-      ) : (
-        <p className="comparison-empty">
-          No countries yet. Search for a country or add one from its facts.
-        </p>
-      )}
-      <p className="country-data-note">
-        Packaged October 2025 catalog snapshot, not live data. Source years and
-        coverage vary; some indicators are estimated. Not available means
-        missing, not zero.
-      </p>
-      <details className="comparison-indicator-details">
-        <summary>About these indicators</summary>
-        <p>
-          Population counts people. GDP per capita is economic output per
-          person, not personal income. HDI combines health, education and
-          standard of living on a 0–1 scale. Life expectancy is measured in
-          years. Happiness is reported life evaluation on a 0–10 scale.
-        </p>
-      </details>
-      <div className="comparison-share">
-        {ids.length ? (
-          <Button
-            variant="secondary"
-            className="comparison-remove"
-            onClick={clear}
-          >
-            Clear comparison
-          </Button>
-        ) : null}
-        <Button
-          variant="secondary"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(window.location.href);
-              setShareMessage("Comparison link copied.");
-            } catch {
-              setShareMessage(
-                "Copy the URL from your browser address bar to share this comparison.",
-              );
-            }
-          }}
-        >
-          Copy comparison link
-        </Button>
-        <p role="status">{shareMessage}</p>
-      </div>
+      ) : null}
     </section>
   );
 }

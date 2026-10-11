@@ -1,7 +1,23 @@
 "use client";
 
+import {
+  formatDate,
+  formatDateTime,
+  formatSeconds,
+} from "@/lib/format-date-time";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Medal } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Medal,
+  Trophy,
+  RefreshCw,
+  Users,
+  ChartNoAxesColumn,
+  Clock,
+  Check,
+} from "lucide-react";
+import { DockIconAction } from "@/components/workspace/dock-icon-action";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useAccount } from "@/components/account/use-account";
@@ -156,6 +172,10 @@ export function RankingsWorkbench() {
     view.status === "ready" && view.actor === actor && actor !== null;
   const own = showOwn ? snapshot?.ownRank : null;
   const rowCount = snapshot?.rows.length ?? 0;
+  const maxScore = Math.max(
+    0,
+    ...(snapshot?.rows.map((row) => row.score) ?? []),
+  );
   useEffect(() => {
     if (view.status === "loading") return;
     captureProductEvent({
@@ -173,15 +193,17 @@ export function RankingsWorkbench() {
     );
   return (
     <section
-      className={`mode-workbench expedition-workbench rankings-workbench${collapsed ? " mode-workbench--collapsed" : ""}`}
+      className={`mode-workbench expedition-workbench rankings-workbench learning-dock${collapsed ? " mode-workbench--collapsed" : ""}`}
       aria-labelledby="workbench-title"
       data-mode="rankings"
       data-collapsed={collapsed}
     >
-      <div className="expedition-workbench-header">
-        <div className="workbench-title-row">
-          <Icon icon={Medal} size={22} />
-          <h2 id="workbench-title">Rankings</h2>
+      <div className="expedition-workbench-header learning-dock-header">
+        <div className="learning-dock-title">
+          <div className="workbench-title-row">
+            <Icon icon={Medal} size={22} />
+            <h2 id="workbench-title">Rankings</h2>
+          </div>
         </div>
         <button
           type="button"
@@ -198,24 +220,33 @@ export function RankingsWorkbench() {
       </div>
       <div
         id="rankings-details"
-        className="expedition-workbench-body"
+        className="expedition-workbench-body learning-dock-body"
         hidden={collapsed}
       >
         <div className="rankings-filters">
-          <label>
-            Period
-            <select
-              value={period}
-              onChange={(event) =>
-                setPeriod(event.target.value as RankingQuery["period"])
-              }
-            >
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
-              <option value="all-time">All time</option>
-            </select>
-          </label>
+          <fieldset className="rankings-periods">
+            <legend>Ranking period</legend>
+            <div>
+              {(["daily", "weekly", "monthly", "all-time"] as const).map(
+                (item) => (
+                  <label key={item} data-selected={period === item}>
+                    <input
+                      type="radio"
+                      name="ranking-period"
+                      value={item}
+                      checked={period === item}
+                      onChange={() => setPeriod(item)}
+                    />
+                    <span>
+                      {item === "all-time"
+                        ? "All time"
+                        : item.charAt(0).toUpperCase() + item.slice(1)}
+                    </span>
+                  </label>
+                ),
+              )}
+            </div>
+          </fieldset>
           <label>
             Mode
             <select
@@ -231,41 +262,63 @@ export function RankingsWorkbench() {
               ))}
             </select>
           </label>
-          <Button
+          <DockIconAction
+            label="Refresh rankings"
+            icon={RefreshCw}
             onClick={() => setRefresh((value) => value + 1)}
             disabled={view.status === "loading"}
-          >
-            Refresh rankings
-          </Button>
+          />
         </div>
         <p className="rankings-context">
-          {bounds
-            ? `${bounds.start} 00:00 UTC to ${bounds.end} 00:00 UTC (end exclusive)`
-            : `All accepted dates through ${date} UTC`}
-          . Content, generator and scoring version 1.
+          {period === "all-time" ? "All time" : formatDate(date)} · UTC
         </p>
-        <p role="status" aria-live="polite">
-          {view.status === "loading"
-            ? "Loading rankings for these filters…"
-            : view.status === "unavailable"
-              ? "Rankings are not deployed or available yet. Local practice remains available; local history is never treated as ranked proof."
-              : view.status === "offline"
-                ? "Offline. Showing a saved public snapshot, not live rankings."
-                : view.status === "error"
-                  ? snapshot
-                    ? "Rankings could not refresh. The saved public snapshot is retained."
-                    : "Rankings could not load. No saved snapshot is available for these filters."
-                  : snapshot?.rows.length
-                    ? `${snapshot.participants} participants. Rankings loaded.`
-                    : "No accepted results in this period yet."}
-        </p>
+        <div
+          className="rankings-board-status"
+          data-state={view.status}
+          data-has-results={Boolean(snapshot?.rows.length)}
+          aria-busy={view.status === "loading"}
+        >
+          {!snapshot?.rows.length ? <Icon icon={Trophy} size={28} /> : null}
+          <p role="status" aria-live="polite">
+            {view.status === "loading"
+              ? "Loading rankings…"
+              : view.status === "unavailable"
+                ? "Rankings unavailable"
+                : view.status === "offline"
+                  ? "Offline. Showing a saved public snapshot, not live rankings."
+                  : view.status === "error"
+                    ? snapshot
+                      ? "Rankings could not refresh. The saved public snapshot is retained."
+                      : "Rankings could not load. No saved snapshot is available for these filters."
+                    : snapshot?.rows.length
+                      ? "Rankings loaded."
+                      : "No accepted results in this period yet."}
+          </p>
+        </div>
+        {snapshot?.rows.length ? (
+          <dl className="rankings-overview">
+            <div>
+              <dt>
+                <Icon icon={Users} size={16} />
+                Explorers
+              </dt>
+              <dd>{snapshot.participants}</dd>
+            </div>
+            <div>
+              <dt>
+                <Icon icon={ChartNoAxesColumn} size={16} />
+                Best score
+              </dt>
+              <dd>
+                {maxScore}
+                <span> points</span>
+              </dd>
+            </div>
+          </dl>
+        ) : null}
         {view.fetchedAt && snapshot ? (
-          <p>
-            Public snapshot fetched{" "}
-            {new Date(view.fetchedAt)
-              .toISOString()
-              .replace("T", " ")
-              .replace(".000Z", " UTC")}
+          <p className="rankings-snapshot-date">
+            Public snapshot fetched {formatDateTime(view.fetchedAt)}
             {view.status === "ready" && !view.cached
               ? ". Offline cache could not be saved."
               : "."}
@@ -277,11 +330,18 @@ export function RankingsWorkbench() {
           </Button>
         ) : null}
         {own ? (
-          <p className="rankings-own">
-            Your position: rank {own.rank} · {own.score} points ·{" "}
-            {own.correctAnswers}/{own.totalQuestions} correct ·{" "}
-            {(own.durationMilliseconds / 1000).toFixed(1)} server seconds.
-          </p>
+          <div className="rankings-own">
+            <span className="sr-only">Your position: rank {own.rank}</span>
+            <div>
+              <span>Your verified position</span>
+              <strong>#{own.rank}</strong>
+            </div>
+            <p>
+              {own.score} points · {own.correctAnswers}/{own.totalQuestions}{" "}
+              correct · {formatSeconds(own.durationMilliseconds)} server
+              seconds.
+            </p>
+          </div>
         ) : view.status === "ready" && actor ? (
           <p>No accepted position for your account in this period.</p>
         ) : null}
@@ -298,24 +358,52 @@ export function RankingsWorkbench() {
                 <tr>
                   <th scope="col">Rank</th>
                   <th scope="col">Explorer</th>
-                  <th scope="col">Score (points)</th>
-                  <th scope="col">Correct answers</th>
-                  <th scope="col">Server time (seconds)</th>
+                  <th scope="col">
+                    <Icon icon={ChartNoAxesColumn} size={16} />
+                    Score (points)
+                  </th>
+                  <th scope="col">
+                    <Icon icon={Check} size={16} />
+                    Correct answers
+                  </th>
+                  <th scope="col" aria-label="Server time (seconds)">
+                    <Icon icon={Clock} size={16} />
+                    Time <small>(s)</small>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {snapshot.rows.map((row) => (
                   <tr key={row.displayName} data-own={showOwn && row.isOwn}>
-                    <th scope="row">{row.rank}</th>
+                    <th scope="row">
+                      <span className="ranking-position">
+                        {row.rank <= 3 ? (
+                          <Icon
+                            icon={row.rank === 1 ? Trophy : Medal}
+                            size={18}
+                          />
+                        ) : null}
+                        {row.rank}
+                      </span>
+                    </th>
                     <td>
                       {row.displayName}
                       {showOwn && row.isOwn ? " (you)" : ""}
                     </td>
-                    <td>{row.score}</td>
+                    <td className="rankings-score">
+                      <span>{row.score}</span>
+                      <span
+                        className="rankings-score-bar"
+                        aria-hidden="true"
+                        style={{
+                          width: `${(row.score / (maxScore || 1)) * 100}%`,
+                        }}
+                      />
+                    </td>
                     <td>
                       {row.correctAnswers}/{row.totalQuestions}
                     </td>
-                    <td>{(row.durationMilliseconds / 1000).toFixed(1)}</td>
+                    <td>{formatSeconds(row.durationMilliseconds)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -330,23 +418,12 @@ export function RankingsWorkbench() {
               : "a geography quiz"}
           </Button>
         ) : null}
-        <details className="rankings-help">
-          <summary>How rankings work</summary>
-          <p>
-            Only accepted server-issued results appear here. Each explorer
-            contributes their best result for this mode and UTC period. Scores
-            descend, then correct answers descend, then server time ascends.
-            Identical values share a rank. Public names are assigned pseudonyms,
-            not profile names.
-          </p>
-          <p>
-            Daily has three stages. Ranked quizzes use medium difficulty and ten
-            questions. Other practice, offline results and imported learning
-            history are not uploaded automatically or ranked. Public rows can be
-            read without signing in. Sign in and explicitly choose ranked play
-            to earn a position.
-          </p>
-        </details>
+        <p className="rankings-period-note">
+          {bounds
+            ? `${formatDate(bounds.start)} 00:00 UTC to ${formatDate(bounds.end)} 00:00 UTC (end exclusive)`
+            : `All accepted dates through ${formatDate(date)} UTC`}
+          . Content, generator and scoring version 1.
+        </p>
       </div>
     </section>
   );

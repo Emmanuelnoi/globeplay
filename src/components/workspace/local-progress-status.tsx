@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { useDiscoveryStore } from "@/stores/discovery-store";
 import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
-import { LocalRecoveryTools } from "./local-recovery-tools";
 
 export function LocalProgressStatus() {
   const status = useLocalProgressStore((state) => state.status);
@@ -49,7 +48,6 @@ export function LocalProgressStatus() {
           </p>
         ) : null}
       </div>
-      <LocalRecoveryTools />
       {status === "error" || preferencesError ? (
         <Button
           variant="secondary"

@@ -35,7 +35,7 @@ export interface GlobeEngineController {
   zoomBy(factor: number): void;
   setSelectedCountry(countryId: string | null): void;
   setComparedCountries(countryIds: readonly string[]): void;
-  focusCountry(countryId: string): void;
+  focusCountry(countryId: string, options?: { zoom: "maximum" }): void;
   setCountryInteractionEnabled(enabled: boolean): void;
   setRoute?(route: GlobeRouteCommand | null): void;
   skipRouteAnimation?(): void;

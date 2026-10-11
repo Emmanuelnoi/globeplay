@@ -185,3 +185,28 @@ describe("globe retry isolation", () => {
     ).toHaveFocus();
   });
 });
+
+it("zooms quiz review to the closest view and refocuses repeat clicks on the same country", async () => {
+  render(<GlobeStage onAccountOpen={vi.fn()} />);
+  await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+  act(() => {
+    mock.options[0].onReady?.();
+    useWorkspaceStore.setState({ activeMode: "quiz" });
+    useQuizStore.setState((state) => ({
+      reviewCountryId: "DJI",
+      reviewFocusVersion: state.reviewFocusVersion + 1,
+    }));
+  });
+  await waitFor(() =>
+    expect(mock.focus).toHaveBeenLastCalledWith("DJI", { zoom: "maximum" }),
+  );
+  mock.focus.mockClear();
+  act(() =>
+    useQuizStore.setState((state) => ({
+      reviewFocusVersion: state.reviewFocusVersion + 1,
+    })),
+  );
+  await waitFor(() =>
+    expect(mock.focus).toHaveBeenCalledWith("DJI", { zoom: "maximum" }),
+  );
+});

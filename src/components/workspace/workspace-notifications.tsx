@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
+import { Trophy, X } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
+import { DockIconAction } from "./dock-icon-action";
 import { useNotificationStore } from "@/stores/notification-store";
 
 /** One persistent, non-overlay notice. Earned notices require explicit acknowledgement. */
@@ -31,30 +33,52 @@ export function WorkspaceNotifications() {
     else document.getElementById("workspace-content")?.focus();
   }, [current?.id, current]);
   if (!current) return null;
+  const achievement = current.kind === "achievement";
+  const message = achievement
+    ? current.message.replace(/ · saved on this device$/, "")
+    : current.message;
   return (
     <aside
       className="workspace-notifications"
       aria-label="Workspace notifications"
+      aria-busy={pending === current.id}
     >
-      <div role="status" aria-live="polite" aria-atomic="true">
-        <strong>{current.title}</strong>
-        <p>{current.message}</p>
+      <div
+        className="workspace-notification-copy"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {achievement ? <Icon icon={Trophy} size={18} /> : null}
+        <span className="sr-only">{current.title}: </span>
+        <span
+          className="workspace-notification-message"
+          title={current.message}
+        >
+          {message}
+        </span>
         {items.length > 1 ? (
-          <span>{items.length - 1} more queued notices.</span>
+          <span className="workspace-notification-count">
+            <span aria-hidden="true">+{items.length - 1}</span>
+            <span className="sr-only">
+              {items.length - 1} more queued notices.
+            </span>
+          </span>
+        ) : null}
+        {pending === current.id ? (
+          <span className="sr-only">Saving acknowledgement…</span>
         ) : null}
       </div>
-      <span ref={dismiss}>
-        <Button
+      <span className="workspace-notification-dismiss" ref={dismiss}>
+        <DockIconAction
+          icon={X}
+          label="Dismiss notification"
           disabled={pending === current.id}
           onClick={() => {
             returningFocus.current = true;
             void useNotificationStore.getState().acknowledge(current.id);
           }}
-        >
-          {pending === current.id
-            ? "Saving acknowledgement…"
-            : "Dismiss notification"}
-        </Button>
+        />
       </span>
       {error ? (
         <p role="alert">{error} Use Dismiss notification to retry.</p>

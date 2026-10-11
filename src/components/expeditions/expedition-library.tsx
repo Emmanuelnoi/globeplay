@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Route, Clock3, Check, MapPin, ListFilter, Flag } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
 import { ExpeditionSources } from "./expedition-runner";
@@ -23,19 +25,17 @@ export type LibraryProgress = {
 export function ExpeditionLibrary({
   entries,
   progress,
+  progressLoading = false,
   onPreview,
   onRetry,
   loading,
-  offline,
-  offlineReady = false,
 }: {
   entries: readonly LibraryEntry[];
   progress: readonly LibraryProgress[];
+  progressLoading?: boolean;
   onPreview: (pack: Expedition) => void;
   onRetry: (id: string) => void;
   loading: boolean;
-  offline: boolean;
-  offlineReady?: boolean;
 }) {
   const [topic, setTopic] = useState("");
   const [difficulty, setDifficulty] = useState("");
@@ -50,117 +50,166 @@ export function ExpeditionLibrary({
   const topics = Array.from(
     new Set(entries.flatMap((entry) => (entry.pack ? [entry.pack.topic] : []))),
   );
-  const renderEntry = (entry: LibraryEntry, featured = false) => {
-    const saved = progress.find(
+  const currentProgress = (entry: LibraryEntry) =>
+    progress.find(
       (item) =>
         item.packId === entry.id &&
         item.contentVersion === entry.pack?.contentVersion,
     );
+  const available = entries.filter((entry) => entry.pack);
+  const completedCount = available.filter(
+    (entry) => currentProgress(entry)?.completed,
+  ).length;
+  const renderEntry = (entry: LibraryEntry, featured = false) => {
+    const saved = currentProgress(entry);
     return (
-      <li
+      <tr
         key={entry.id}
-        className={featured ? "expedition-featured" : "expedition-library-row"}
+        className={featured ? "expedition-manifest-featured" : undefined}
       >
-        <div>
-          <h4>{entry.title}</h4>
+        <th scope="row">
+          <span className="expedition-manifest-title">{entry.title}</span>
           {entry.pack ? (
-            <>
-              <p>{entry.pack.learningObjective}</p>
-              <span>
-                {entry.pack.durationMinutes} min · {entry.pack.difficulty} ·{" "}
-                {entry.pack.stops.length} stops
-              </span>
-              <p className="expedition-offline-label">
-                {offline ? "Offline · " : ""}
-                {offlineReady
-                  ? "Available offline"
-                  : "Text ready for this visit · use workspace offline download before leaving"}
-              </p>
-              {saved ? (
-                <p>
-                  {saved.completed
-                    ? "Completed · stamp earned"
-                    : `${saved.completedStops} of ${saved.totalStops} stops saved`}
-                </p>
-              ) : null}
-            </>
+            <span className="expedition-manifest-difficulty">
+              {entry.pack.difficulty}
+            </span>
           ) : (
-            <p role="status">
-              Content unavailable ({entry.id}): {entry.error}
-            </p>
+            <span role="status">
+              Unavailable: {entry.error ?? "Loading content…"}
+            </span>
           )}
-        </div>
-        {entry.pack ? (
-          <Button
-            variant={featured ? "primary" : "secondary"}
-            onClick={() => onPreview(entry.pack!)}
-          >
-            {saved && !saved.completed ? "Continue journey" : "Preview route"}
-          </Button>
-        ) : (
-          <Button onClick={() => onRetry(entry.id)}>Retry {entry.title}</Button>
-        )}
-      </li>
+        </th>
+        <td>
+          {entry.pack ? (
+            <div className="expedition-manifest-stops">
+              <span>{entry.pack.stops.length}</span>
+              <div className="expedition-route-markers" aria-hidden="true">
+                {entry.pack.stops.map((stop, index) => (
+                  <span
+                    key={stop.id}
+                    data-completed={index < (saved?.completedStops ?? 0)}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            "—"
+          )}
+        </td>
+        <td>{entry.pack ? `${entry.pack.durationMinutes} min` : "—"}</td>
+        <td>
+          {entry.pack ? (
+            progressLoading ? (
+              "…"
+            ) : (
+              <div className="expedition-manifest-progress">
+                <progress
+                  aria-label={`${entry.title} saved progress`}
+                  value={saved?.completedStops ?? 0}
+                  max={entry.pack.stops.length}
+                />
+                <span>
+                  {saved?.completed
+                    ? "Completed"
+                    : `${saved?.completedStops ?? 0}/${entry.pack.stops.length} saved`}
+                </span>
+              </div>
+            )
+          ) : (
+            "—"
+          )}
+        </td>
+        <td>
+          {entry.pack ? (
+            <Button
+              variant={featured ? "primary" : "secondary"}
+              onClick={() => onPreview(entry.pack!)}
+            >
+              {saved && !saved.completed ? "Continue journey" : "Preview route"}
+            </Button>
+          ) : (
+            <Button onClick={() => onRetry(entry.id)}>
+              Retry {entry.title}
+            </Button>
+          )}
+        </td>
+      </tr>
     );
   };
-  const continues = filtered.filter((entry) =>
-    progress.some(
-      (item) =>
-        item.packId === entry.id && !item.completed && item.completedStops > 0,
-    ),
-  );
-  const completed = filtered.filter((entry) =>
-    progress.some((item) => item.packId === entry.id && item.completed),
+  const continues = filtered.filter((entry) => {
+    const saved = currentProgress(entry);
+    return saved && !saved.completed && saved.completedStops > 0;
+  });
+  const completed = filtered.filter(
+    (entry) => currentProgress(entry)?.completed,
   );
   const newEntries = filtered.filter(
     (entry) => !continues.includes(entry) && !completed.includes(entry),
   );
   return (
     <div className="expedition-library">
-      <h3>Choose a connected journey</h3>
-      <p>Learn relationships between places. No account or timer required.</p>
-      <DailyEntry />
-      <div className="expedition-filters">
-        <label>
-          Topic
-          <select
-            value={topic}
-            onChange={(event) => setTopic(event.target.value)}
-          >
-            <option value="">All topics</option>
-            {topics.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Difficulty
-          <select
-            value={difficulty}
-            onChange={(event) => setDifficulty(event.target.value)}
-          >
-            <option value="">All difficulties</option>
-            {["introductory", "intermediate", "advanced"].map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Duration
-          <select
-            value={duration}
-            onChange={(event) => setDuration(event.target.value)}
-          >
-            <option value="">Any duration</option>
-            <option value="10">Up to 10 minutes</option>
-            <option value="20">Up to 20 minutes</option>
-          </select>
-        </label>
+      <div className="expedition-library-intro">
+        <div>
+          <h3>
+            <Icon icon={Route} size={20} /> Route manifest
+          </h3>
+        </div>
+        <dl className="expedition-library-totals">
+          <div>
+            <dt>Available routes</dt>
+            <dd>{loading ? "…" : available.length}</dd>
+          </div>
+          <div>
+            <dt>Routes completed</dt>
+            <dd>{loading || progressLoading ? "…" : completedCount}</dd>
+          </div>
+        </dl>
       </div>
-      <p role="status">
-        {loading
-          ? "Loading expedition catalog…"
-          : `${filtered.length} expeditions match your filters.`}
+      <details className="expedition-filter-details">
+        <summary>
+          <Icon icon={ListFilter} size={16} /> Filter
+          {topic || difficulty || duration ? " · filters applied" : ""}
+        </summary>
+        <div className="expedition-filters">
+          <label>
+            Topic
+            <select
+              value={topic}
+              onChange={(event) => setTopic(event.target.value)}
+            >
+              <option value="">All topics</option>
+              {topics.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Difficulty
+            <select
+              value={difficulty}
+              onChange={(event) => setDifficulty(event.target.value)}
+            >
+              <option value="">All difficulties</option>
+              {["introductory", "intermediate", "advanced"].map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Duration
+            <select
+              value={duration}
+              onChange={(event) => setDuration(event.target.value)}
+            >
+              <option value="">Any duration</option>
+              <option value="10">Up to 10 minutes</option>
+              <option value="20">Up to 20 minutes</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      <p className="expedition-filter-result" role="status">
+        {loading ? "Loading expedition catalog…" : `${filtered.length} routes`}
       </p>
       {!loading && !filtered.length ? (
         <>
@@ -179,26 +228,66 @@ export function ExpeditionLibrary({
           </Button>
         </>
       ) : null}
-      {continues.length ? (
-        <section>
-          <h3>Continue</h3>
-          <ul>{continues.map((entry) => renderEntry(entry))}</ul>
-        </section>
+      {filtered.length ? (
+        <div
+          className="expedition-manifest-wrap"
+          role="region"
+          aria-label="Expedition route manifest"
+          tabIndex={0}
+        >
+          <table className="expedition-manifest">
+            <caption className="sr-only">Expedition route manifest</caption>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <Icon icon={Route} size={14} />
+                  Journey
+                </th>
+                <th scope="col">
+                  <Icon icon={Flag} size={14} />
+                  Stops
+                </th>
+                <th scope="col">
+                  <Icon icon={Clock3} size={14} />
+                  Time
+                </th>
+                <th scope="col">Progress</th>
+                <th scope="col">
+                  <span className="sr-only">Action</span>
+                </th>
+              </tr>
+            </thead>
+            {[
+              { label: "Continue", rows: continues },
+              { label: "New expeditions", rows: newEntries },
+              { label: "Completed", rows: completed },
+            ]
+              .filter((group) => group.rows.length)
+              .map((group) => (
+                <tbody key={group.label}>
+                  <tr className="expedition-manifest-group">
+                    <th colSpan={5} scope="rowgroup">
+                      {group.label}
+                    </th>
+                  </tr>
+                  {group.rows.map((entry, index) =>
+                    renderEntry(
+                      entry,
+                      group.label === "Continue"
+                        ? index === 0
+                        : group.label === "New expeditions" &&
+                            !continues.length &&
+                            index === 0,
+                    ),
+                  )}
+                </tbody>
+              ))}
+          </table>
+        </div>
       ) : null}
-      {newEntries.length ? (
-        <section>
-          <h3>New expeditions</h3>
-          <ul>
-            {newEntries.map((entry, index) => renderEntry(entry, index === 0))}
-          </ul>
-        </section>
-      ) : null}
-      {completed.length ? (
-        <section>
-          <h3>Completed</h3>
-          <ul>{completed.map((entry) => renderEntry(entry))}</ul>
-        </section>
-      ) : null}
+      <div className="expedition-daily-entry">
+        <DailyEntry />
+      </div>
     </div>
   );
 }
@@ -225,33 +314,19 @@ export function ExpeditionPreview({
       <Button variant="ghost" onClick={onBack}>
         Back to library
       </Button>
-      <h3>{pack.title}</h3>
+      <h3 tabIndex={-1}>{pack.title}</h3>
       <p>{pack.learningObjective}</p>
-      <p>
-        {pack.durationMinutes} minutes · {pack.difficulty} · {pack.stops.length}{" "}
-        stops
-      </p>
-      <ol className="expedition-route-preview" aria-label="Route stops">
-        {pack.stops.map((stop) => (
-          <li key={stop.id}>
-            {stop.title}
-            <span>
-              {stop.locationLabel ??
-                `${stop.camera.latitude}°, ${stop.camera.longitude}°`}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p>
-        Scoring: correct answers earn each task’s displayed points. Hints reduce
-        possible points once. Incorrect answers still advance after explanation.
-        No time pressure.
-      </p>
-      {savedStops ? (
-        <p>
-          {savedStops} of {pack.stops.length} stops saved.
-        </p>
-      ) : null}
+      <div className="expedition-preview-meta">
+        <span>
+          <Icon icon={Clock3} size={16} />
+          {pack.durationMinutes} min
+        </span>
+        <span>
+          <Icon icon={Flag} size={16} />
+          {pack.stops.length} stops
+        </span>
+        <span>{pack.difficulty}</span>
+      </div>
       {mismatch ? (
         <p role="status">
           This journey was updated. Your old record is preserved. Restart the
@@ -264,16 +339,54 @@ export function ExpeditionPreview({
           {pack.prerequisiteIds.join(", ")}.
         </p>
       ) : null}
+      <div className="expedition-preview-launch">
+        <Button
+          variant="primary"
+          disabled={locked || disabled}
+          onClick={onStart}
+        >
+          {mismatch
+            ? "Restart updated version"
+            : savedStops && savedStops < pack.stops.length
+              ? "Continue journey"
+              : savedStops === pack.stops.length
+                ? "Replay expedition"
+                : "Start expedition"}
+        </Button>
+        <span>
+          {savedStops} of {pack.stops.length} stops saved
+        </span>
+        <progress
+          aria-label="Saved route progress"
+          value={savedStops}
+          max={pack.stops.length}
+        />
+      </div>
+      <ol className="expedition-route-preview" aria-label="Route stops">
+        {pack.stops.map((stop, index) => (
+          <li key={stop.id} data-completed={index < savedStops}>
+            <span className="expedition-itinerary-marker" aria-hidden="true">
+              {index < savedStops ? (
+                <Icon icon={Check} size={16} />
+              ) : (
+                <Icon icon={MapPin} size={16} />
+              )}
+            </span>
+            <strong>
+              {stop.title}
+              {index < savedStops ? (
+                <span className="sr-only"> · Saved</span>
+              ) : null}
+            </strong>
+            <span>
+              {stop.locationLabel ??
+                `${stop.camera.latitude}°, ${stop.camera.longitude}°`}
+            </span>
+          </li>
+        ))}
+      </ol>
+
       <ExpeditionSources pack={pack} />
-      <Button variant="primary" disabled={locked || disabled} onClick={onStart}>
-        {mismatch
-          ? "Restart updated version"
-          : savedStops && savedStops < pack.stops.length
-            ? "Continue journey"
-            : savedStops === pack.stops.length
-              ? "Replay expedition"
-              : "Start expedition"}
-      </Button>
     </div>
   );
 }

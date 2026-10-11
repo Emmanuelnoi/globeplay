@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useState, type RefObject } from "react";
-import { ShieldCheck } from "lucide-react";
+import { useRef, useState, type RefObject } from "react";
 
 import {
   Dialog,
@@ -11,7 +10,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Icon } from "@/components/ui/icon";
 
 const AccountPanel = dynamic(
   () =>
@@ -40,6 +38,11 @@ export function AccountDialog({
   returnFocusRef,
 }: AccountDialogProps) {
   const [view, setView] = useState<"account" | "passport">("account");
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  function changeView(value: "account" | "passport") {
+    setView(value);
+    requestAnimationFrame(() => titleRef.current?.focus());
+  }
   return (
     <Dialog
       open={open}
@@ -50,6 +53,7 @@ export function AccountDialog({
     >
       <DialogContent
         className="account-dialog"
+        data-view={view}
         onCloseAutoFocus={(event) => {
           const target = returnFocusRef?.current;
           if (target?.isConnected) {
@@ -58,48 +62,50 @@ export function AccountDialog({
           }
         }}
       >
-        <p className="eyebrow">Account / Local-first</p>
-        <DialogTitle className="dialog-title">
-          Account &amp; Passport
-        </DialogTitle>
-        <DialogDescription className="dialog-description">
-          Explore and play without signing in. Your learning progress is saved
-          on this device.
-        </DialogDescription>
-        <div
-          className="account-view-options account-form-options"
-          role="group"
-          aria-label="Account views"
+        <DialogTitle
+          className={view === "account" ? "sr-only" : "dialog-title"}
+          ref={titleRef}
+          tabIndex={-1}
         >
-          <button
-            type="button"
-            aria-pressed={view === "account"}
-            onClick={() => setView("account")}
-          >
-            Account
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === "passport"}
-            onClick={() => setView("passport")}
-          >
-            Passport
-          </button>
-        </div>
+          {view === "account" ? "Account" : "Passport"}
+        </DialogTitle>
+        <DialogDescription className="sr-only">
+          Sign in or manage your account. Your progress stays on this device
+          unless you enable sync.
+        </DialogDescription>
         {open ? (
           view === "account" ? (
             <AccountPanel />
           ) : (
-            <Passport onOpenAccount={() => setView("account")} />
+            <Passport onOpenAccount={() => changeView("account")} />
           )
         ) : null}
-        <div className="dialog-callout">
-          <Icon icon={ShieldCheck} size={20} />
-          <p>Optional diagnostics stay off unless you choose to share them.</p>
-        </div>
-        <div className="dialog-links">
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/accessibility">Accessibility</Link>
+        <div className="account-dialog-footer">
+          {view === "passport" ? (
+            <button
+              className="account-text-action"
+              type="button"
+              onClick={() => changeView("account")}
+            >
+              Back to account
+            </button>
+          ) : null}
+          <details className="account-more" key={view}>
+            <summary>More</summary>
+            <div className="dialog-links">
+              {view === "account" ? (
+                <button
+                  className="account-text-action"
+                  type="button"
+                  onClick={() => changeView("passport")}
+                >
+                  Passport
+                </button>
+              ) : null}
+              <Link href="/privacy">Privacy</Link>
+              <Link href="/accessibility">Accessibility</Link>
+            </div>
+          </details>
         </div>
       </DialogContent>
     </Dialog>

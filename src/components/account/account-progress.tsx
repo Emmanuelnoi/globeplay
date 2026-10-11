@@ -1,6 +1,10 @@
 "use client";
+import { formatDate, formatDateTime } from "@/lib/format-date-time";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Cloud, RefreshCw } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
+import { DockIconAction } from "@/components/workspace/dock-icon-action";
 import type { AccountClient } from "@/lib/auth/account";
 import type {
   BrowserAccountProgress,
@@ -160,13 +164,52 @@ function ProgressContent({
   const passport = status?.snapshot
     ? deriveAccountPassport(status.snapshot, ownerId)
     : null;
+  const syncLabel = status
+    ? !status.online || status.phase === "offline"
+      ? "Offline"
+      : !status.enabled
+        ? "Sync off"
+        : status.phase === "paused"
+          ? "Paused"
+          : status.phase === "attention"
+            ? "Needs attention"
+            : status.phase === "pending"
+              ? "Pending"
+              : status.snapshot
+                ? "Up to date"
+                : "Not refreshed"
+    : "Checking…";
   return (
     <section
-      className="account-sync-status"
+      className={
+        passportOnly
+          ? "account-sync-status"
+          : "account-sync-status account-sync-compact"
+      }
       aria-label={passportOnly ? "Account Passport" : "Account progress"}
       aria-busy={busy}
     >
-      <h3>{passportOnly ? "Account Passport" : "Cloud progress"}</h3>
+      {passportOnly ? (
+        <h3>Account Passport</h3>
+      ) : (
+        <div className="account-cloud-header">
+          <h3>
+            <Icon icon={Cloud} size={18} />
+            Cloud progress
+          </h3>
+          <DockIconAction
+            label="Refresh account history"
+            icon={RefreshCw}
+            disabled={busy || !status?.online}
+            onClick={() =>
+              void run(async (v) => {
+                await v.refresh();
+                return "Account history refreshed.";
+              })
+            }
+          />
+        </div>
+      )}
       {message ? (
         <p ref={feedback} tabIndex={-1} role={failed ? "alert" : "status"}>
           {message}
@@ -174,7 +217,7 @@ function ProgressContent({
       ) : null}
       {!status ? (
         <>
-          <p role="status">Verifying account progress…</p>
+          {!failed ? <p role="status">Verifying account progress…</p> : null}
           {failed ? (
             <Button
               variant="secondary"
@@ -190,91 +233,122 @@ function ProgressContent({
         </>
       ) : (
         <>
-          <p role="status">
-            {!status.online && status.phase !== "offline" ? "Offline · " : ""}
-            {status.phase === "offline"
-              ? "Offline"
-              : status.phase === "paused"
-                ? "Uploads paused"
-                : status.phase === "attention"
-                  ? "Needs attention"
-                  : status.phase === "pending"
-                    ? "Pending delivery"
-                    : status.snapshot
-                      ? "Up to date"
-                      : "No pending uploads; refresh cloud history"}{" "}
-            · {status.pending} pending · {status.blocked} need attention
-          </p>
-          <p>
-            Signing in never claims shared-device history. Account records and
-            device records are separate.
-          </p>
-          <div className="account-form-options">
-            <Button
-              variant="secondary"
-              disabled={busy || !status.online}
-              onClick={() =>
-                void run(async (v) => {
-                  await v.refresh();
-                  return "Account history refreshed.";
-                })
-              }
-            >
-              Refresh account history
-            </Button>
-            {!passportOnly ? (
-              <>
-                {status.enabled ? (
-                  <>
+          {passportOnly ? (
+            <>
+              <p role="status">
+                {!status.online && status.phase !== "offline"
+                  ? "Offline · "
+                  : ""}
+                {status.phase === "offline"
+                  ? "Offline"
+                  : status.phase === "paused"
+                    ? "Uploads paused"
+                    : status.phase === "attention"
+                      ? "Needs attention"
+                      : status.phase === "pending"
+                        ? "Pending delivery"
+                        : status.snapshot
+                          ? "Up to date"
+                          : "No pending uploads; refresh cloud history"}{" "}
+                · {status.pending} pending · {status.blocked} need attention
+              </p>
+              <p>
+                Signing in never claims shared-device history. Account records
+                and device records are separate.
+              </p>
+            </>
+          ) : (
+            <div className="account-cloud-overview">
+              <p role="status">{syncLabel}</p>
+              <dl className="account-cloud-counts">
+                <div>
+                  <dt>Pending</dt>
+                  <dd>{status.pending}</dd>
+                </div>
+                <div>
+                  <dt>Attention</dt>
+                  <dd>{status.blocked}</dd>
+                </div>
+              </dl>
+            </div>
+          )}
+          {!passportOnly &&
+          !status.snapshot &&
+          syncLabel !== "Not refreshed" ? (
+            <p className="account-cloud-hint">Cloud history not refreshed.</p>
+          ) : null}
+          {passportOnly || !preview ? (
+            <div className="account-cloud-actions">
+              {passportOnly ? (
+                <Button
+                  variant="secondary"
+                  disabled={busy || !status.online}
+                  onClick={() =>
+                    void run(async (v) => {
+                      await v.refresh();
+                      return "Account history refreshed.";
+                    })
+                  }
+                >
+                  Refresh account history
+                </Button>
+              ) : null}
+              {!passportOnly && !preview ? (
+                <>
+                  {status.enabled ? (
+                    <>
+                      <Button
+                        variant="primary"
+                        disabled={busy || !status.online}
+                        onClick={() =>
+                          void run(async (v) => {
+                            await v.syncNow();
+                            return "Delivery checked.";
+                          })
+                        }
+                      >
+                        Sync now
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async (v) => {
+                            await v.pause();
+                            return "Uploads paused. Progress and pending records are retained.";
+                          })
+                        }
+                      >
+                        Pause
+                      </Button>
+                    </>
+                  ) : (
                     <Button
                       variant="primary"
-                      disabled={busy || !status.online}
-                      onClick={() =>
-                        void run(async (v) => {
-                          await v.syncNow();
-                          return "Delivery checked. See the pending and attention counts above.";
-                        })
-                      }
-                    >
-                      Sync now
-                    </Button>
-                    <Button
-                      variant="secondary"
                       disabled={busy}
                       onClick={() =>
                         void run(async (v) => {
-                          await v.pause();
-                          return "Uploads paused. Progress and pending records are retained.";
+                          const p = await v.preview();
+                          if (controller.current === v) {
+                            setPreview(p);
+                            focusTarget.current = "review";
+                            setSelected([]);
+                            setConsent(false);
+                            requestAnimationFrame(() =>
+                              heading.current?.focus(),
+                            );
+                          }
+                          return "Review ready.";
                         })
                       }
                     >
-                      Pause uploads
+                      Set up sync
                     </Button>
-                  </>
-                ) : (
-                  <Button
-                    variant="primary"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(async (v) => {
-                        const p = await v.preview();
-                        if (controller.current === v) {
-                          setPreview(p);
-                          focusTarget.current = "review";
-                          setSelected([]);
-                          setConsent(false);
-                          requestAnimationFrame(() => heading.current?.focus());
-                        }
-                        return "Review which device quizzes belong to you.";
-                      })
-                    }
-                  >
-                    Review cloud sync
-                  </Button>
-                )}
-              </>
-            ) : null}
-          </div>
+                  )}
+                </>
+              ) : null}
+            </div>
+          ) : null}
           {status.blocked > 0 && !passportOnly ? (
             <>
               <Button
@@ -289,22 +363,15 @@ function ProgressContent({
               >
                 Retry failed uploads
               </Button>
-              <p>
-                Retries only reopen temporary failures. Conflicting saved
-                records are not overwritten.
-              </p>
+              <p>Saved conflicts are never overwritten.</p>
             </>
           ) : null}
           {preview && !passportOnly ? (
             <div className="account-sync-review">
               <h4 ref={heading} tabIndex={-1}>
-                Choose your device history
+                Choose quizzes
               </h4>
-              <p>
-                Select only your own quizzes. Originals stay on this device.
-                Historical discovery counts are not uploaded as new discovery
-                events.
-              </p>
+              <p>Select your own quizzes. Originals stay on this device.</p>
               <fieldset disabled={busy}>
                 <legend>Existing completed quizzes (optional)</legend>
                 {preview.quizzes.length ? (
@@ -324,8 +391,7 @@ function ProgressContent({
                             }
                           />
                           <span>
-                            {q.mode} ·{" "}
-                            {new Date(q.completedAt).toLocaleDateString()} ·{" "}
+                            {q.mode} · {formatDate(q.completedAt)} ·{" "}
                             {q.questionCount} questions
                             {q.practice ? " · Practice" : ""}
                           </span>
@@ -336,23 +402,28 @@ function ProgressContent({
                 ) : (
                   <p>No eligible unassigned quizzes.</p>
                 )}
-                <p>
-                  {preview.unsupported} unsupported records stay local ·{" "}
-                  {preview.assignedElsewhere} already assigned to another
-                  account
-                </p>
+                <details>
+                  <summary>Excluded history</summary>
+                  <p>
+                    {preview.unsupported} unsupported records stay local ·{" "}
+                    {preview.assignedElsewhere} already assigned to another
+                    account. Historical discovery counts are not uploaded as new
+                    discovery events.
+                  </p>
+                </details>
                 <label className="account-sync-consent">
                   <input
                     type="checkbox"
                     checked={consent}
                     onChange={(e) => setConsent(e.target.checked)}
                   />
-                  Sync new quizzes and country discoveries for this account
+                  Sync future quizzes and country discoveries
                 </label>
               </fieldset>
               <Button
                 variant="primary"
                 disabled={busy || !consent}
+                aria-label="Enable sync and add selected quizzes"
                 onClick={() =>
                   void run(async (v) => {
                     await v.grant({
@@ -364,7 +435,7 @@ function ProgressContent({
                   })
                 }
               >
-                Enable sync and add selected quizzes
+                Enable sync
               </Button>
               <Button
                 variant="secondary"
@@ -375,7 +446,7 @@ function ProgressContent({
                   setConsent(false);
                 }}
               >
-                Cancel review
+                Cancel
               </Button>
             </div>
           ) : null}
@@ -383,9 +454,8 @@ function ProgressContent({
             passport ? (
               <>
                 <p>
-                  Last cloud refresh:{" "}
-                  {new Date(passport.refreshedAt).toLocaleString()}. Cached
-                  account history remains available offline.
+                  Last cloud refresh: {formatDateTime(passport.refreshedAt)}.
+                  Cached account history remains available offline.
                 </p>
                 <dl className="passport-metrics">
                   <div>
@@ -458,14 +528,12 @@ function ProgressContent({
               </p>
             )
           ) : (
-            <>
-              <h4>Account data</h4>
-              <p>
-                Export includes your native and imported account learning
-                history—not credentials or another account’s device progress.
-              </p>
+            <details className="account-data-tools">
+              <summary>Account data</summary>
+              <p>Download your account history.</p>
               <Button
                 variant="secondary"
+                aria-label="Export account history"
                 disabled={busy || !status.online}
                 onClick={() =>
                   void run(async (v) => {
@@ -488,12 +556,12 @@ function ProgressContent({
                   })
                 }
               >
-                Export account history
+                Export
               </Button>
               {renderController ? (
                 <AccountDeletion controller={renderController} />
               ) : null}
-            </>
+            </details>
           )}
         </>
       )}

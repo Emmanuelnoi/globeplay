@@ -23,6 +23,7 @@ import type {
 import { getCountryById } from "@/lib/countries/country-catalog";
 import { useCountryStore } from "@/stores/country-store";
 import { CountryPreview } from "./country-facts";
+import { WorkspaceNotifications } from "./workspace-notifications";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { selectQuizCountry, useQuizStore } from "@/stores/quiz-store";
@@ -98,6 +99,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         ? answerCountry(session.questions[session.index], session.selected)
         : state.reviewCountryId;
   });
+  const reviewCountryId = useQuizStore((state) => state.reviewCountryId);
+  const reviewFocusVersion = useQuizStore((state) => state.reviewFocusVersion);
+  const reviewFocusedRef = useRef(-1);
   const quizFocusedRef = useRef<string | null>(null);
   const focusedVersionRef = useRef(0);
   const hoveredCountry = hoveredId ? getCountryById(hoveredId) : undefined;
@@ -276,7 +280,20 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       : activeMode === "quiz"
         ? quizMarker
         : null;
-    if (quizFocus && quizFocusedRef.current !== quizFocus) {
+    const reviewing =
+      activeMode === "quiz" &&
+      !quizPicking &&
+      quizFocus === reviewCountryId &&
+      Boolean(reviewCountryId);
+    if (
+      quizFocus &&
+      reviewing &&
+      reviewFocusedRef.current !== reviewFocusVersion
+    ) {
+      focusedVersionRef.current = -1;
+      engine.focusCountry(quizFocus, { zoom: "maximum" });
+      reviewFocusedRef.current = reviewFocusVersion;
+    } else if (quizFocus && quizFocusedRef.current !== quizFocus) {
       focusedVersionRef.current = -1;
       engine.focusCountry(quizFocus);
     }
@@ -296,6 +313,8 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     status,
     quizPicking,
     quizMarker,
+    reviewCountryId,
+    reviewFocusVersion,
     expeditionCandidate,
     expeditionPicking,
     competitiveQuiz,
@@ -361,6 +380,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
           <h1 id="globe-stage-title">World workspace</h1>
         </div>
         <div className="stage-heading__actions">
+          <WorkspaceNotifications />
           <div
             className="stage-status"
             role={isInteractive ? "status" : undefined}

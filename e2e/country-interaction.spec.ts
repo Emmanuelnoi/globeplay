@@ -70,7 +70,7 @@ test("keyboard search focuses the globe and exposes country facts without replac
     page.getByRole("button", { name: "Remove France from comparison" }),
   ).toHaveCSS("color", "rgb(251, 113, 133)");
   await expect(
-    page.getByRole("button", { name: "Clear comparison", exact: true }),
+    page.getByRole("button", { name: "Clear all", exact: true }),
   ).toHaveCSS("border-top-color", "rgb(251, 113, 133)");
   await page.getByRole("button", { name: "More", exact: true }).click();
   await expect(facts).toContainText("Paris");

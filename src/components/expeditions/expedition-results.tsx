@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDuration } from "@/lib/format-date-time";
 import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -56,10 +57,7 @@ export function ExpeditionResults({
         </div>
         <div>
           <dt>Active time</dt>
-          <dd>
-            {Math.floor(record.activeMilliseconds / 60000)}m{" "}
-            {Math.floor(record.activeMilliseconds / 1000) % 60}s
-          </dd>
+          <dd>{formatDuration(record.activeMilliseconds)}</dd>
         </div>
       </dl>
       <div className="expedition-stamp">

@@ -62,6 +62,7 @@ export class GlobeCountryInteraction {
   private comparisonMarkers: Mesh[];
   private marker: Mesh;
   private readonly markerNormal = new Vector3();
+  private readonly markerCameraPosition = new Vector3();
   private readonly ringNormal = new Vector3(0, 0, 1);
 
   constructor(private readonly options: Options) {
@@ -95,7 +96,7 @@ export class GlobeCountryInteraction {
       return marker;
     });
     this.marker = new Mesh(
-      options.resources.track(new RingGeometry(0.032, 0.052, 16)),
+      options.resources.track(new RingGeometry(0.041, 0.052, 32)),
       options.resources.track(
         new MeshBasicMaterial({ color: 0x4b8dff, side: DoubleSide }),
       ),
@@ -191,6 +192,23 @@ export class GlobeCountryInteraction {
     this.updateComparisonVisuals();
     this.options.canvas.dataset.selectedCountry = this.selectedId ?? "";
     this.options.invalidate();
+  }
+
+  updateMarkerScale() {
+    if (!this.marker.visible) return;
+    const height = this.options.canvas.clientHeight;
+    if (!height) return;
+    this.options.camera.updateMatrixWorld();
+    this.marker.getWorldPosition(this.markerCameraPosition);
+    this.markerCameraPosition.applyMatrix4(
+      this.options.camera.matrixWorldInverse,
+    );
+    const depth = Math.max(0.001, -this.markerCameraPosition.z);
+    const unitsPerPixel =
+      (2 * depth * Math.tan((this.options.camera.fov * Math.PI) / 360)) /
+      height;
+    // Keep the locator 14 CSS pixels across, including at the closest zoom.
+    this.marker.scale.setScalar((7 * unitsPerPixel) / 0.052);
   }
 
   setComparedCountries(ids: readonly string[]) {

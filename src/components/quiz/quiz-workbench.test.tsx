@@ -5,6 +5,7 @@ import {
   renderHook,
   screen,
   cleanup,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { existsSync } from "node:fs";
@@ -35,26 +36,47 @@ afterEach(() => {
 it("exposes four formats, three difficulties and four counts, then starts without auto-confirming", async () => {
   render(<QuizWorkbench />);
   expect(
-    screen.getByLabelText("Quiz format").querySelectorAll("option"),
+    within(
+      screen.getByRole("group", { name: "Choose a geography skill" }),
+    ).getAllByRole("radio"),
   ).toHaveLength(4);
+  expect(screen.queryByLabelText("Quiz format")).not.toBeInTheDocument();
   expect(
-    screen.getByLabelText("Difficulty").querySelectorAll("option"),
+    within(screen.getByRole("group", { name: "Difficulty" })).getAllByRole(
+      "radio",
+    ),
   ).toHaveLength(3);
   expect(
-    screen.getByLabelText("Question count").querySelectorAll("option"),
-  ).toHaveLength(4);
-  fireEvent.change(screen.getByLabelText("Quiz format"), {
-    target: { value: "capital-match" },
-  });
+    screen.getByRole("slider", { name: "Question count" }),
+  ).toHaveAttribute("min", "5");
+  expect(
+    screen.getByRole("slider", { name: "Question count" }),
+  ).toHaveAttribute("max", "20");
+  expect(
+    screen.getByRole("slider", { name: "Question count" }),
+  ).toHaveAttribute("step", "5");
+  const format = screen.getByRole("radio", { name: "Capital match" });
+  expect(format).toHaveAccessibleDescription("Connect countries and capitals");
+  fireEvent.click(format);
+  expect(format).toBeChecked();
   fireEvent.change(screen.getByLabelText("Question count"), {
     target: { value: "5" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Start quiz" }));
-  const radio = (await screen.findAllByRole("radio"))[0];
-  expect(screen.getByRole("button", { name: "Confirm answer" })).toBeDisabled();
+  const confirm = await screen.findByRole("button", { name: "Confirm answer" });
+  const radio = within(
+    screen.getByRole("group", {
+      name: useQuizStore.getState().session!.questions[0].prompt,
+    }),
+  ).getAllByRole("radio")[0];
+  expect(confirm).toBeDisabled();
   fireEvent.click(radio);
   expect(useQuizStore.getState().session!.results).toHaveLength(0);
   expect(screen.getByRole("button", { name: "Confirm answer" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Clear answer" }));
+  expect(useQuizStore.getState().session!.selected).toBeNull();
+  expect(confirm).toBeDisabled();
+  fireEvent.click(radio);
   fireEvent.click(screen.getByRole("button", { name: "Confirm answer" }));
   expect(useQuizStore.getState().session!.results).toHaveLength(1);
   expect(screen.getByRole("button", { name: "Next question" })).toBeVisible();
@@ -116,6 +138,7 @@ it("timeout stays in feedback until Next and terminal results never claim to be 
   vi.setSystemTime(100_000);
   await useQuizStore.getState().start(config);
   render(<QuizWorkbench />);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Auto-next" }));
   act(() => vi.advanceTimersByTime(50_000));
   expect(
     screen.getByText("Ten seconds or less remaining."),

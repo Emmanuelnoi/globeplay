@@ -3,6 +3,8 @@
 import { Binoculars, Gamepad2, Medal, Route } from "lucide-react";
 import Link from "next/link";
 
+import { WorkspaceAbout } from "./workspace-about";
+
 import { Icon } from "@/components/ui/icon";
 import {
   Tooltip,
@@ -80,6 +82,7 @@ export function PrimaryNavigation({
             </Tooltip>
           ))}
         </div>
+        <WorkspaceAbout />
       </nav>
     </TooltipProvider>
   );

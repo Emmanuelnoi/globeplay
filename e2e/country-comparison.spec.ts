@@ -49,8 +49,7 @@ test("comparison restores, sorts, highlights, replaces and survives history on o
   await expect(
     page.getByRole("region", { name: "Selected country" }),
   ).toContainText("Exploring · In comparison");
-  const indicators = page.getByText("About these indicators");
-  await expect(indicators.locator("xpath=..")).not.toHaveAttribute("open");
+  await expect(page.getByText("About data", { exact: true })).toHaveCount(0);
   if (!isMobile) {
     // A fresh browser can leave its pointer over navigation. The compact rail
     // must not expand over the left-aligned dock controls.
@@ -62,8 +61,11 @@ test("comparison restores, sorts, highlights, replaces and survives history on o
     await page.locator(".explore-workbench-header").hover();
     await expect(navigation).toHaveCSS("width", "72px");
   }
-  await indicators.click();
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
+  await page.getByText("About data", { exact: true }).click();
   await expect(page.getByText(/not personal income/)).toBeVisible();
+  await page.getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("combobox").fill("Australia");
   await page.getByRole("combobox").press("Enter");
   await expect(
@@ -142,8 +144,11 @@ test("comparison works without WebGL and stays within a 320px viewport", async (
     .locator("..");
   await expect(selectedRow).toHaveAttribute("aria-current", "true");
   await expect(selectedRow).toContainText("Exploring");
-  await page.getByText("About these indicators").click();
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
+  await page.getByText("About data", { exact: true }).click();
   await expect(page.getByText(/HDI combines health/)).toBeVisible();
+  await page.getByRole("button", { name: "Close dialog" }).click();
   const box = await page.locator(".explore-workbench").boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(320);

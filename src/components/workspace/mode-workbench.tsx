@@ -16,11 +16,10 @@ import type { WorkspaceMode } from "@/stores/workspace-store";
 
 import { modeContent } from "./mode-content";
 import { CountryComparison } from "./country-comparison";
-import { CountrySearch } from "./country-search";
+import { DiscoveryRibbon } from "./discovery-ribbon";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { LocalProgressStatus } from "./local-progress-status";
-import { DailyEntry } from "@/components/daily/daily-entry";
 
 const QuizWorkbench = dynamic(
   () => import("../quiz/quiz-workbench").then((module) => module.QuizWorkbench),
@@ -105,17 +104,20 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
     return (
       <section
         className={cn(
-          "mode-workbench explore-workbench",
+          "mode-workbench explore-workbench learning-dock",
           collapsed && "mode-workbench--collapsed",
         )}
         aria-labelledby="workbench-title"
         data-mode={mode}
         data-collapsed={collapsed}
       >
-        <div className="explore-workbench-header">
-          <div className="workbench-title-row">
-            <Icon icon={content.icon} size={22} />
-            <h2 id="workbench-title">{content.title}</h2>
+        <div className="explore-workbench-header learning-dock-header">
+          <div className="learning-dock-title">
+            <div className="workbench-title-row">
+              <Icon icon={content.icon} size={22} />
+              <h2 id="workbench-title">{content.title}</h2>
+            </div>
+            <p hidden={collapsed}>Find a place. See how the world compares.</p>
           </div>
           <button
             type="button"
@@ -148,13 +150,11 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
         </div>
         <div
           id={detailsId}
-          className="explore-workbench-body"
+          className="explore-workbench-body learning-dock-body"
           hidden={collapsed}
         >
-          <CountrySearch />
-          <LocalProgressStatus />
+          <DiscoveryRibbon />
           <CountryComparison />
-          <DailyEntry compact />
         </div>
       </section>
     );

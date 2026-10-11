@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/format-date-time";
 import { useEffect, useState } from "react";
 import { PassportStamp } from "@/components/expeditions/passport-stamp";
 import { Button } from "@/components/ui/button";
@@ -79,7 +80,7 @@ export function ExpeditionStamps({ owner }: { owner: string }) {
                   <span>{record.stamp!.description}</span>
                 ) : null}
                 <span>
-                  First earned {record.stamp!.earnedAt.slice(0, 10)} ·{" "}
+                  First earned {formatDate(record.stamp!.earnedAt)} ·{" "}
                   {record.packId} · local progress
                 </span>
               </li>

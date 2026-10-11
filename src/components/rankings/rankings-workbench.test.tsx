@@ -46,8 +46,11 @@ it("lets anonymous visitors read real public rows and explains units and UTC per
   expect(
     screen.getByRole("columnheader", { name: "Server time (seconds)" }),
   ).toBeInTheDocument();
-  expect(screen.getByText(/00:00 UTC.*end exclusive/)).toBeInTheDocument();
-  expect(screen.getAllByRole("combobox")).toHaveLength(2);
+  expect(
+    screen.getByText(/UTC/, { selector: ".rankings-context" }),
+  ).toBeVisible();
+  expect(screen.getByText(/00:00 UTC.*end exclusive/)).toBeVisible();
+  expect(screen.getAllByRole("combobox")).toHaveLength(1);
   expect(screen.queryByText(/Your position/)).not.toBeInTheDocument();
 });
 it("retains public rows on refresh failure even when local cache is unavailable", async () => {
@@ -86,7 +89,7 @@ it("clears own rank and own labels immediately when the verified account changes
 it("does not confuse unavailable deployment with an empty ranking table", async () => {
   mocks.fetch.mockResolvedValue({ status: "unavailable" });
   render(<RankingsWorkbench />);
-  await screen.findByText(/not deployed or available yet/);
+  await screen.findByText("Rankings unavailable");
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Practice Daily World Challenge" }),
@@ -118,7 +121,7 @@ it("shows dated offline public snapshots without fetching or exposing private ra
   render(<RankingsWorkbench />);
   await screen.findByText(/Offline.*saved public snapshot/);
   expect(
-    screen.getByText(/Public snapshot fetched 2026-10-05/),
+    screen.getByText(/Public snapshot fetched Oct 5, 2026/),
   ).toBeInTheDocument();
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
@@ -139,9 +142,7 @@ it("ignores stale filter responses without showing unrelated rows", async () => 
   render(<RankingsWorkbench />);
   await waitFor(() => expect(mocks.fetch).toHaveBeenCalledOnce());
   const old = mocks.fetch.mock.calls[0][0];
-  fireEvent.change(screen.getByLabelText("Period"), {
-    target: { value: "weekly" },
-  });
+  fireEvent.click(screen.getByRole("radio", { name: "Weekly" }));
   await screen.findByText("No accepted results in this period yet.");
   first!({
     status: "ready",

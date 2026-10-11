@@ -279,10 +279,13 @@ test("bundled expeditions resume a committed hint and feedback after warm offlin
   await expect(
     page.getByText("Explore & Compare workspace selected.", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
   await page.getByText("Local data & offline tools", { exact: true }).click();
   await expect(
     page.getByText("Offline globe ready on this device.", { exact: true }),
   ).toBeVisible({ timeout: 45_000 });
+  await page.getByRole("button", { name: "Close dialog" }).click();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller)

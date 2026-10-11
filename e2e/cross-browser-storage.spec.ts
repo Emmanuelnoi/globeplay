@@ -22,11 +22,14 @@ async function explore(page: Page, name: string) {
   );
 }
 async function backup(page: Page) {
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
   await page.getByText("Local data & offline tools", { exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export local progress" }).click();
   const path = await (await download).path();
   if (!path) throw new Error("Missing backup");
+  await page.getByRole("button", { name: "Close dialog" }).click();
   return readFile(path);
 }
 test("device saving and offline-in-tab exploration work across browser engines", async ({
@@ -83,6 +86,10 @@ test("restore previews, requires confirmation, preserves existing countries and 
   try {
     await open(target);
     await explore(target, "Japan");
+    await target.getByRole("button", { name: "About GlobePlay" }).click();
+    await target
+      .getByRole("tab", { name: "Data & offline", exact: true })
+      .click();
     await target
       .getByText("Local data & offline tools", { exact: true })
       .click();
@@ -139,6 +146,8 @@ test("invalid backup never silently overwrites existing progress", async ({
 }) => {
   await open(page);
   await explore(page, "France");
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
   await page.getByText("Local data & offline tools", { exact: true }).click();
   await page.getByLabel("Choose a GlobePlay backup to preview").setInputFiles({
     name: "bad.json",

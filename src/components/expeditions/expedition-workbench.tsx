@@ -2,12 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ChevronDown, ChevronUp, Maximize2, Route } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Maximize2,
+  Route,
+  HardDrive,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useAccount } from "@/components/account/use-account";
 import { usePreferencesStore } from "@/stores/preferences-store";
-import { useOfflineStore } from "@/stores/offline-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import {
   EXPEDITION_CATALOG,
@@ -41,7 +46,7 @@ const DailyWorkbench = dynamic(
     import("../daily/daily-workbench").then((module) => module.DailyWorkbench),
   {
     loading: () => (
-      <section className="mode-workbench expedition-workbench">
+      <section className="mode-workbench learning-dock expedition-workbench">
         <h2>Daily World Challenge</h2>
         <p role="status">Loading daily controls…</p>
       </section>
@@ -68,14 +73,14 @@ export function ExpeditionWorkbench() {
     setPinnedOwner(resolvedOwner);
   if (account.status === "loading" && !unsaved)
     return (
-      <section className="mode-workbench expedition-workbench">
+      <section className="mode-workbench learning-dock expedition-workbench">
         <h2>World Expeditions</h2>
         <p role="status">Checking progress identity…</p>
       </section>
     );
   if (account.status === "error" && !deviceOnly && !unsaved)
     return (
-      <section className="mode-workbench expedition-workbench">
+      <section className="mode-workbench learning-dock expedition-workbench">
         <h2>World Expeditions</h2>
         <p>
           Account verification is unavailable. Your saved account progress is
@@ -87,7 +92,7 @@ export function ExpeditionWorkbench() {
     );
   if (!pinnedOwner)
     return (
-      <section className="mode-workbench expedition-workbench">
+      <section className="mode-workbench learning-dock expedition-workbench">
         <h2>World Expeditions</h2>
         <p role="status">Preparing progress identity…</p>
       </section>
@@ -155,11 +160,11 @@ function ExpeditionSession({
     (state) => state.collapsed.expeditions === true,
   );
   const [full, setFull] = useState(false);
-  const offlineReady = useOfflineStore((state) => state.ready);
   const [entries, setEntries] = useState<LibraryEntry[]>(() =>
     EXPEDITION_CATALOG.map((entry) => ({ id: entry.id, title: entry.title })),
   );
   const [loading, setLoading] = useState(true);
+  const [progressReady, setProgressReady] = useState(false);
   const [progress, setProgress] = useState<ExpeditionProgressSummary[]>([]);
   const [pack, setPack] = useState<Expedition | null>(null);
   const [record, setRecord] = useState<ExpeditionProgress | null>(null);
@@ -169,7 +174,6 @@ function ExpeditionSession({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState<Journey | null>(null);
-  const [offline, setOffline] = useState(false);
   const active = useRef(true);
   const clock = useRef({ last: 0, milliseconds: 0 });
   const previewRequest = useRef(0);
@@ -183,7 +187,10 @@ function ExpeditionSession({
       : (record?.journey.checkpoint.attempts.length ?? 0);
   const updateProgress = useCallback(async () => {
     const summaries = await listExpeditionProgress(owner);
-    if (active.current) setProgress(summaries);
+    if (active.current) {
+      setProgress(summaries);
+      setProgressReady(true);
+    }
   }, [owner]);
   const loadPack = useCallback(async (id: string) => {
     const result = await expeditionRepository.load(id);
@@ -211,14 +218,8 @@ function ExpeditionSession({
           "Saved journeys could not be read. Existing progress is preserved; retry before starting.",
         );
     });
-    const online = () => setOffline(!navigator.onLine);
-    online();
-    window.addEventListener("online", online);
-    window.addEventListener("offline", online);
     return () => {
       active.current = false;
-      window.removeEventListener("online", online);
-      window.removeEventListener("offline", online);
       useExpeditionRouteStore.getState().setRoute(null);
       useExpeditionRouteStore.getState().setCandidate(null);
       useExpeditionRouteStore.getState().setPicking(false);
@@ -436,14 +437,14 @@ function ExpeditionSession({
   );
   return (
     <section
-      className={`mode-workbench expedition-workbench${collapsed ? " mode-workbench--collapsed" : ""}${full ? " expedition-workbench--full" : ""}`}
+      className={`mode-workbench learning-dock expedition-workbench${collapsed ? " mode-workbench--collapsed" : ""}${full ? " expedition-workbench--full" : ""}`}
       aria-labelledby="workbench-title"
       data-mode="expeditions"
       data-collapsed={collapsed}
       data-expedition-phase={view === "runner" ? journey?.phase : view}
       data-expedition-save={busy ? "saving" : dirty ? "error" : "saved"}
     >
-      <div className="expedition-workbench-header">
+      <div className="expedition-workbench-header learning-dock-header">
         <div className="workbench-title-row">
           <Icon icon={Route} size={22} />
           <h2 id="workbench-title" aria-label="World Expeditions">
@@ -494,22 +495,18 @@ function ExpeditionSession({
       <div
         ref={panel}
         id="expedition-workbench-details"
-        className="expedition-workbench-body"
+        className="expedition-workbench-body learning-dock-body"
         hidden={collapsed}
         aria-busy={busy}
       >
-        <p className="expedition-owner">
-          <span className="expedition-label-wide">
-            {owner === "device"
-              ? "Device journeys"
-              : "Account-bound journeys on this device"}{" "}
-            · cloud expedition sync is not connected.
-          </span>
-          <span className="expedition-label-compact">
-            {owner === "device"
-              ? "Saved on this device"
-              : "Account progress · device only"}
-          </span>
+        <p
+          className="expedition-owner"
+          title="Journeys are saved on this device; cloud expedition sync is not connected."
+        >
+          <Icon icon={HardDrive} size={14} />
+          {owner === "device"
+            ? "Device progress"
+            : "Account progress · this device"}
         </p>
         {identityChanged ? (
           <p role="status">
@@ -551,6 +548,7 @@ function ExpeditionSession({
           <ExpeditionLibrary
             entries={entries}
             progress={progress}
+            progressLoading={!progressReady}
             onPreview={(selected) => {
               if (pending.current || busy) return;
               const url = new URL(window.location.href);
@@ -560,8 +558,6 @@ function ExpeditionSession({
             }}
             onRetry={(id) => void loadPack(id)}
             loading={loading}
-            offline={offline}
-            offlineReady={offlineReady}
           />
         ) : view === "preview" && pack ? (
           <ExpeditionPreview

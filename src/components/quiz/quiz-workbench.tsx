@@ -1,7 +1,20 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Packaged SVG flags use direct URLs covered by the offline manifest. */
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Gamepad2 } from "lucide-react";
+import { formatCountdown } from "@/lib/format-date-time";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Gamepad2,
+  Crosshair,
+  Landmark,
+  Flag,
+  ChartNoAxesColumn,
+  Check,
+  Eraser,
+  Trophy,
+  Flame,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { getCountryById } from "@/lib/countries/country-catalog";
@@ -15,9 +28,11 @@ import {
 import { remainingQuestionTime } from "@/lib/quiz/quiz-reducer";
 import { QUESTION_TIME_LIMITS } from "@/lib/quiz/scoring";
 import { useQuizStore } from "@/stores/quiz-store";
+import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { QuizCountryAnswer } from "./quiz-country-answer";
 import { useQuizRuntime } from "./use-quiz-runtime";
+import { useQuizFeedback } from "./use-quiz-feedback";
 import { LocalProgressStatus } from "@/components/workspace/local-progress-status";
 import { QuizResults, QuizSavedProgress } from "./quiz-review";
 import { DailyEntry } from "@/components/daily/daily-entry";
@@ -36,16 +51,28 @@ export const quizModeLabels: Record<QuizMode, string> = {
   "flag-id": "Flag identification",
   "facts-guess": "Country facts",
 };
-const modeHints: Record<QuizMode, string> = {
-  "find-country":
-    "Locate a country on the globe, or use country search to answer.",
-  "capital-match": "Match each country to its capital.",
-  "flag-id": "Identify the country from its flag.",
-  "facts-guess":
-    "Compare packaged country facts and choose the best answer among the options.",
+const modeIcons = {
+  "find-country": Crosshair,
+  "capital-match": Landmark,
+  "flag-id": Flag,
+  "facts-guess": ChartNoAxesColumn,
+};
+const modeDescriptions = {
+  "find-country": "Locate a place on the globe",
+  "capital-match": "Connect countries and capitals",
+  "flag-id": "Read the world through flags",
+  "facts-guess": "Follow clues in country data",
 };
 
 export function QuizWorkbench() {
+  const formatId = useId();
+  const progressNeedsAttention = useLocalProgressStore(
+    (state) =>
+      state.status === "error" || state.online === false || state.unsaved > 0,
+  );
+  const preferencesFailed = usePreferencesStore(
+    (state) => state.status === "error",
+  );
   const collapsed = usePreferencesStore(
     (state) => state.collapsed.quiz === true,
   );
@@ -68,11 +95,37 @@ export function QuizWorkbench() {
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [count, setCount] = useState<(typeof QUESTION_COUNTS)[number]>(10);
   const [stopping, setStopping] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  useEffect(() => {
+    if (statsOpen) {
+      const body = document.getElementById("quiz-workbench-details");
+      if (body) body.scrollTop = 0;
+    }
+  }, [statsOpen]);
   const [competitive, setCompetitive] = useState(false);
+  useEffect(() => {
+    const openRanked = () => {
+      setStatsOpen(false);
+      usePreferencesStore.getState().setCollapsed("quiz", false);
+      setMode("find-country");
+      setDifficulty("medium");
+      setCount(10);
+      setCompetitive(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("ranked");
+      window.history.replaceState(null, "", url);
+    };
+    if (new URL(window.location.href).searchParams.get("ranked") === "quiz")
+      openRanked();
+    window.addEventListener("globeplay:open-ranked-quiz", openRanked);
+    return () =>
+      window.removeEventListener("globeplay:open-ranked-quiz", openRanked);
+  }, []);
   const questionRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
-  const setupRef = useRef<HTMLSelectElement>(null);
+  const setupRef = useRef<HTMLInputElement>(null);
   useQuizRuntime(!collapsed);
+  const { autoNext, setAutoNext } = useQuizFeedback(!collapsed && !stopping);
   const status = session?.status;
   const question = session?.questions[session.index];
   const id = question?.id;
@@ -90,7 +143,7 @@ export function QuizWorkbench() {
     const body = questionRef.current?.closest(".quiz-workbench-body");
     if (body) body.scrollTop = 0;
   }, [status, id, collapsed]);
-  const send = (type: "confirm" | "skip" | "next") => {
+  const send = (type: "confirm" | "skip" | "next" | "clear") => {
     if (question) dispatch({ type, questionId: question.id, now: Date.now() });
   };
   const resetQuiz = () => {
@@ -110,14 +163,14 @@ export function QuizWorkbench() {
 
   return (
     <section
-      className={`mode-workbench quiz-workbench${collapsed ? " mode-workbench--collapsed" : ""}`}
+      className={`mode-workbench learning-dock quiz-workbench${collapsed ? " mode-workbench--collapsed" : ""}`}
       aria-labelledby="workbench-title"
       data-mode="quiz"
       data-collapsed={collapsed}
       data-quiz-status={status ?? "setup"}
       data-competitive={competitive}
     >
-      <div className="quiz-workbench-header">
+      <div className="quiz-workbench-header learning-dock-header">
         <div className="workbench-title-row">
           <Icon icon={Gamepad2} size={22} />
           <h2 id="workbench-title">Quiz Arcade</h2>
@@ -144,18 +197,34 @@ export function QuizWorkbench() {
       </div>
       <div
         id="quiz-workbench-details"
-        className="quiz-workbench-body"
+        className="quiz-workbench-body learning-dock-body"
         hidden={collapsed}
       >
-        {competitive ? (
+        {statsOpen ? (
+          <QuizSavedProgress
+            expanded
+            showRecoveries={false}
+            showRibbon={false}
+            onCloseStats={() => {
+              setStatsOpen(false);
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLButtonElement>(".quiz-view-stats")
+                  ?.focus(),
+              );
+            }}
+          />
+        ) : competitive ? (
           <CompetitivePlay
             kind="quiz"
             mode={mode}
             onExit={() => setCompetitive(false)}
           />
         ) : !session ? (
-          <div>
+          <div className="quiz-learning-setup">
+            <QuizSavedProgress onOpenStats={() => setStatsOpen(true)} />
             <form
+              className="quiz-session-builder"
               onSubmit={(event) => {
                 event.preventDefault();
                 void start({
@@ -166,101 +235,176 @@ export function QuizWorkbench() {
                 });
               }}
             >
-              <div className="quiz-setup-fields">
-                <label>
-                  Quiz format
-                  <select
-                    ref={setupRef}
-                    value={mode}
-                    disabled={starting}
-                    onChange={(event) =>
-                      setMode(event.target.value as QuizMode)
-                    }
-                  >
+              <div className="quiz-skill-picker">
+                <fieldset className="quiz-format-picker" disabled={starting}>
+                  <legend>Choose a geography skill</legend>
+                  <div className="quiz-format-options">
                     {QUIZ_MODES.map((value) => (
-                      <option key={value} value={value}>
-                        {quizModeLabels[value]}
-                      </option>
+                      <label
+                        key={value}
+                        className="quiz-format-option"
+                        data-selected={mode === value}
+                      >
+                        <input
+                          ref={mode === value ? setupRef : undefined}
+                          type="radio"
+                          name="quiz-format"
+                          value={value}
+                          aria-label={quizModeLabels[value]}
+                          aria-describedby={`${formatId}-${value}-hint`}
+                          checked={mode === value}
+                          onChange={() => setMode(value)}
+                        />
+                        <Icon icon={modeIcons[value]} size={22} />
+                        <span>
+                          <strong>{quizModeLabels[value]}</strong>
+                          <small
+                            className="sr-only"
+                            id={`${formatId}-${value}-hint`}
+                          >
+                            {modeDescriptions[value]}
+                          </small>
+                        </span>
+                        {mode === value ? (
+                          <Icon icon={Check} size={16} />
+                        ) : null}
+                      </label>
                     ))}
-                  </select>
-                </label>
-                <label>
-                  Difficulty
-                  <select
-                    value={difficulty}
-                    disabled={starting}
-                    onChange={(event) =>
-                      setDifficulty(event.target.value as Difficulty)
-                    }
-                  >
-                    {DIFFICULTIES.map((value) => (
-                      <option key={value} value={value}>
-                        {value[0].toUpperCase() + value.slice(1)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Question count
-                  <select
-                    value={count}
-                    disabled={starting}
-                    onChange={(event) =>
-                      setCount(Number(event.target.value) as typeof count)
-                    }
-                  >
-                    {QUESTION_COUNTS.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  </div>
+                </fieldset>
               </div>
-              <p className="quiz-hint">
-                {modeHints[mode]} {QUESTION_TIME_LIMITS[difficulty] / 1_000}s
-                per question. Hidden tabs pause; resume when ready.
-              </p>
-              {error ? <p role="alert">{error}</p> : null}
-              <Button type="submit" variant="primary" disabled={starting}>
-                {starting ? "Preparing quiz…" : "Start quiz"}
-              </Button>
+              <div className="quiz-session-summary">
+                <div className="quiz-setup-fields">
+                  <fieldset
+                    className="quiz-difficulty-picker"
+                    disabled={starting}
+                  >
+                    <legend>Difficulty</legend>
+                    <div className="quiz-difficulty-options">
+                      {DIFFICULTIES.map((value) => (
+                        <label key={value} data-selected={difficulty === value}>
+                          <input
+                            type="radio"
+                            name="difficulty"
+                            value={value}
+                            checked={difficulty === value}
+                            aria-label={value[0].toUpperCase() + value.slice(1)}
+                            onChange={() => setDifficulty(value)}
+                          />
+                          <span>
+                            {value[0].toUpperCase() + value.slice(1)}
+                            <small>
+                              {QUESTION_TIME_LIMITS[value] / 1_000}s
+                            </small>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <div className="quiz-count-control">
+                    <label htmlFor={`${formatId}-count`}>
+                      Questions <strong>{count}</strong>
+                    </label>
+                    <input
+                      id={`${formatId}-count`}
+                      type="range"
+                      min={5}
+                      max={20}
+                      step={5}
+                      aria-label="Question count"
+                      value={count}
+                      disabled={starting}
+                      onChange={(event) =>
+                        setCount(Number(event.target.value) as typeof count)
+                      }
+                    />
+                    <div className="quiz-count-marks" aria-hidden="true">
+                      {QUESTION_COUNTS.map((value) => (
+                        <span key={value}>{value}</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <label className="quiz-auto-next">
+                  <input
+                    type="checkbox"
+                    checked={autoNext}
+                    onChange={(event) => setAutoNext(event.target.checked)}
+                  />
+                  Auto-next
+                </label>
+                {error ? <p role="alert">{error}</p> : null}
+                <Button type="submit" variant="primary" disabled={starting}>
+                  {starting ? "Preparing quiz…" : "Start quiz"}
+                </Button>
+              </div>
             </form>
-            {difficulty === "medium" && count === 10 ? (
-              <Button
-                type="button"
-                disabled={starting}
-                onClick={() => setCompetitive(true)}
-              >
-                Explore optional ranked quiz
-              </Button>
-            ) : (
-              <p>
-                Optional ranked play uses Medium difficulty and 10 questions.
-                Other formats remain local learning.
-              </p>
-            )}
-            <QuizSavedProgress />
-            <DailyEntry />
+            <div className="quiz-secondary-entry">
+              <DailyEntry />
+            </div>
           </div>
         ) : terminal ? (
           <div className="quiz-terminal">
             <h3 ref={questionRef} tabIndex={-1}>
               {status === "completed" ? "Quiz complete" : "Quiz stopped"}
             </h3>
-            <QuizResults session={session} onReset={resetQuiz} />
+            <QuizResults
+              session={session}
+              onReset={resetQuiz}
+              onOpenStats={() => setStatsOpen(true)}
+            />
           </div>
         ) : question ? (
           <>
+            <div className="quiz-answer-progress">
+              <span>
+                {session.results.length} of {session.questions.length} answered
+              </span>
+              <progress
+                aria-label="Questions answered"
+                value={session.results.length}
+                max={session.questions.length}
+              />
+            </div>
             <div className="quiz-hud" aria-label="Quiz score and time">
               <span>
-                Score <strong>{session.score}</strong>
+                <Icon icon={Trophy} size={16} />
+                <span className="sr-only">Score </span>
+                <strong>{session.score}</strong>
               </span>
               <span>
-                Streak <strong>{session.streak}</strong>
+                <Icon icon={Flame} size={16} />
+                <span className="sr-only">Streak </span>
+                <strong>{session.streak}</strong>
               </span>
-              <span role="timer" aria-live="off" aria-label="Time remaining">
-                {Math.ceil(time / 1_000)}s
+              <span
+                className="quiz-clock"
+                role="timer"
+                aria-live="off"
+                aria-label="Time remaining"
+                data-urgency={
+                  status === "question" && time <= 5_000
+                    ? "danger"
+                    : status === "question" && time <= 10_000
+                      ? "warning"
+                      : "normal"
+                }
+              >
+                <svg viewBox="0 0 56 56" aria-hidden="true">
+                  <circle className="quiz-clock-track" cx="28" cy="28" r="24" />
+                  <circle
+                    className="quiz-clock-arc"
+                    cx="28"
+                    cy="28"
+                    r="24"
+                    pathLength="100"
+                    strokeDasharray={`${(100 * time) / QUESTION_TIME_LIMITS[session.configuration.difficulty]} 100`}
+                  />
+                </svg>
+                <span>
+                  {formatCountdown(time)}
+                  <small>s</small>
+                </span>
               </span>
               <span>
                 {session.configuration.practice ? "Practice · " : ""}
@@ -268,12 +412,6 @@ export function QuizWorkbench() {
                 {session.configuration.difficulty}
               </span>
             </div>
-            <progress
-              className="quiz-time-progress"
-              aria-label="Question time remaining"
-              value={time}
-              max={QUESTION_TIME_LIMITS[session.configuration.difficulty]}
-            />
             <p className="sr-only" role="status" aria-live="polite">
               {status === "question" && time > 0 && time <= 10_000
                 ? "Ten seconds or less remaining."
@@ -323,6 +461,13 @@ export function QuizWorkbench() {
                   </strong>{" "}
                   · {result.pointsEarned} points
                 </p>
+                {!result.isCorrect ? (
+                  <p>
+                    Correct answer:{" "}
+                    {getCountryById(result.correctAnswer)?.name ??
+                      result.correctAnswer}
+                  </p>
+                ) : null}
                 <p>{question.explanation}</p>
                 <Button variant="primary" onClick={() => send("next")}>
                   {session.index === session.questions.length - 1
@@ -384,6 +529,14 @@ export function QuizWorkbench() {
                   >
                     Confirm answer
                   </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={!session.selected || status !== "question"}
+                    onClick={() => send("clear")}
+                  >
+                    <Icon icon={Eraser} size={16} />
+                    Clear answer
+                  </Button>
                   <Button onClick={() => send("skip")}>Skip question</Button>
                   <Button
                     variant="ghost"
@@ -394,6 +547,14 @@ export function QuizWorkbench() {
                 </div>
               </>
             )}
+            <label className="quiz-auto-next">
+              <input
+                type="checkbox"
+                checked={autoNext}
+                onChange={(event) => setAutoNext(event.target.checked)}
+              />
+              Auto-next
+            </label>
             {stopping ? (
               <div
                 className="quiz-stop-confirm"
@@ -423,6 +584,7 @@ export function QuizWorkbench() {
                 type="button"
                 className="quiz-stop"
                 onClick={() => {
+                  setAutoNext(false);
                   dispatch({ type: "pause", now: Date.now() });
                   setStopping(true);
                 }}
@@ -433,27 +595,26 @@ export function QuizWorkbench() {
           </>
         ) : null}
         <div
-          className="quiz-save-notice"
           role="status"
           data-quiz-save={saveStatus}
+          className={`quiz-save-notice${saveStatus === "saved" ? " sr-only" : ""}`}
         >
           {saveStatus === "saving"
             ? "Saving quiz on this device…"
             : saveStatus === "loading"
               ? "Checking saved quizzes…"
               : saveStatus === "saved"
-                ? "Quiz saved on this device. Reload recovery pauses at the last checkpoint (up to 5 seconds of active time may be lost). Cloud sync is not connected."
+                ? "Saved on this device · cloud sync not connected"
                 : saveError}
           {saveStatus === "error" ? (
             <Button onClick={() => void retrySave()}>Retry quiz save</Button>
           ) : null}
         </div>
         <div
-          className="quiz-exploration-progress"
-          role="group"
-          aria-label="Exploration progress"
+          className={
+            progressNeedsAttention || preferencesFailed ? undefined : "sr-only"
+          }
         >
-          <span className="quiz-hint">Exploration progress</span>
           <LocalProgressStatus />
         </div>
       </div>

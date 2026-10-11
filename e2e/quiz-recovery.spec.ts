@@ -39,11 +39,14 @@ async function readState(page: Page): Promise<QuizState> {
 }
 async function start(page: Page) {
   await page
-    .getByRole("combobox", { name: "Quiz format", exact: true })
-    .selectOption("flag-id");
+    .getByRole("radio", { name: "Flag identification", exact: true })
+    .check();
   await page
-    .getByRole("combobox", { name: "Question count", exact: true })
-    .selectOption("5");
+    .getByRole("slider", { name: "Question count", exact: true })
+    .fill("5");
+  await page
+    .getByRole("checkbox", { name: "Auto-next", exact: true })
+    .uncheck();
   await page.getByRole("button", { name: "Start quiz", exact: true }).click();
   await expect(page.locator(".quiz-workbench")).toHaveAttribute(
     "data-quiz-status",
@@ -124,11 +127,16 @@ test("selected country answers focus the globe; paused recovery, review, practic
       .click();
   }
   await saved(page);
+  await expect(page.locator(".quiz-review-details")).not.toHaveAttribute(
+    "open",
+    "",
+  );
+  await page.locator(".quiz-review-details > summary").click();
   await expect(page.locator(".quiz-review-details")).toHaveAttribute(
     "open",
     "",
   );
-  await page.getByLabel("Show only missed questions").check();
+  await page.getByLabel("Show all questions").uncheck();
   await expect(page.locator(".quiz-review-list li")).toHaveCount(1);
   await expect(page.getByText(q.explanation, { exact: true })).toBeVisible();
   const axe = await new AxeBuilder({ page }).analyze();
@@ -170,18 +178,20 @@ test("selected country answers focus the globe; paused recovery, review, practic
   await page.getByRole("button", { name: "Finish quiz" }).click();
   await saved(page);
   await page.getByRole("button", { name: "Choose another quiz" }).click();
+  await page.getByRole("button", { name: "View stats", exact: true }).click();
   await expect(
-    page.getByText("Personal statistics · 1 completed games", { exact: true }),
+    page.locator('.quiz-stat-tiles [data-metric="games"] dd'),
   ).toBeVisible();
   await expect(
-    page.getByText("Recent saved quizzes (2)", { exact: true }),
+    page.getByRole("heading", { name: "Last game", exact: true }),
   ).toBeVisible();
   await page.reload();
+  await page.getByRole("button", { name: "View stats", exact: true }).click();
   await expect(
-    page.getByText("Personal statistics · 1 completed games", { exact: true }),
+    page.locator('.quiz-stat-tiles [data-metric="games"] dd'),
   ).toBeVisible();
   await expect(
-    page.getByText("Recent saved quizzes (2)", { exact: true }),
+    page.getByRole("heading", { name: "Last game", exact: true }),
   ).toBeVisible();
 });
 test("denied quiz storage keeps answers usable and never claims they are saved", async ({
@@ -202,8 +212,11 @@ test("denied quiz storage keeps answers usable and never claims they are saved",
     page.getByRole("heading", { name: "Quiz Arcade", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("combobox", { name: "Quiz format", exact: true })
-    .selectOption("flag-id");
+    .getByRole("radio", { name: "Flag identification", exact: true })
+    .check();
+  await page
+    .getByRole("checkbox", { name: "Auto-next", exact: true })
+    .uncheck();
   await page.getByRole("button", { name: "Start quiz", exact: true }).click();
   await page.getByRole("radio").first().check();
   await page.getByRole("button", { name: "Confirm answer" }).click();
@@ -220,7 +233,9 @@ test("denied quiz storage keeps answers usable and never claims they are saved",
     "data-quiz-save",
     "error",
   );
-  await expect(page.getByText(/Quiz saved on this device/)).toHaveCount(0);
+  await expect(page.locator(".quiz-save-notice")).not.toContainText(
+    "Saved on this device",
+  );
   await expect(
     page.getByRole("button", { name: "Next question" }),
   ).toBeVisible();

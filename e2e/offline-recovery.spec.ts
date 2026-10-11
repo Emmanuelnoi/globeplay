@@ -11,10 +11,13 @@ async function ready(page: Page, url = "/") {
     "data-save-status",
     "ready",
   );
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
   await page.getByText("Local data & offline tools", { exact: true }).click();
   await expect(
     page.getByText("Offline globe ready on this device.", { exact: true }),
   ).toBeVisible({ timeout: 45_000 });
+  await page.getByRole("button", { name: "Close dialog" }).click();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller)
@@ -109,6 +112,9 @@ test("map cleanup keeps all progress and unrelated caches; export captures a pri
     const cache = await caches.open("unrelated-cache");
     await cache.put("/unrelated", new Response("keep"));
   });
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
+  await page.getByText("Local data & offline tools", { exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export local progress" }).click();
   const file = await download;
@@ -201,6 +207,10 @@ test("real worker updates wait for approval and other tabs, then reload without 
     await page.evaluate(async () => {
       await (await navigator.serviceWorker.getRegistration())!.update();
     });
+    await page.getByRole("button", { name: "About GlobePlay" }).click();
+    await page
+      .getByRole("tab", { name: "Data & offline", exact: true })
+      .click();
     const update = page.getByRole("button", { name: "Update and reload" });
     await expect(update).toBeVisible({ timeout: 30_000 });
     await update.click();

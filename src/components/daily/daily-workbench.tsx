@@ -1,7 +1,16 @@
 "use client";
 
+import { formatDate, formatDuration } from "@/lib/format-date-time";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Maximize2, CalendarDays } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Maximize2,
+  CalendarDays,
+  Check,
+  Clock3,
+  Download,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -56,7 +65,7 @@ export function DailyWorkbench(props: DailyProps) {
   const valid = dailyDateSchema.safeParse(props.date);
   if (!valid.success || props.date > today)
     return (
-      <section className="mode-workbench expedition-workbench daily-workbench">
+      <section className="mode-workbench learning-dock expedition-workbench daily-workbench">
         <div className="expedition-workbench-body daily-link-error">
           <h2>Daily World Challenge</h2>
           <p role="alert">
@@ -393,7 +402,7 @@ function DailySession({
   );
   return (
     <section
-      className={`mode-workbench expedition-workbench daily-workbench${collapsed ? " mode-workbench--collapsed" : ""}${full ? " expedition-workbench--full" : ""}`}
+      className={`mode-workbench learning-dock expedition-workbench daily-workbench${collapsed ? " mode-workbench--collapsed" : ""}${full ? " expedition-workbench--full" : ""}`}
       aria-labelledby="workbench-title"
       data-mode="expeditions"
       data-daily-phase={running ? phase : "preview"}
@@ -404,7 +413,7 @@ function DailySession({
       data-collapsed={collapsed}
       data-competitive={competitive}
     >
-      <div className="expedition-workbench-header">
+      <div className="expedition-workbench-header learning-dock-header">
         <div className="workbench-title-row">
           <Icon icon={CalendarDays} size={22} />
           <h2 id="workbench-title" aria-label="Daily World Challenge">
@@ -419,7 +428,7 @@ function DailySession({
             ? phase === "complete"
               ? "Complete"
               : `${index + 1}/3`
-            : date}
+            : formatDate(date)}
         </span>
         <Button
           className="expedition-height-toggle"
@@ -453,17 +462,60 @@ function DailySession({
       <div
         ref={body}
         id="daily-workbench-details"
-        className="expedition-workbench-body"
+        className="expedition-workbench-body learning-dock-body"
         hidden={collapsed}
         aria-busy={loading || busy}
       >
+        {!competitive ? (
+          <div className="daily-stage-navigation">
+            <span className="daily-selected-date">
+              {formatDate(date)} · UTC learning challenge
+            </span>
+            <ol aria-label="Daily challenge stages">
+              {["Locate a country", "Compare latitudes", "Solve a clue"].map(
+                (label, position) => (
+                  <li
+                    key={label}
+                    data-current={
+                      running && phase !== "complete" && index === position
+                    }
+                    data-completed={
+                      (journey?.checkpoint.attempts.length ?? 0) > position
+                    }
+                  >
+                    <span aria-hidden="true">
+                      {(journey?.checkpoint.attempts.length ?? 0) > position ? (
+                        <Icon icon={Check} size={16} />
+                      ) : (
+                        position + 1
+                      )}
+                    </span>
+                    {label}
+                    {(journey?.checkpoint.attempts.length ?? 0) > position ? (
+                      <span className="sr-only"> · Answered</span>
+                    ) : running &&
+                      phase !== "complete" &&
+                      index === position ? (
+                      <span className="sr-only"> · Current stage</span>
+                    ) : null}
+                  </li>
+                ),
+              )}
+            </ol>
+            <progress
+              aria-label="Daily stages answered"
+              value={journey?.checkpoint.attempts.length ?? 0}
+              max={3}
+            />
+          </div>
+        ) : null}
         {!competitive ? (
           <p className="expedition-owner">
             {owner === "device"
               ? "Device learning"
               : "Account learning on this device"}{" "}
             · {date < today ? "Practice · " : ""}
-            {date} UTC · not ranked
+            {formatDate(date)} UTC · not ranked
           </p>
         ) : null}
         {identityChanged ? (
@@ -502,25 +554,39 @@ function DailySession({
           <p role="status">Checking saved daily challenge…</p>
         ) : !running ? (
           <div className="daily-preview">
-            <h3 ref={heading} tabIndex={-1}>
+            <h3 className="sr-only" ref={heading} tabIndex={-1}>
               Three stages, one connected exercise
             </h3>
-            <p>
-              Locate a country, compare supplied capital latitudes, and solve a
-              destination clue. About five minutes. No timer or account is
-              required.
-            </p>
-            <p>
-              {offlineReady
-                ? "Ready for offline learning on this device."
-                : "Bundled text works for this visit. Download workspace offline files before leaving."}{" "}
-              All results here are local learning. These are not competitive
-              submissions.
-            </p>
-            <p>
-              100 points per correct stage. Each hint costs 20 points once;
-              incorrect answers advance after explanation.
-            </p>
+            <div className="daily-preview-instruments">
+              <span>
+                <Icon icon={Clock3} size={16} />
+                ~5 min · no timer
+              </span>
+              <span>
+                <Icon icon={Download} size={16} />
+                {offlineReady
+                  ? "Ready offline"
+                  : "Download workspace files for offline use"}
+              </span>
+            </div>
+            <details className="daily-rules">
+              <summary>Rules & ranked play</summary>
+              <p>
+                100 points per correct stage. Each hint costs 20 points once;
+                incorrect answers advance after explanation. No account
+                required. All results here are local learning, not competitive
+                submissions.
+              </p>
+              {date === today ? (
+                <Button
+                  type="button"
+                  disabled={blocked || busy || Boolean(dirty)}
+                  onClick={() => setCompetitive(true)}
+                >
+                  Explore optional ranked Daily
+                </Button>
+              ) : null}
+            </details>
             {incompatible ? (
               <p role="status">
                 A different saved version of this date is preserved. Start this
@@ -528,15 +594,6 @@ function DailySession({
               </p>
             ) : null}
             <DailySources challenge={challenge} />
-            {date === today ? (
-              <Button
-                type="button"
-                disabled={blocked || busy || Boolean(dirty)}
-                onClick={() => setCompetitive(true)}
-              >
-                Explore optional ranked Daily
-              </Button>
-            ) : null}
             <div className="expedition-result-actions">
               <Button
                 variant="primary"
@@ -573,10 +630,7 @@ function DailySession({
                 </div>
                 <div>
                   <dt>Active time</dt>
-                  <dd>
-                    {Math.floor(record.activeMilliseconds / 60000)}m{" "}
-                    {Math.floor(record.activeMilliseconds / 1000) % 60}s
-                  </dd>
+                  <dd>{formatDuration(record.activeMilliseconds)}</dd>
                 </div>
               </dl>
               <p>Local result only. No ranked score or automatic upload.</p>
@@ -634,16 +688,23 @@ function DailySession({
           <details
             key={running ? "active-history" : "preview-history"}
             className="daily-history"
-            open={running ? undefined : true}
           >
             <summary>Daily learning history</summary>
-            <h3>Daily history</h3>
-            <p>
-              Current streak: {streak.current} UTC days · longest:{" "}
-              {streak.longest} · {streak.totalCompletedDates} completed dates.
-              Yesterday’s completion keeps the current streak available before
-              today is finished.
-            </p>
+
+            <dl className="daily-history-instruments">
+              <div>
+                <dt>Current streak</dt>
+                <dd>{streak.current} days</dd>
+              </div>
+              <div>
+                <dt>Longest</dt>
+                <dd>{streak.longest} days</dd>
+              </div>
+              <div>
+                <dt>Completed</dt>
+                <dd>{streak.totalCompletedDates}</dd>
+              </div>
+            </dl>
             {history.some((item) => item.completed) ? (
               <ul>
                 {history
@@ -656,7 +717,8 @@ function DailySession({
                         disabled={busy || Boolean(dirty)}
                         onClick={() => openDate(item.date)}
                       >
-                        {item.date} · best {item.best?.score ?? 0}/300
+                        {formatDate(item.date)} · best {item.best?.score ?? 0}
+                        /300
                       </Button>
                     </li>
                   ))}
@@ -700,7 +762,7 @@ function DailySources({
               </a>
               <span>
                 {" "}
-                · {source.publisher} · accessed {source.accessedOn}
+                · {source.publisher} · accessed {formatDate(source.accessedOn)}
               </span>
             </li>
           ))}
