@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   Info,
   Gamepad2,
@@ -25,10 +26,19 @@ import { LocalRecoveryTools } from "./local-recovery-tools";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useQuizStore } from "@/stores/quiz-store";
 
+const ExpeditionSources = dynamic(
+  () =>
+    import("../expeditions/expedition-sources").then(
+      (module) => module.ExpeditionSources,
+    ),
+  { loading: () => <p role="status">Loading sources…</p> },
+);
+
 const topics = [
   { id: "play", label: "Play", icon: Gamepad2 },
   { id: "rankings", label: "Rankings", icon: Trophy },
   { id: "data", label: "Data & offline", icon: Database },
+  { id: "sources", label: "Sources", icon: Database },
 ] as const;
 export function WorkspaceAbout() {
   const [open, setOpen] = useState(false);
@@ -137,7 +147,15 @@ export function WorkspaceAbout() {
                     World Expeditions
                   </h3>
                   <ul>
-                    <li>Follow a journey and collect passport stamps.</li>
+                    <li>
+                      Try each challenge using the globe or answer controls,
+                      then discover the landmark story after confirming.
+                      Optional hints help when you are unsure.
+                    </li>
+                    <li>
+                      Finish a journey to collect its passport stamp. Sources
+                      are in the Sources tab.
+                    </li>
                     <li>
                       Correct answers earn the task’s displayed points. Each
                       hint reduces possible points once.
@@ -182,6 +200,8 @@ export function WorkspaceAbout() {
                 </section>
               </div>
             </>
+          ) : tab === "sources" ? (
+            <ExpeditionSources />
           ) : tab === "rankings" ? (
             <>
               <section className="about-topic-card">

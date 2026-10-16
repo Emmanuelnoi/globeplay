@@ -49,7 +49,7 @@ export default pack(
       story:
         "Your route must connect neighbors rather than leap between unrelated places. Start in Germany and look for Switzerland, one of its land neighbors. The globe is a simplified atlas: the task concerns country adjacency, not legal border coordinates or travel permissions.",
       task: locate(
-        "Select Switzerland, the next country in our land-neighbor chain.",
+        "Starting in Germany, find the country to its south that also shares land borders with France and Italy.",
         "CHE",
         "Switzerland lists Germany among its five neighboring countries.",
         ["swiss"],
@@ -68,14 +68,14 @@ export default pack(
       task: choice(
         "Which destination is a direct land neighbor of Switzerland?",
         [
+          ["czechia", "Czechia"],
+          ["slovenia", "Slovenia"],
           ["austria", "Austria"],
-          ["portugal", "Portugal"],
-          ["japan", "Japan"],
         ],
         "austria",
-        "Austria shares a land border with Switzerland.",
+        "Austria shares a land border with Switzerland. Czechia and Slovenia are nearby European countries, but neither directly touches Switzerland.",
         ["swiss"],
-        "Stay in central Europe.",
+        "Look along Switzerland’s eastern edge for a shared boundary, rather than choosing any nearby country.",
         "route-clue",
       ),
     },
@@ -91,12 +91,12 @@ export default pack(
       task: choice(
         "Which of these countries shares a land border with Austria?",
         [
+          ["croatia", "Croatia"],
           ["italy", "Italy"],
-          ["canada", "Canada"],
-          ["portugal", "Portugal"],
+          ["france", "France"],
         ],
         "italy",
-        "Italy is one of Austria's neighboring countries.",
+        "Italy shares a land border with Austria. France and Croatia do not; being in the same region does not make countries direct neighbors.",
         ["austria"],
         "The next leg goes south.",
       ),
@@ -112,11 +112,11 @@ export default pack(
       story:
         "A different border relationship is coming next. San Marino is a sovereign state surrounded by Italy. An enclave is not simply a small city inside a large country: this stop asks you to distinguish the country from its surrounding neighbor.",
       task: locate(
-        "Select San Marino using the globe or country list.",
+        "Find the independent republic on Mount Titano, surrounded by north-central Italy.",
         "SMR",
         "San Marino is a country surrounded by Italy. The searchable list provides an equivalent path for its small outline.",
         ["san-marino"],
-        "Use search if the country's small size makes the globe difficult.",
+        "Its capital shares its name with the country. Use country search if the small outline is difficult to select.",
       ),
     },
     {
@@ -129,7 +129,7 @@ export default pack(
       story:
         "Inside the surrounding Italian landscape, the route reaches San Marino. Its only land neighbor is Italy. The next leg returns to the surrounding country, making the enclosed relationship visible without implying that San Marino is part of Italy.",
       task: choice(
-        "Which country surrounds San Marino?",
+        "If you cross any part of San Marino’s land border, which country do you enter?",
         [
           ["italy", "Italy"],
           ["austria", "Austria"],
@@ -138,7 +138,7 @@ export default pack(
         "italy",
         "San Marino is surrounded by Italy; it remains a separate sovereign state.",
         ["san-marino"],
-        "It is the country we visited immediately before this stop.",
+        "Recall the surrounding country from the previous stop: an enclave has the same neighbor all the way around.",
       ),
     },
     {

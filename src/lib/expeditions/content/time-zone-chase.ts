@@ -44,9 +44,9 @@ export default pack(
       task: choice(
         "At this exercise instant, UTC+0 shows 12:00. What does UTC+2 show?",
         [
-          ["fourteen", "14:00, same day"],
           ["ten", "10:00, same day"],
           ["twelve", "12:00, same day"],
+          ["fourteen", "14:00, same day"],
         ],
         "fourteen",
         "In the exercise, add two hours to 12:00 to obtain 14:00. No live civil-time claim is made.",
@@ -67,9 +67,9 @@ export default pack(
       task: choice(
         "UTC is 12:00. What does the fixed exercise clock UTC−5 show?",
         [
+          ["five", "05:00, same day"],
           ["seven", "07:00, same day"],
           ["seventeen", "17:00, same day"],
-          ["five", "05:00, same day"],
         ],
         "seven",
         "12:00 minus five hours equals 07:00. Canada has multiple real time zones; this is only the supplied exercise offset.",
@@ -87,7 +87,7 @@ export default pack(
       story:
         "Assign this checkpoint UTC−3. At the same instant, compare it with the previous UTC−5 clock. The difference between offsets gives a clock difference without needing a live weather, travel or time-zone service.",
       task: choice(
-        "How much later is UTC−3 than UTC−5 at the same instant?",
+        "At the same instant, how does a fixed UTC−3 exercise clock compare with a fixed UTC−5 clock?",
         [
           ["two", "2 hours later"],
           ["eight", "8 hours later"],
@@ -96,7 +96,7 @@ export default pack(
         "two",
         "Subtract the offsets: −3 − (−5) = 2. UTC−3 is two hours later in this fixed-clock exercise.",
         ["time"],
-        "The difference between negative three and negative five is two.",
+        "Place both offsets on a number line. Count the gap and check which offset gives the later clock reading.",
       ),
     },
     {
@@ -134,9 +134,9 @@ export default pack(
       task: choice(
         "UTC is 20:00 on day 1. At fixed UTC+9, what is the result?",
         [
-          ["next", "05:00 on day 2"],
           ["same", "05:00 on day 1"],
           ["eleven", "11:00 on day 1"],
+          ["next", "05:00 on day 2"],
         ],
         "next",
         "20 + 9 = 29 hours: subtract 24 to get 05:00 and advance the date to day 2.",
@@ -158,8 +158,11 @@ export default pack(
         "A new marker has only longitude. What do you still need for an exact civil-clock calculation?",
         [
           ["offset", "The applicable UTC offset and date rules"],
-          ["area", "The country's area"],
-          ["capital", "The capital's spelling"],
+          ["latitude", "The latitude and hemisphere"],
+          [
+            "solar",
+            "Longitude divided by 15, without checking time-zone rules",
+          ],
         ],
         "offset",
         "Longitude describes east–west position. Exact civil time requires applicable time-zone rules; this pack avoids that dependency by providing fixed offsets.",

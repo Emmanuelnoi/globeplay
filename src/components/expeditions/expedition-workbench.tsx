@@ -38,6 +38,10 @@ import {
   ExpeditionPreview,
   type LibraryEntry,
 } from "./expedition-library";
+import { ExpeditionFlight } from "./expedition-flight";
+import { useFlightStore } from "@/stores/flight-store";
+import { createFlightPilot } from "@/lib/expeditions/flight-pilot";
+import type { GlobeFlightCommand } from "@/lib/globe/globe-flight.types";
 import { ExpeditionRunner } from "./expedition-runner";
 import { ExpeditionResults } from "./expedition-results";
 
@@ -156,6 +160,18 @@ function ExpeditionSession({
   owner: string;
   identityChanged?: boolean;
 }) {
+  const flight = useFlightStore((state) => state.command);
+  const pendingFlight = useRef<GlobeFlightCommand | null>(null);
+  const [instantOverride, setInstantOverride] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URL(window.location.href).searchParams.get("travel") === "instant",
+  );
+  const travelPreference = usePreferencesStore(
+    (state) => state.expeditionTravel,
+  );
+  const preferenceStatus = usePreferencesStore((state) => state.status);
+  const flightPilotEnabled = !instantOverride && travelPreference !== "instant";
   const collapsed = usePreferencesStore(
     (state) => state.collapsed.expeditions === true,
   );
@@ -181,6 +197,10 @@ function ExpeditionSession({
   const pending = useRef(false);
   const pendingBase = useRef<ExpeditionProgress | null>(null);
   const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (flight && panel.current) panel.current.scrollTop = 0;
+  }, [flight]);
+
   const routeIndex =
     record?.journey.phase === "feedback"
       ? record.journey.checkpoint.attempts.length - 1
@@ -220,6 +240,7 @@ function ExpeditionSession({
     });
     return () => {
       active.current = false;
+      useFlightStore.getState().clear();
       useExpeditionRouteStore.getState().setRoute(null);
       useExpeditionRouteStore.getState().setCandidate(null);
       useExpeditionRouteStore.getState().setPicking(false);
@@ -268,12 +289,14 @@ function ExpeditionSession({
           pack &&
           view === "runner" &&
           record?.journey.phase === "answering" &&
+          !flight &&
           pack.stops[routeIndex]?.task.type === "locate-country",
         ),
       );
-  }, [pack, view, record?.journey.phase, routeIndex]);
+  }, [pack, view, record?.journey.phase, routeIndex, flight]);
   useEffect(() => {
-    if (view !== "runner" || record?.journey.phase === "complete") return;
+    if (view !== "runner" || record?.journey.phase === "complete" || flight)
+      return;
     const tracker = clock.current;
     const tick = () => {
       const now = performance.now();
@@ -286,15 +309,22 @@ function ExpeditionSession({
       window.clearInterval(timer);
       tracker.last = 0;
     };
-  }, [view, record?.journey.phase, collapsed]);
+  }, [view, record?.journey.phase, collapsed, flight]);
+  const displayedPhase = dirty?.phase ?? record?.journey.phase;
   useEffect(() => {
-    if (!collapsed) {
+    if (!collapsed && !flight) {
       panel.current
-        ?.querySelector<HTMLElement>("h3")
+        ?.querySelector<HTMLElement>(
+          displayedPhase === "feedback"
+            ? ".expedition-feedback h3"
+            : displayedPhase === "answering" && view === "runner"
+              ? ".expedition-runner h4"
+              : "h3",
+        )
         ?.focus({ preventScroll: true });
       if (panel.current) panel.current.scrollTop = 0;
     }
-  }, [view, collapsed]);
+  }, [view, collapsed, routeIndex, displayedPhase, flight]);
   const preview = useCallback(
     async (selected: Expedition, resume = false, discardPending = false) => {
       if (pending.current && !discardPending) {
@@ -304,6 +334,7 @@ function ExpeditionSession({
         return;
       }
       if (discardPending) {
+        pendingFlight.current = null;
         pending.current = false;
         useExpeditionRouteStore.getState().setProgressState(false, false);
       }
@@ -389,6 +420,10 @@ function ExpeditionSession({
         );
         return;
       }
+      if (pendingFlight.current) {
+        useFlightStore.getState().start(pendingFlight.current);
+        pendingFlight.current = null;
+      }
       setRecord(saved.record);
       setDirty(null);
       pending.current = false;
@@ -418,6 +453,7 @@ function ExpeditionSession({
   };
   const exit = () => {
     if (busy || dirty) return;
+    useFlightStore.getState().clear();
     setView("library");
     setPack(null);
     setRecord(null);
@@ -440,6 +476,7 @@ function ExpeditionSession({
       className={`mode-workbench learning-dock expedition-workbench${collapsed ? " mode-workbench--collapsed" : ""}${full ? " expedition-workbench--full" : ""}`}
       aria-labelledby="workbench-title"
       data-mode="expeditions"
+      data-flight-active={Boolean(flight)}
       data-collapsed={collapsed}
       data-expedition-phase={view === "runner" ? journey?.phase : view}
       data-expedition-save={busy ? "saving" : dirty ? "error" : "saved"}
@@ -480,6 +517,7 @@ function ExpeditionSession({
         <button
           className="workbench-toggle"
           type="button"
+          disabled={Boolean(flight)}
           aria-expanded={!collapsed}
           aria-controls="expedition-workbench-details"
           aria-label={`${collapsed ? "Expand" : "Collapse"} World Expeditions workbench`}
@@ -508,6 +546,40 @@ function ExpeditionSession({
             ? "Device progress"
             : "Account progress · this device"}
         </p>
+        {(view === "library" || view === "preview") && (
+          <div className="expedition-travel-preference">
+            <label htmlFor="expedition-travel">Wonders travel</label>
+            <select
+              id="expedition-travel"
+              value={flightPilotEnabled ? "animated" : "instant"}
+              aria-describedby="expedition-travel-help"
+              onChange={(event) => {
+                const value =
+                  event.target.value === "instant" ? "instant" : "animated";
+                usePreferencesStore.getState().setExpeditionTravel(value);
+                setInstantOverride(false);
+                const url = new URL(window.location.href);
+                url.searchParams.delete("travel");
+                window.history.replaceState(null, "", url);
+              }}
+            >
+              <option value="animated">Animated travel</option>
+              <option value="instant">Instant travel</option>
+            </select>
+            <p id="expedition-travel-help">
+              Reduced motion always skips flights.
+            </p>
+            <p role="status">
+              {preferenceStatus === "error"
+                ? "This choice works for this visit, but could not be saved on this device."
+                : instantOverride
+                  ? "Instant travel is enabled for this visit. Choose an option to save your preference."
+                  : preferenceStatus === "loading"
+                    ? "Loading device preference…"
+                    : "Saved on this device."}
+            </p>
+          </div>
+        )}
         {identityChanged ? (
           <p role="status">
             Your account changed. Save or explicitly discard this pending
@@ -578,10 +650,13 @@ function ExpeditionSession({
               onReplay={start}
               onLibrary={exit}
             />
+          ) : flight ? (
+            <ExpeditionFlight />
           ) : (
             <ExpeditionRunner
               key={`${record.runId}:${journey.phase === "feedback" ? journey.checkpoint.attempts.length - 1 : journey.checkpoint.attempts.length}`}
               pack={pack}
+              flightPilotEnabled={flightPilotEnabled}
               journey={journey}
               busy={busy || Boolean(dirty) || blocked}
               onSubmit={(answer) =>
@@ -590,7 +665,13 @@ function ExpeditionSession({
               onHint={(index) =>
                 void persist(revealJourneyHint(pack, journey, index))
               }
-              onContinue={() => void persist(continueJourney(pack, journey))}
+              onContinue={() => {
+                if (busy || dirty || blocked || pending.current) return;
+                pendingFlight.current = !flightPilotEnabled
+                  ? null
+                  : createFlightPilot(pack, routeIndex);
+                void persist(continueJourney(pack, journey));
+              }}
               onExit={exit}
               onCandidate={chosen}
             />

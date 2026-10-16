@@ -28,19 +28,21 @@ export function TaskControls({
   onChange,
   preserveOptionOrder = false,
   disabled = false,
+  showPrompt = true,
 }: {
   task: ExpeditionTask;
   answer: string | string[];
   onChange: (answer: string | string[]) => void;
   preserveOptionOrder?: boolean;
   disabled?: boolean;
+  showPrompt?: boolean;
 }) {
   const [query, setQuery] = useState("");
   if (task.type === "locate-country") {
     const results = query.trim() ? searchCountries(query, 8) : [];
     return (
       <div className="expedition-country-search">
-        <p>{task.accessiblePrompt}</p>
+        {showPrompt ? <p>{task.accessiblePrompt}</p> : null}
         <label htmlFor="expedition-country-search">Find a country</label>
         <input
           id="expedition-country-search"
@@ -90,14 +92,26 @@ export function TaskControls({
     };
     return (
       <div>
-        <p>{task.accessiblePrompt}</p>
+        {showPrompt ? <p>{task.accessiblePrompt}</p> : null}
+        <p className="expedition-order-instructions">
+          Use the up and down buttons to arrange the list. The top item comes
+          first.
+        </p>
         <ol className="expedition-order">
           {order.map((id, index) => {
             const label =
               task.places.find((place) => place.id === id)?.label ?? id;
             return (
               <li key={id}>
-                <span>{label}</span>
+                <span>
+                  <span
+                    className="expedition-order-position"
+                    aria-hidden="true"
+                  >
+                    {index + 1}.
+                  </span>{" "}
+                  {label}
+                </span>
                 <Button
                   type="button"
                   size="icon"
@@ -153,7 +167,9 @@ export function TaskControls({
         </div>
       ) : null}
       <fieldset className="quiz-choices">
-        <legend>{task.accessiblePrompt}</legend>
+        <legend className={showPrompt ? undefined : "sr-only"}>
+          {task.accessiblePrompt}
+        </legend>
         {[...task.options]
           .sort((a, b) =>
             preserveOptionOrder

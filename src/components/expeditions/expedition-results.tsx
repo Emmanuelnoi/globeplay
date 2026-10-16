@@ -123,17 +123,6 @@ export function ExpeditionResults({
                   {answerLabel(stop.task, evaluations[index].correctAnswer)}
                 </p>
                 <p>{stop.task.explanation}</p>
-                <ul>
-                  {pack.sources
-                    .filter((source) => stop.task.sourceIds.includes(source.id))
-                    .map((source) => (
-                      <li key={source.id}>
-                        <a href={source.url} target="_blank" rel="noreferrer">
-                          {source.title} (opens in a new tab)
-                        </a>
-                      </li>
-                    ))}
-                </ul>
               </details>
             </li>
           ))}

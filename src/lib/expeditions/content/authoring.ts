@@ -117,9 +117,9 @@ export function pack(
   return {
     ...metadata,
     schemaVersion: 1,
-    contentVersion: 1,
+    contentVersion: 2,
     locale: "en",
-    review: { status: "reviewed", reviewedOn: REVIEW_DATE },
+    review: { status: "reviewed", reviewedOn: "2026-10-13" },
     sources,
     prerequisiteIds: [],
     scoringVersion: 1,

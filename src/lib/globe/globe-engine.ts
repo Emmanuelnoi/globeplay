@@ -1,3 +1,9 @@
+import { GlobeFlightLayer } from "./globe-flight-layer";
+import type {
+  GlobeFlightCommand,
+  FlightEndReason,
+  FlightResources,
+} from "./globe-flight.types";
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -269,6 +275,9 @@ export class GlobeEngine implements GlobeEngineController {
   private qualityTier = "unknown";
   private countryInteraction: GlobeCountryInteraction | null = null;
   private routeLayer: GlobeRouteLayer | null = null;
+  private flightLayer: GlobeFlightLayer | null = null;
+  private flightPublishedAt = -Infinity;
+  private readonly flightCameraPosition = new Vector3();
   private routeTween: {
     points: Vector3[];
     to: Vector3;
@@ -374,10 +383,12 @@ export class GlobeEngine implements GlobeEngineController {
     controls.addEventListener("change", this.requestRender);
     controls.addEventListener("end", this.publishView);
     controls.addEventListener("start", this.cancelRouteAnimation);
+    controls.addEventListener("start", this.releaseFlightCamera);
     this.resources.addCleanup(() => {
       controls.removeEventListener("change", this.requestRender);
       controls.removeEventListener("end", this.publishView);
       controls.removeEventListener("start", this.cancelRouteAnimation);
+      controls.removeEventListener("start", this.releaseFlightCamera);
     });
 
     const scheduler = new GlobeRenderScheduler(this.renderFrame);
@@ -508,12 +519,14 @@ export class GlobeEngine implements GlobeEngineController {
 
   setAutoRotate(enabled: boolean) {
     if (!this.controls) return;
+    if (enabled) this.releaseFlightCamera();
     this.controls.autoRotate = enabled && !this.options.reducedMotion;
     this.options.onAutoRotateChange?.(this.controls.autoRotate);
     this.requestRender();
   }
 
   zoomBy(factor: number) {
+    this.releaseFlightCamera();
     this.cancelRouteAnimation();
     if (!this.controls) return;
     const distance = this.camera.position.length();
@@ -527,6 +540,7 @@ export class GlobeEngine implements GlobeEngineController {
   }
 
   resetView() {
+    this.releaseFlightCamera();
     this.cancelRouteAnimation();
     if (!this.controls) return;
     this.camera.position.set(0, 0.15, INITIAL_CAMERA_DISTANCE);
@@ -548,6 +562,7 @@ export class GlobeEngine implements GlobeEngineController {
   }
 
   setRoute(command: GlobeRouteCommand | null) {
+    this.endFlight("cancelled");
     if (!this.earthGroup || !this.controls || this.disposed) return;
     this.cancelRouteAnimation();
     if (!this.routeLayer) {
@@ -583,7 +598,94 @@ export class GlobeEngine implements GlobeEngineController {
     this.publishView();
   }
 
+  private flightResources(): FlightResources {
+    return {
+      geometries: this.renderer?.info.memory.geometries ?? 0,
+      textures: this.renderer?.info.memory.textures ?? 0,
+      drawCalls: this.renderer?.info.render.calls ?? 0,
+    };
+  }
+
+  startFlight(command: GlobeFlightCommand) {
+    if (this.flightLayer?.command.id === command.id) return;
+    this.endFlight("cancelled");
+    if (!this.earthGroup || !this.controls || !this.renderer || this.disposed)
+      return;
+    this.cancelRouteAnimation();
+    if (
+      !Number.isFinite(command.durationMs) ||
+      command.durationMs <= 0 ||
+      [command.from, command.to].some(
+        (stop) =>
+          !Number.isFinite(stop.latitude) ||
+          Math.abs(stop.latitude) > 90 ||
+          !Number.isFinite(stop.longitude) ||
+          Math.abs(stop.longitude) > 180,
+      )
+    )
+      return;
+    this.flightLayer = new GlobeFlightLayer(command, this.flightResources());
+    this.earthGroup.add(this.flightLayer.group);
+    this.flightPublishedAt = -Infinity;
+    this.controls.autoRotate = false;
+    this.options.onAutoRotateChange?.(false);
+    const damping = this.controls.enableDamping;
+    this.controls.enableDamping = false;
+    this.controls.update();
+    this.controls.enableDamping = damping;
+    this.renderer.domElement.dataset.flightState = "departing";
+    delete this.renderer.domElement.dataset.flightReport;
+    if (
+      this.options.reducedMotion ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      this.endFlight("reduced-motion");
+      return;
+    }
+    this.requestRender();
+  }
+
+  endFlight(reason: FlightEndReason) {
+    const flight = this.flightLayer;
+    if (!flight) return;
+    this.flightLayer = null;
+    if (reason !== "cancelled" && this.earthGroup && this.controls) {
+      // Clear residual drag momentum before settling at the destination.
+      const damping = this.controls.enableDamping;
+      this.controls.enableDamping = false;
+      this.controls.update();
+      this.earthGroup.updateMatrixWorld(true);
+      this.camera.position.copy(
+        this.earthGroup
+          .localToWorld(
+            routePosition(
+              flight.command.to.latitude,
+              flight.command.to.longitude,
+            ),
+          )
+          .normalize()
+          .multiplyScalar(Math.max(this.controls.minDistance, 6.5)),
+      );
+      this.controls.update();
+      this.controls.enableDamping = damping;
+      this.publishView();
+    }
+    flight.dispose();
+    const report = flight.report(reason, this.flightResources());
+    if (this.renderer) {
+      this.renderer.domElement.dataset.flightState = "idle";
+      this.renderer.domElement.dataset.flightReport = JSON.stringify(report);
+    }
+    this.options.onFlightEnd?.(report);
+    this.requestRender();
+  }
+
+  private readonly releaseFlightCamera = () => {
+    if (this.flightLayer) this.flightLayer.following = false;
+  };
+
   skipRouteAnimation() {
+    this.endFlight("skipped");
     if (this.routeTween) this.camera.position.copy(this.routeTween.to);
     this.cancelRouteAnimation();
     this.controls?.update();
@@ -647,6 +749,7 @@ export class GlobeEngine implements GlobeEngineController {
 
   dispose() {
     if (this.disposed) return;
+    this.endFlight("cancelled");
     this.disposed = true;
     this.routeTween = null;
     this.routeLayer?.dispose();
@@ -665,6 +768,40 @@ export class GlobeEngine implements GlobeEngineController {
   private readonly renderFrame = (time: number) => {
     if (this.disposed || !this.renderer || !this.controls) return false;
     const frameStartedAt = performance.now();
+    const flight = this.flightLayer;
+    let flightProgress = 0;
+    if (flight) {
+      flightProgress = flight.update(time);
+      if (flight.following && this.earthGroup) {
+        this.earthGroup.updateMatrixWorld(true);
+        this.camera.position.copy(
+          this.earthGroup
+            .localToWorld(
+              this.flightCameraPosition.copy(flight.cameraDirection),
+            )
+            .normalize()
+            .multiplyScalar(Math.max(this.controls.minDistance, 6.5)),
+        );
+      }
+      this.needsRender = true;
+      if (time - this.flightPublishedAt >= 250) {
+        this.flightPublishedAt = time;
+        if (flight.following) this.publishView();
+        const phase =
+          flightProgress < 0.15
+            ? "departing"
+            : flightProgress > 0.85
+              ? "arriving"
+              : "flying";
+        this.renderer.domElement.dataset.flightState = phase;
+        this.options.onFlightUpdate?.({
+          id: flight.command.id,
+          progress: flightProgress,
+          following: flight.following,
+          phase,
+        });
+      }
+    }
     if (this.routeTween) {
       const tween = this.routeTween;
       const progress = Math.min(1, Math.max(0, (time - tween.startedAt) / 700));
@@ -699,8 +836,18 @@ export class GlobeEngine implements GlobeEngineController {
         this.options.onLifecycleChange?.("ready");
       }
     }
+    if (flight) {
+      flight.recordFrame(
+        performance.now() - frameStartedAt,
+        this.flightResources(),
+      );
+      if (flightProgress >= 1) this.endFlight("arrived");
+    }
     const continueRendering =
-      cameraChanged || this.controls.autoRotate || this.routeTween !== null;
+      cameraChanged ||
+      this.controls.autoRotate ||
+      this.routeTween !== null ||
+      this.flightLayer !== null;
     this.publishPerformanceSample(time, continueRendering ? "active" : "idle");
     return continueRendering;
   };
@@ -775,6 +922,7 @@ export class GlobeEngine implements GlobeEngineController {
     event.preventDefault();
     if (this.disposed) return;
     this.contextLost = true;
+    this.endFlight("context-lost");
     this.countryInteraction?.setEnabled(false);
     this.updateSchedulerSuspension();
     this.options.onLifecycleChange?.("context-lost");
@@ -805,6 +953,7 @@ export class GlobeEngine implements GlobeEngineController {
   private updateSchedulerSuspension() {
     const suspended = this.documentHidden || this.contextLost;
     this.scheduler?.setSuspended(suspended);
+    this.flightLayer?.clock.pause();
     if (suspended) this.publishSuspendedSample();
   }
 

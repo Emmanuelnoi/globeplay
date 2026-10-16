@@ -1,0 +1,34 @@
+{
+  "before": {
+    "engine": "three.js r186",
+    "qualityTier": "low",
+    "renderCount": "37",
+    "selectedMarkerShape": "locator",
+    "comparisonMarkerShape": "dot",
+    "selectedCountry": "CHN",
+    "comparedCountries": "",
+    "boundarySource": "topojson",
+    "countryCount": "241",
+    "boundarySegments": "78650",
+    "framing": "full",
+    "minimumCameraDistance": "5.949",
+    "geometryCount": "26",
+    "textureCount": "3"
+  },
+  "after": {
+    "engine": "three.js r186",
+    "qualityTier": "low",
+    "renderCount": "45",
+    "selectedMarkerShape": "locator",
+    "comparisonMarkerShape": "dot",
+    "selectedCountry": "CHN",
+    "comparedCountries": "",
+    "boundarySource": "topojson",
+    "countryCount": "241",
+    "boundarySegments": "78650",
+    "framing": "full",
+    "minimumCameraDistance": "5.949",
+    "geometryCount": "26",
+    "textureCount": "3"
+  }
+}

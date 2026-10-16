@@ -91,12 +91,12 @@ export default pack(
       task: choice(
         "What kind of monument is the Taj Mahal?",
         [
-          ["tomb", "Mausoleum"],
           ["fort", "Fortress"],
-          ["port", "Port"],
+          ["palace", "Palace"],
+          ["tomb", "Mausoleum"],
         ],
         "tomb",
-        "The Taj Mahal is a mausoleum in Agra, India.",
+        "The Taj Mahal is a mausoleum: a building containing a tomb. Its main purpose is remembrance, rather than defense or a royal residence. It stands in Agra, India.",
         ["taj"],
         "Think of a building made to commemorate someone who died.",
       ),
@@ -130,11 +130,11 @@ export default pack(
       story:
         "Cross into the Southern Hemisphere and trade built structures for a marine landscape. The Great Barrier Reef lies off Australia's northeast coast. Its setting reminds us that a country's important places can extend beyond its mainland shore.",
       task: choice(
-        "The next landmark is a reef off a country's northeast coast. Which destination fits?",
+        "The Great Barrier Reef lies off a country's northeast coast, southeast of China. Which country is it?",
         [
+          ["philippines", "Philippines"],
           ["australia", "Australia"],
-          ["jordan", "Jordan"],
-          ["peru", "Peru"],
+          ["indonesia", "Indonesia"],
         ],
         "australia",
         "UNESCO places the Great Barrier Reef off northeastern Australia.",
@@ -172,16 +172,16 @@ export default pack(
       story:
         "Now the route meets a shared landscape. Iguazú's waterfalls span the Argentina–Brazil border, with protected areas on both sides. The marker uses the Argentine park for orientation; it does not assign the whole waterfall system to one country.",
       task: choice(
-        "Which pair of countries shares this waterfall landscape?",
+        "Which pair of countries shares the Iguazú waterfall landscape?",
         [
           ["pair", "Argentina and Brazil"],
-          ["other", "Peru and Jordan"],
-          ["third", "China and Australia"],
+          ["other", "Argentina and Chile"],
+          ["third", "Brazil and Peru"],
         ],
         "pair",
         "Iguazú spans the Argentina–Brazil border. UNESCO lists related protected parks on both sides.",
         ["iguazu"],
-        "Both countries are in South America.",
+        "Look at the waterfall marker east of the Andes, near where two countries meet.",
       ),
     },
     {
@@ -194,16 +194,16 @@ export default pack(
       story:
         "Finish where building and landscape meet again. Machu Picchu stands in a mountain setting in Peru. From Petra's rock to this Andean site, the journey has linked human landmarks, marine habitats, savannah and a shared waterfall to their geographic context.",
       task: choice(
-        "Follow the route northwest to an Inca site in the Andes. Which country is the destination?",
+        "Travel northwest from Iguazú to Machu Picchu, an Inca site in the Andes. Which country contains it?",
         [
+          ["bolivia", "Bolivia"],
+          ["ecuador", "Ecuador"],
           ["peru", "Peru"],
-          ["india", "India"],
-          ["tanzania", "Tanzania"],
         ],
         "peru",
         "Machu Picchu is in Peru, in the Andean mountain landscape.",
         ["machu"],
-        "Stay in western South America.",
+        "Look on the Pacific side of South America, between Ecuador and Chile.",
         "route-clue",
       ),
     },

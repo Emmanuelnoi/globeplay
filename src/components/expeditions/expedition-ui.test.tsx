@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Expedition, ExpeditionTask } from "@/lib/expeditions/contracts";
@@ -220,8 +220,8 @@ it("explains version updates without replacing the old record", () => {
     screen.getByRole("button", { name: "Restart updated version" }),
   ).toBeEnabled();
   expect(
-    screen.getByRole("link", { name: /Synthetic source/ }),
-  ).toHaveAttribute("href", "https://example.com/source");
+    screen.queryByRole("link", { name: /Synthetic source/ }),
+  ).not.toBeInTheDocument();
 });
 it("announces feedback and selected versus correct answer", () => {
   const journey = submitJourneyAnswer(
@@ -320,4 +320,69 @@ it("presents a semantic route manifest with version-matched progress and one rea
   expect(screen.queryByText(pack.learningObjective)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Continue journey" }));
   expect(preview).toHaveBeenCalledWith(pack);
+});
+
+it("withholds answer-bearing facts and upcoming stop labels until confirmation", () => {
+  const props = {
+    pack,
+    busy: false,
+    onSubmit: vi.fn(),
+    onHint: vi.fn(),
+    onContinue: vi.fn(),
+    onExit: vi.fn(),
+  };
+  const journey = startJourney(pack, "device");
+  const view = render(<ExpeditionRunner {...props} journey={journey} />);
+  expect(screen.getByRole("heading", { name: "Synthetic task" })).toHaveFocus();
+  expect(screen.queryByText("Synthetic narrative")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Synthetic stop", { exact: false }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText("Synthetic explanation")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Hint 1/ })).toBeEnabled();
+  view.rerender(
+    <ExpeditionRunner
+      {...props}
+      journey={submitJourneyAnswer(pack, journey, "CAN")}
+    />,
+  );
+  expect(screen.getByText("Synthetic narrative")).toBeInTheDocument();
+  expect(screen.getByText("Synthetic explanation")).toBeInTheDocument();
+  expect(screen.queryByText("View sources")).not.toBeInTheDocument();
+});
+
+it("rejects empty submissions and ignores globe selections while saving", () => {
+  const props = {
+    pack,
+    journey: startJourney(pack, "device"),
+    onSubmit: vi.fn(),
+    onHint: vi.fn(),
+    onContinue: vi.fn(),
+    onExit: vi.fn(),
+    onCandidate: vi.fn(),
+  };
+  const view = render(<ExpeditionRunner {...props} busy={false} />);
+  const form = screen
+    .getByRole("button", { name: "Confirm answer" })
+    .closest("form")!;
+  fireEvent.submit(form);
+  expect(props.onSubmit).not.toHaveBeenCalled();
+  const select = (countryId: string) =>
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("globeplay:expedition-country-selected", {
+          detail: { countryId },
+        }),
+      );
+    });
+  select("USA");
+  expect(props.onCandidate).toHaveBeenLastCalledWith("USA");
+  view.rerender(<ExpeditionRunner {...props} busy />);
+  select("CAN");
+  fireEvent.submit(form);
+  expect(props.onCandidate).toHaveBeenCalledTimes(1);
+  expect(props.onSubmit).not.toHaveBeenCalled();
+  view.rerender(<ExpeditionRunner {...props} busy={false} />);
+  fireEvent.submit(form);
+  expect(props.onSubmit).toHaveBeenCalledWith("USA");
 });

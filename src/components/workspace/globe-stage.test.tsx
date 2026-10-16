@@ -11,6 +11,9 @@ import { useComparisonStore } from "@/stores/comparison-store";
 import { useCountryStore } from "@/stores/country-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { GlobeStage } from "./globe-stage";
+import { useFlightStore } from "@/stores/flight-store";
+import { createFlightPilot } from "@/lib/expeditions/flight-pilot";
+import wonders from "@/lib/expeditions/content/wonders-of-the-world";
 import { useQuizStore } from "@/stores/quiz-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 
@@ -20,6 +23,9 @@ const mock = vi.hoisted(() => ({
   dispose: vi.fn(),
   focus: vi.fn(),
   selected: vi.fn(),
+  route: vi.fn(),
+  flight: vi.fn(),
+  endFlight: vi.fn(),
 }));
 vi.mock("@/lib/globe/globe-engine", async () => {
   const { WebGLUnavailableError } =
@@ -35,11 +41,18 @@ vi.mock("@/lib/globe/globe-engine", async () => {
       setCountryInteractionEnabled() {}
       setSelectedCountry = mock.selected;
       setComparedCountries() {}
+      setRoute = mock.route;
+      startFlight = mock.flight;
+      endFlight = mock.endFlight;
       focusCountry = mock.focus;
     },
   };
 });
 beforeEach(() => {
+  useFlightStore.getState().clear();
+  mock.route.mockReset();
+  mock.flight.mockReset();
+  mock.endFlight.mockReset();
   useQuizStore.getState().reset();
   useExpeditionRouteStore.setState({
     active: false,
@@ -208,5 +221,30 @@ it("zooms quiz review to the closest view and refocuses repeat clicks on the sam
   );
   await waitFor(() =>
     expect(mock.focus).toHaveBeenCalledWith("DJI", { zoom: "maximum" }),
+  );
+});
+
+it("waits for the committed destination route before starting flight", async () => {
+  render(<GlobeStage onAccountOpen={vi.fn()} />);
+  await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+  const command = createFlightPilot(wonders, 3)!;
+  const stops = wonders.stops.map((stop) => ({
+    id: stop.id,
+    countryId: stop.countryId,
+    ...stop.camera,
+  }));
+  act(() => {
+    mock.options[0].onReady?.();
+    useWorkspaceStore.setState({ activeMode: "expeditions" });
+    useExpeditionRouteStore.getState().setRoute({ stops, activeIndex: 3 });
+    useFlightStore.getState().start(command);
+  });
+  expect(mock.flight).not.toHaveBeenCalled();
+  act(() =>
+    useExpeditionRouteStore.getState().setRoute({ stops, activeIndex: 4 }),
+  );
+  expect(mock.flight).toHaveBeenCalledWith(command);
+  expect(mock.route.mock.invocationCallOrder.at(-1)).toBeLessThan(
+    mock.flight.mock.invocationCallOrder[0],
   );
 });

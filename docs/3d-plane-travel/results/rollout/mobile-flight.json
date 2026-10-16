@@ -1,0 +1,31 @@
+{
+  "id": "63488229-b459-4abb-9984-d7ced596e33b",
+  "reason": "arrived",
+  "elapsedMs": 4000,
+  "frameSamples": 26,
+  "frameIntervalMs": {
+    "median": 100.09999999999854,
+    "p95": 416.6000000000022,
+    "worst": 483.2999999999993
+  },
+  "cpuFrameMs": {
+    "median": 0.7000000029802322,
+    "p95": 1.5,
+    "worst": 63.20000000298023
+  },
+  "before": {
+    "geometries": 19,
+    "textures": 3,
+    "drawCalls": 32
+  },
+  "during": {
+    "geometries": 30,
+    "textures": 3,
+    "drawCalls": 36
+  },
+  "after": {
+    "geometries": 26,
+    "textures": 3,
+    "drawCalls": 36
+  }
+}

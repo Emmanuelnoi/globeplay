@@ -3844,18 +3844,17 @@ a {
 }
 @media (max-width: 767px) {
   .workspace-about-trigger {
-    position: fixed;
-    left: 8px;
-    bottom: 100px;
-    margin: 0;
-    width: 44px;
+    position: static;
+    align-self: center;
+    flex: 0 0 52px;
+    margin: 0 4px 0 0;
+    width: 52px;
     min-width: 44px;
-    background: var(--gp-surface);
-    border: 1px solid var(--gp-border);
+    min-height: 56px;
     border-radius: 6px;
   }
   .workspace-about-trigger .navigation-item__label {
-    display: none;
+    display: block;
   }
 }
 

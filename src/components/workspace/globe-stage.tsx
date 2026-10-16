@@ -28,6 +28,7 @@ import { useWorkspaceStore } from "@/stores/workspace-store";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { selectQuizCountry, useQuizStore } from "@/stores/quiz-store";
 import { answerCountry } from "@/lib/quiz/answer-country";
+import { useFlightStore } from "@/stores/flight-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import {
   GlobeStatusPanel,
@@ -76,6 +77,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const comparedIds = useComparisonStore((state) => state.countryIds);
   const focusVersion = useCountryStore((state) => state.focusVersion);
   const activeMode = useWorkspaceStore((state) => state.activeMode);
+  const flight = useFlightStore((state) => state.command);
   const expeditionRoute = useExpeditionRouteStore((state) => state.route);
   const expeditionCandidate = useExpeditionRouteStore(
     (state) => state.candidateCountryId,
@@ -119,6 +121,12 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         if (!active) return;
         const engine = new GlobeEngine(host, {
           reducedMotion,
+          onFlightUpdate: (snapshot) => {
+            if (active) useFlightStore.getState().update(snapshot);
+          },
+          onFlightEnd: (report) => {
+            if (active) useFlightStore.getState().finish(report);
+          },
           onReady: () => {
             if (active) {
               retryPendingRef.current = false;
@@ -326,6 +334,41 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         activeMode === "expeditions" ? expeditionRoute : null,
       );
   }, [activeMode, status, expeditionRoute]);
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!flight) {
+      engine?.endFlight?.("cancelled");
+      return;
+    }
+    if (activeMode !== "expeditions") {
+      engine?.endFlight?.("cancelled");
+      useFlightStore.getState().clear();
+      return;
+    }
+    if ((status === "ready" || status === "degraded") && engine?.startFlight) {
+      // The workbench publishes the committed route in an effect. Wait for
+      // that route before starting, otherwise setRoute would cancel the flight.
+      if (
+        expeditionRoute?.stops[expeditionRoute.activeIndex]?.id === flight.to.id
+      )
+        engine.startFlight(flight);
+    } else if (
+      status === "unavailable" ||
+      status === "error" ||
+      status === "loading"
+    ) {
+      useFlightStore.getState().clear();
+    }
+  }, [flight, activeMode, status, expeditionRoute]);
+  useEffect(() => {
+    const skip = () => {
+      engineRef.current?.endFlight?.("skipped");
+      // Also releases a pending presentation if no renderer can accept it.
+      useFlightStore.getState().clear();
+    };
+    window.addEventListener("globeplay:skip-flight", skip);
+    return () => window.removeEventListener("globeplay:skip-flight", skip);
+  }, []);
   useEffect(() => {
     const skip = () => engineRef.current?.skipRouteAnimation?.();
     window.addEventListener("globeplay:skip-route-animation", skip);
