@@ -7,6 +7,7 @@ test("table remove has a clear destructive hover without changing comparison", a
   await page.goto("/?compare=FR");
   const remove = page.getByRole("button", {
     name: "Remove France from comparison",
+    exact: true,
   });
   await remove.hover();
   await expect(remove).toHaveCSS("background-color", "rgb(251, 113, 133)");
@@ -103,7 +104,7 @@ test("comparison restores, sorts, highlights, replaces and survives history on o
   ).toEqual([]);
   await page.screenshot({ path: test.info().outputPath("comparison.png") });
   await page
-    .getByRole("button", { name: "Remove France from comparison" })
+    .getByRole("button", { name: "Remove France from comparison", exact: true })
     .click();
   await expect(page).not.toHaveURL(/compare=FR/);
   await page.goBack();

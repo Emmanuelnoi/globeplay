@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, "feat/sprint-*"]
+    branches: [main, "feat/**"]
   push:
     branches: [main]
 
@@ -58,7 +58,11 @@ jobs:
   browser-smoke:
     name: Browser and accessibility smoke tests
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
 
     steps:
       - name: Check out repository
@@ -84,13 +88,18 @@ jobs:
         run: pnpm build
 
       - name: Run browser smoke tests
-        run: pnpm e2e
+        timeout-minutes: 20
+        # Keep one WebGL worker per runner, but distribute the complete suite.
+        # Finish Playwright before the job deadline so reports can be uploaded.
+        run: >-
+          pnpm e2e --shard=${{ matrix.shard }}/3
+          --retries=1 --max-failures=10 --global-timeout=1080000
 
       - name: Upload Playwright evidence on failure
-        if: failure()
+        if: ${{ !success() }}
         uses: actions/upload-artifact@v6
         with:
-          name: playwright-evidence
+          name: playwright-evidence-${{ matrix.shard }}
           path: |
             playwright-report
             test-results

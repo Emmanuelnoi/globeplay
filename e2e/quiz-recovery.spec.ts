@@ -138,7 +138,9 @@ test("selected country answers focus the globe; paused recovery, review, practic
   );
   await page.getByLabel("Show all questions").uncheck();
   await expect(page.locator(".quiz-review-list li")).toHaveCount(1);
-  await expect(page.getByText(q.explanation, { exact: true })).toBeVisible();
+  await expect(page.locator(".quiz-review-correct-answer dd")).toHaveText(
+    q.correctAnswer,
+  );
   const axe = await new AxeBuilder({ page }).analyze();
   expect(
     axe.violations.filter(

@@ -1,13 +1,16 @@
+import { withLocalProgress } from "./helpers/local-progress";
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { decodeRecoveryValue } from "../src/lib/storage/recovery-import";
 
 async function open(page: Page) {
   await page.goto("/");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "ready",
-  );
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "ready",
+    );
+  });
 }
 async function explore(page: Page, name: string) {
   const input = page.getByRole("combobox", { name: "Country or capital" });
@@ -16,10 +19,12 @@ async function explore(page: Page, name: string) {
   await expect(
     page.getByRole("region", { name: "Selected country" }),
   ).toContainText(name);
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "ready",
-  );
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "ready",
+    );
+  });
 }
 async function backup(page: Page) {
   await page.getByRole("button", { name: "About GlobePlay" }).click();
@@ -38,26 +43,34 @@ test("device saving and offline-in-tab exploration work across browser engines",
 }) => {
   await open(page);
   await explore(page, "France");
-  await expect(
-    page.getByRole("status", { name: "Local progress" }),
-  ).not.toContainText("queued");
+  await withLocalProgress(page, async () => {
+    await expect(
+      page.getByRole("status", { name: "Local progress" }),
+    ).not.toContainText("queued");
+  });
   await page.reload();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "1",
-  );
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "1",
+    );
+  });
   await context.setOffline(true);
   await explore(page, "Japan");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "2",
-  );
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "2",
+    );
+  });
   await context.setOffline(false);
   await page.reload();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "2",
-  );
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "2",
+    );
+  });
 });
 test("restore previews, requires confirmation, preserves existing countries and can be replayed", async ({
   page,
@@ -100,10 +113,12 @@ test("restore previews, requires confirmation, preserves existing countries and 
       buffer: file,
     });
     await expect(target.getByText(/2 new records/)).toBeVisible();
-    await expect(target.locator("[data-save-status]")).toHaveAttribute(
-      "data-queued-count",
-      "1",
-    );
+    await withLocalProgress(target, async () => {
+      await expect(target.locator("[data-save-status]")).toHaveAttribute(
+        "data-queued-count",
+        "1",
+      );
+    });
     await target
       .getByRole("button", { name: "Confirm restore of missing progress" })
       .click();
@@ -113,10 +128,12 @@ test("restore previews, requires confirmation, preserves existing countries and 
         { exact: true },
       ),
     ).toBeVisible();
-    await expect(target.locator("[data-save-status]")).toHaveAttribute(
-      "data-queued-count",
-      "2",
-    );
+    await withLocalProgress(target, async () => {
+      await expect(target.locator("[data-save-status]")).toHaveAttribute(
+        "data-queued-count",
+        "2",
+      );
+    });
     await input.setInputFiles({
       name: "backup.json",
       mimeType: "application/json",
@@ -133,10 +150,12 @@ test("restore previews, requires confirmation, preserves existing countries and 
       }),
     ).toBeDisabled();
     await target.reload();
-    await expect(target.locator("[data-save-status]")).toHaveAttribute(
-      "data-queued-count",
-      "2",
-    );
+    await withLocalProgress(target, async () => {
+      await expect(target.locator("[data-save-status]")).toHaveAttribute(
+        "data-queued-count",
+        "2",
+      );
+    });
   } finally {
     await targetContext.close();
   }
@@ -157,10 +176,12 @@ test("invalid backup never silently overwrites existing progress", async ({
   await expect(
     page.getByText(/This backup is invalid, unsupported/),
   ).toBeVisible();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "1",
-  );
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "1",
+    );
+  });
 });
 test("denied IndexedDB keeps search usable without claiming a successful save", async ({
   page,
@@ -172,23 +193,29 @@ test("denied IndexedDB keeps search usable without claiming a successful save", 
     });
   });
   await page.goto("/");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "error",
-  );
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "error",
+    );
+  });
   const input = page.getByRole("combobox", { name: "Country or capital" });
   await input.fill("France");
   await input.press("Enter");
   await expect(
     page.getByRole("region", { name: "Selected country" }),
   ).toContainText("France");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-unsaved-count",
-    "1",
-  );
-  await expect(
-    page.getByRole("status", { name: "Local progress" }),
-  ).not.toContainText("Saved on this device");
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-unsaved-count",
+      "1",
+    );
+  });
+  await withLocalProgress(page, async () => {
+    await expect(
+      page.getByRole("status", { name: "Local progress" }),
+    ).not.toContainText("Saved on this device");
+  });
 });
 test("beforeunload protection is conditional and retry removes it after commit", async ({
   page,
@@ -215,18 +242,24 @@ test("beforeunload protection is conditional and retry removes it after commit",
   const input = page.getByRole("combobox", { name: "Country or capital" });
   await input.fill("France");
   await input.press("Enter");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "error",
-  );
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "error",
+    );
+  });
   expect(await isProtected()).toBe(true);
   await page.evaluate(() => {
     document.documentElement.dataset.allowQueue = "true";
   });
-  await page.getByRole("button", { name: "Retry local save" }).click();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "ready",
-  );
+  await withLocalProgress(page, async () => {
+    await page.getByRole("button", { name: "Retry local save" }).click();
+  });
+  await withLocalProgress(page, async () => {
+    await expect(page.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "ready",
+    );
+  });
   expect(await isProtected()).toBe(false);
 });

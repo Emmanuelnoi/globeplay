@@ -1,3 +1,4 @@
+import { withLocalProgress } from "./helpers/local-progress";
 import { expect, test } from "@playwright/test";
 
 test("invalid auth callback drops sensitive query data and offers local play", async ({
@@ -49,9 +50,11 @@ test("account controls preserve the globe and restore focus when closed", async 
   await page
     .getByRole("combobox", { name: "Country or capital" })
     .press("Enter");
-  await expect(
-    page.getByRole("status", { name: "Local progress" }),
-  ).toContainText("1 explored");
+  await withLocalProgress(page, async () => {
+    await expect(
+      page.getByRole("status", { name: "Local progress" }),
+    ).toContainText("1 explored");
+  });
   const globe = page.getByRole("group", { name: "Globe exploration" });
   const account = page
     .getByRole("button", { name: "Account", exact: true })
@@ -67,8 +70,11 @@ test("account controls preserve the globe and restore focus when closed", async 
       .or(dialog.getByLabel("Email", { exact: true })),
   ).toBeVisible({ timeout: 15_000 });
   await expect(
-    dialog.getByText(/Signing in does not upload or merge/),
+    dialog.getByText(
+      /Your progress stays on this device unless you enable sync/,
+    ),
   ).toBeVisible();
+  await dialog.getByText("More", { exact: true }).click();
   await dialog.getByRole("button", { name: "Passport", exact: true }).click();
   await expect(
     dialog.getByRole("heading", { name: "Device Passport" }),
