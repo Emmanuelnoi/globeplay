@@ -40,16 +40,16 @@ test("discoveries and queued writes survive reload, offline exploration, and rec
   context,
 }) => {
   await page.goto("/");
-  await withLocalProgress(page, async () => {
-    await expect(page.locator(".local-progress-status")).toHaveAttribute(
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator(".local-progress-status")).toHaveAttribute(
       "data-save-status",
       "ready",
     );
   });
   await explore(page, "France");
-  await withLocalProgress(page, async () => {
+  await withLocalProgress(page, async (surface) => {
     await expect(
-      page.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("Saved on this device · 1 explored");
   });
   await expect(page.locator(".globe-canvas-host")).toHaveAttribute(
@@ -59,9 +59,9 @@ test("discoveries and queued writes survive reload, offline exploration, and rec
   );
   await context.setOffline(true);
   await explore(page, "Japan");
-  await withLocalProgress(page, async () => {
+  await withLocalProgress(page, async (surface) => {
     await expect(
-      page.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("Offline · Saved on this device · 2 explored");
   });
   const before = await progress(page);
@@ -69,9 +69,9 @@ test("discoveries and queued writes survive reload, offline exploration, and rec
   expect(before.queued).toHaveLength(2);
   await context.setOffline(false);
   await page.reload();
-  await withLocalProgress(page, async () => {
+  await withLocalProgress(page, async (surface) => {
     await expect(
-      page.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("Saved on this device · 2 explored");
   });
   await explore(page, "France");
@@ -115,9 +115,9 @@ test("recognizes legacy discoveries and migrates dock preferences without deleti
     db.close();
   });
   await page.goto("/");
-  await withLocalProgress(page, async () => {
+  await withLocalProgress(page, async (surface) => {
     await expect(
-      page.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("1 explored");
   });
   await explore(page, "France");
@@ -160,23 +160,23 @@ test("exploration remains usable without IndexedDB and never claims unsaved prog
     }),
   );
   await page.goto("/");
-  await withLocalProgress(page, async () => {
-    await expect(page.locator(".local-progress-status")).toHaveAttribute(
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator(".local-progress-status")).toHaveAttribute(
       "data-save-status",
       "error",
     );
   });
   await explore(page, "France");
-  await withLocalProgress(page, async () => {
+  await withLocalProgress(page, async (surface) => {
     await expect(
-      page.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("Progress not fully saved");
   });
-  await withLocalProgress(page, async () => {
-    await page.getByRole("button", { name: "Retry local save" }).click();
+  await withLocalProgress(page, async (surface) => {
+    await surface.getByRole("button", { name: "Retry local save" }).click();
   });
-  await withLocalProgress(page, async () => {
-    await expect(page.locator(".local-progress-status")).toHaveAttribute(
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator(".local-progress-status")).toHaveAttribute(
       "data-unsaved-count",
       "1",
     );
@@ -201,15 +201,15 @@ test("quota failure rolls back both stores and manual retry saves the buffered d
     };
   });
   await page.goto("/");
-  await withLocalProgress(page, async () => {
-    await expect(page.locator(".local-progress-status")).toHaveAttribute(
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator(".local-progress-status")).toHaveAttribute(
       "data-save-status",
       "ready",
     );
   });
   await explore(page, "France");
-  await withLocalProgress(page, async () => {
-    await expect(page.locator(".local-progress-status")).toHaveAttribute(
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator(".local-progress-status")).toHaveAttribute(
       "data-save-status",
       "error",
     );
@@ -218,12 +218,12 @@ test("quota failure rolls back both stores and manual retry saves the buffered d
   await page.evaluate(() => {
     document.documentElement.dataset.allowQueue = "true";
   });
-  await withLocalProgress(page, async () => {
-    await page.getByRole("button", { name: "Retry local save" }).click();
+  await withLocalProgress(page, async (surface) => {
+    await surface.getByRole("button", { name: "Retry local save" }).click();
   });
-  await withLocalProgress(page, async () => {
+  await withLocalProgress(page, async (surface) => {
     await expect(
-      page.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("Saved on this device · 1 explored");
   });
   expect((await progress(page)).discoveries).toHaveLength(1);
@@ -236,34 +236,34 @@ test("tabs reconcile committed discoveries without duplicate queue entries", asy
   await page.goto("/");
   const other = await context.newPage();
   await other.goto("/");
-  await withLocalProgress(page, async () => {
-    await expect(page.locator(".local-progress-status")).toHaveAttribute(
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator(".local-progress-status")).toHaveAttribute(
       "data-save-status",
       "ready",
     );
   });
-  await withLocalProgress(other, async () => {
-    await expect(other.locator(".local-progress-status")).toHaveAttribute(
+  await withLocalProgress(other, async (surface) => {
+    await expect(surface.locator(".local-progress-status")).toHaveAttribute(
       "data-save-status",
       "ready",
     );
   });
   await Promise.all([explore(page, "France"), explore(other, "France")]);
-  await withLocalProgress(page, async () => {
+  await withLocalProgress(page, async (surface) => {
     await expect(
-      page.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("Saved on this device · 1 explored");
   });
-  await withLocalProgress(other, async () => {
+  await withLocalProgress(other, async (surface) => {
     await expect(
-      other.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("Saved on this device · 1 explored");
   });
   expect((await progress(page)).queued).toHaveLength(1);
   await explore(other, "Japan");
-  await withLocalProgress(page, async () => {
+  await withLocalProgress(page, async (surface) => {
     await expect(
-      page.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("Saved on this device · 2 explored");
   });
   await other.close();

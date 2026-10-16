@@ -50,9 +50,9 @@ test("account controls preserve the globe and restore focus when closed", async 
   await page
     .getByRole("combobox", { name: "Country or capital" })
     .press("Enter");
-  await withLocalProgress(page, async () => {
+  await withLocalProgress(page, async (surface) => {
     await expect(
-      page.getByRole("status", { name: "Local progress" }),
+      surface.getByRole("status", { name: "Local progress" }),
     ).toContainText("1 explored");
   });
   const globe = page.getByRole("group", { name: "Globe exploration" });
