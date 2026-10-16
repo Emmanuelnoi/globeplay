@@ -5,7 +5,6 @@ import { Route, Clock3, Check, MapPin, ListFilter, Flag } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
-import { ExpeditionSources } from "./expedition-runner";
 import { DailyEntry } from "@/components/daily/daily-entry";
 
 export type LibraryEntry = {
@@ -385,8 +384,6 @@ export function ExpeditionPreview({
           </li>
         ))}
       </ol>
-
-      <ExpeditionSources pack={pack} />
     </div>
   );
 }

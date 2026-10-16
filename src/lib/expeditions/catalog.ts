@@ -20,7 +20,7 @@ export type ExpeditionCatalogEntry = Pick<
 export const EXPEDITION_CATALOG: readonly ExpeditionCatalogEntry[] = [
   {
     id: "wonders-of-the-world",
-    contentVersion: 1,
+    contentVersion: 2,
     title: "Wonders of the World",
     learningObjective:
       "Connect seven cultural and natural landmarks to their countries and landscapes.",
@@ -34,7 +34,7 @@ export const EXPEDITION_CATALOG: readonly ExpeditionCatalogEntry[] = [
   },
   {
     id: "capital-relay",
-    contentVersion: 1,
+    contentVersion: 2,
     title: "Capital Relay",
     learningObjective:
       "Match six capitals to their countries while remembering a cross-regional route.",
@@ -48,7 +48,7 @@ export const EXPEDITION_CATALOG: readonly ExpeditionCatalogEntry[] = [
   },
   {
     id: "border-quest",
-    contentVersion: 1,
+    contentVersion: 2,
     title: "Border Quest",
     learningObjective:
       "Distinguish direct land neighbors, a connected route, and an enclave using a European journey.",
@@ -62,7 +62,7 @@ export const EXPEDITION_CATALOG: readonly ExpeditionCatalogEntry[] = [
   },
   {
     id: "climate-lines",
-    contentVersion: 1,
+    contentVersion: 2,
     title: "Climate Lines",
     learningObjective:
       "Use latitude and elevation to reason about broad climate patterns without assigning one climate to an entire country.",
@@ -76,7 +76,7 @@ export const EXPEDITION_CATALOG: readonly ExpeditionCatalogEntry[] = [
   },
   {
     id: "time-zone-chase",
-    contentVersion: 1,
+    contentVersion: 2,
     title: "Time Zone Chase",
     learningObjective:
       "Calculate clock differences from explicitly supplied UTC offsets and distinguish the exercise from live civil time.",

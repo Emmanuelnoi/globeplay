@@ -521,7 +521,7 @@
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .mode-workbench.learning-dock.learning-dock {
-    max-height: 40dvh;
+    max-height: calc(55dvh - 100px);
     flex-direction: column;
   }
   .mode-workbench.learning-dock.learning-dock .learning-dock-header {

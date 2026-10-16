@@ -164,6 +164,7 @@ export const achievementSchema = z
 export const settingsSchema = z
   .object({
     schemaVersion: version,
+    expeditionTravel: z.enum(["animated", "instant"]).optional(),
     workbenchCollapsed: z
       .object({
         explore: z.boolean().optional(),

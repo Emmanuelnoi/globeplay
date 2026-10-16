@@ -316,7 +316,10 @@ test("first use of the lazy Daily runner works offline after the workspace downl
     await context.setOffline(true);
   }
   await page
-    .getByRole("button", { name: "Daily challenge", exact: true })
+    .getByRole("button", { name: "World Expeditions", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Try Daily World Challenge", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Start daily challenge", exact: true })
@@ -328,7 +331,10 @@ test("first use of the lazy Daily runner works offline after the workspace downl
     // remains a manual release gate.
     await page.getByRole("button", { name: "Explore & Compare" }).click();
     await page
-      .getByRole("button", { name: "Daily challenge", exact: true })
+      .getByRole("button", { name: "World Expeditions", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Try Daily World Challenge", exact: true })
       .click();
   } else {
     await page.reload();

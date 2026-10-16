@@ -1,3 +1,4 @@
+import { withLocalProgress } from "./helpers/local-progress";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -7,10 +8,12 @@ async function ready(page: Page, url = "/") {
   await expect(
     page.getByText("Explore & Compare workspace selected.", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "ready",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "ready",
+    );
+  });
   await page.getByRole("button", { name: "About GlobePlay" }).click();
   await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
   await page.getByText("Local data & offline tools", { exact: true }).click();
@@ -18,6 +21,9 @@ async function ready(page: Page, url = "/") {
     page.getByText("Offline globe ready on this device.", { exact: true }),
   ).toBeVisible({ timeout: 45_000 });
   await page.getByRole("button", { name: "Close dialog" }).click();
+  await expect(
+    page.getByRole("button", { name: "About GlobePlay" }),
+  ).toBeFocused();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller)
@@ -38,10 +44,12 @@ async function discover(page: Page, name: string) {
   await page
     .getByRole("button", { name: `Explore ${name}`, exact: true })
     .click();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "ready",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "ready",
+    );
+  });
 }
 
 async function simulateOffline(
@@ -62,10 +70,12 @@ test("warm offline reload restores the real globe, search and durable progress",
 }, testInfo) => {
   await ready(page);
   await discover(page, "France");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "1",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "1",
+    );
+  });
   const webkit = testInfo.project.name.includes("webkit");
   await simulateOffline(context, testInfo);
   if (webkit) {
@@ -75,15 +85,19 @@ test("warm offline reload restores the real globe, search and durable progress",
   await expect(
     page.getByRole("heading", { name: "World workspace" }),
   ).toBeVisible();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "1",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "1",
+    );
+  });
   await discover(page, "Japan");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "2",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "2",
+    );
+  });
   await expect(page.locator("canvas").first()).toBeVisible();
   await expect(page.locator(".globe-canvas-host")).toHaveAttribute(
     "data-status",
@@ -98,10 +112,12 @@ test("warm offline reload restores the real globe, search and durable progress",
   if (webkit) await context.unroute("**/*");
   else await context.setOffline(false);
   await page.reload();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "2",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "2",
+    );
+  });
 });
 test("map cleanup keeps all progress and unrelated caches; export captures a private recovery file", async ({
   page,
@@ -143,10 +159,12 @@ test("map cleanup keeps all progress and unrelated caches; export captures a pri
       Boolean(await (await caches.open("unrelated-cache")).match("/unrelated")),
     ),
   ).toBe(true);
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "1",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "1",
+    );
+  });
   await page.getByRole("button", { name: "Download offline map" }).click();
   await expect(
     page.getByText("Offline globe ready on this device.", { exact: true }),
@@ -223,10 +241,12 @@ test("real worker updates wait for approval and other tabs, then reload without 
     const reload = page.waitForEvent("load");
     await update.click();
     await reload;
-    await expect(page.locator("[data-save-status]")).toHaveAttribute(
-      "data-queued-count",
-      "1",
-    );
+    await withLocalProgress(page, async (surface) => {
+      await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+        "data-queued-count",
+        "1",
+      );
+    });
     await expect(update).toHaveCount(0);
     const cacheNames = await page.evaluate(() => caches.keys());
     expect(
@@ -247,7 +267,7 @@ test("real worker updates wait for approval and other tabs, then reload without 
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
-test("pressure and missing-progress hints stay in the dock without claiming definite eviction", async ({
+test("pressure and missing-progress hints appear in Data & offline without claiming definite eviction", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -265,15 +285,21 @@ test("pressure and missing-progress hints stay in the dock without claiming defi
     );
   });
   await ready(page);
-  await expect(page.getByText(/Device storage is nearly full/)).toBeVisible();
-  await expect(
-    page.getByText(/Previously saved progress is missing/),
-  ).toBeVisible();
+  await withLocalProgress(page, async (surface) => {
+    await expect(
+      surface.getByText(/Device storage is nearly full/),
+    ).toBeVisible();
+    await expect(
+      surface.getByText(/Previously saved progress is missing/),
+    ).toBeVisible();
+  });
   await discover(page, "France");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "1",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "1",
+    );
+  });
 });
 
 test("offline download reports completed files, failure, and a successful retry", async ({
@@ -341,6 +367,9 @@ test("offline download reports completed files, failure, and a successful retry"
   });
   const url = `http://127.0.0.1:${address.port}/`;
   await ready(page, url);
+  await page.getByRole("button", { name: "About GlobePlay" }).click();
+  await page.getByRole("tab", { name: "Data & offline", exact: true }).click();
+  await page.getByText("Local data & offline tools", { exact: true }).click();
   await page
     .getByRole("button", { name: "Clear downloaded map files" })
     .click();
@@ -372,17 +401,21 @@ test("native reload warning protects a failed save and disappears after retry", 
     };
   });
   await page.goto("/");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "ready",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "ready",
+    );
+  });
   const input = page.getByRole("combobox", { name: "Country or capital" });
   await input.fill("France");
   await input.press("Enter");
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "error",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "error",
+    );
+  });
   const dialog = page.waitForEvent("dialog");
   // A canceled reload has no new load event; bound Playwright's navigation wait.
   const reload = page.reload({ timeout: 5_000 }).catch(() => null);
@@ -396,14 +429,20 @@ test("native reload warning protects a failed save and disappears after retry", 
   await page.evaluate(() => {
     document.documentElement.dataset.allowQueue = "true";
   });
-  await page.getByRole("button", { name: "Retry local save" }).click();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-save-status",
-    "ready",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await surface.getByRole("button", { name: "Retry local save" }).click();
+  });
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-save-status",
+      "ready",
+    );
+  });
   await page.reload();
-  await expect(page.locator("[data-save-status]")).toHaveAttribute(
-    "data-queued-count",
-    "1",
-  );
+  await withLocalProgress(page, async (surface) => {
+    await expect(surface.locator("[data-save-status]")).toHaveAttribute(
+      "data-queued-count",
+      "1",
+    );
+  });
 });

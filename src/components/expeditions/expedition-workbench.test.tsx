@@ -6,6 +6,13 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { useFlightStore } from "@/stores/flight-store";
+import wonders from "@/lib/expeditions/content/wonders-of-the-world";
+import {
+  startJourney,
+  submitJourneyAnswer,
+  continueJourney,
+} from "@/lib/expeditions/journey";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { ExpeditionWorkbench } from "./expedition-workbench";
@@ -41,6 +48,7 @@ vi.mock("@/lib/expeditions/catalog", async () => {
   };
 });
 beforeEach(() => {
+  useFlightStore.getState().clear();
   mocks.account.status = "disabled";
   mocks.account.user = null;
   window.history.replaceState(null, "", "/?mode=expeditions");
@@ -105,6 +113,35 @@ async function start() {
   );
   await screen.findByLabelText("Find a country");
 }
+it("resets dock scroll and focuses feedback and the next question", async () => {
+  const view = render(<ExpeditionWorkbench />);
+  await start();
+  const dock = view.container.querySelector(".expedition-workbench-body")!;
+  dock.scrollTop = 250;
+  fireEvent.change(screen.getByLabelText("Find a country"), {
+    target: { value: "Jordan" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /^Jordan$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm answer" }));
+  const feedback = await screen.findByRole("heading", {
+    name: "Correct · 100 points",
+  });
+  await waitFor(() => expect(feedback).toHaveFocus());
+  expect(dock.scrollTop).toBe(0);
+  const next = screen.getByRole("button", { name: "Fly to Taj Mahal" });
+  await waitFor(() => expect(next).toBeEnabled());
+  dock.scrollTop = 400;
+  fireEvent.click(next);
+  await waitFor(() =>
+    expect(useFlightStore.getState().command?.to.id).toBe(wonders.stops[1].id),
+  );
+  act(() => useFlightStore.getState().clear());
+  const question = await screen.findByRole("heading", {
+    name: wonders.stops[1].task.prompt,
+  });
+  await waitFor(() => expect(question).toHaveFocus());
+  expect(dock.scrollTop).toBe(0);
+});
 it("marks unsaved synchronously, preserves failed hints across history, warns on unload and retries", async () => {
   render(<ExpeditionWorkbench />);
   await start();
@@ -149,4 +186,103 @@ it("keeps a CAS-conflicting answer until the explicitly labelled discard action"
   );
   await screen.findByRole("button", { name: "Start expedition" });
   expect(useExpeditionRouteStore.getState().unsaved).toBe(false);
+});
+
+async function openPilotFeedback() {
+  let journey = startJourney(wonders, "device");
+  for (const answer of ["JOR", "tomb", "CHN", "australia"]) {
+    journey = submitJourneyAnswer(wonders, journey, answer);
+    if (journey.checkpoint.attempts.length < 4)
+      journey = continueJourney(wonders, journey);
+  }
+  mocks.load.mockResolvedValue({
+    status: "ready",
+    record: {
+      revision: 8,
+      runId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      journey,
+      activeMilliseconds: 1000,
+    },
+  });
+  window.history.replaceState(
+    null,
+    "",
+    "/?mode=expeditions&expedition=wonders-of-the-world",
+  );
+  render(<ExpeditionWorkbench />);
+  return screen.findByRole("button", { name: "Fly to Serengeti" });
+}
+
+it("starts the pilot only after the next checkpoint commits and hides the question", async () => {
+  const fly = await openPilotFeedback();
+  let resolveSave!: (value: unknown) => void;
+  mocks.save.mockImplementationOnce(
+    (_owner, _pack, journey, options) =>
+      new Promise((resolve) => {
+        resolveSave = () =>
+          resolve({
+            status: "ready",
+            record: {
+              revision: 9,
+              runId: options.runId,
+              journey,
+              activeMilliseconds: 1000,
+            },
+          });
+      }),
+  );
+  fireEvent.click(fly);
+  expect(useFlightStore.getState().command).toBeNull();
+  await act(async () => {
+    resolveSave(undefined);
+  });
+  expect(useFlightStore.getState().command?.to.id).toBe("serengeti");
+  expect(screen.getByRole("button", { name: "Skip travel" })).toHaveFocus();
+  expect(
+    screen.queryByRole("button", { name: "Confirm answer" }),
+  ).not.toBeInTheDocument();
+  act(() => useFlightStore.getState().clear());
+  expect(
+    await screen.findByRole("button", { name: "Confirm answer" }),
+  ).toBeInTheDocument();
+});
+
+it("save failure cannot depart; retry preserves the pilot intent", async () => {
+  const fly = await openPilotFeedback();
+  mocks.save.mockRejectedValueOnce(new Error("Storage denied"));
+  fireEvent.click(fly);
+  const retry = await screen.findByRole("button", {
+    name: "Retry checkpoint save",
+  });
+  expect(useFlightStore.getState().command).toBeNull();
+  fireEvent.click(retry);
+  await screen.findByRole("button", { name: "Skip travel" });
+  expect(useFlightStore.getState().command?.from.id).toBe("reef");
+});
+
+it("excludes travel from the persisted active learning time", async () => {
+  const fly = await openPilotFeedback();
+  fireEvent.click(fly);
+  await screen.findByRole("button", { name: "Skip travel" });
+  const before = mocks.save.mock.calls.at(-1)![3].activeMilliseconds;
+  vi.useFakeTimers();
+  try {
+    act(() => vi.advanceTimersByTime(10_000));
+    act(() => useFlightStore.getState().clear());
+    fireEvent.click(screen.getByRole("button", { name: /Hint 1/ }));
+    await act(async () => {});
+    expect(mocks.save.mock.calls.at(-1)![3].activeMilliseconds).toBe(before);
+    act(() => vi.advanceTimersByTime(2_000));
+    fireEvent.change(screen.getByLabelText("Find a country"), {
+      target: { value: "Tanzania" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Tanzania" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm answer" }));
+    await act(async () => {});
+    expect(mocks.save.mock.calls.at(-1)![3].activeMilliseconds).toBeGreaterThan(
+      before,
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });

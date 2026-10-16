@@ -19,6 +19,7 @@ test("ranked Daily stays optional and deployment-disabled leaves local practice 
   const statusResponse = page.waitForResponse((response) =>
     response.url().includes("/api/competitive-status"),
   );
+  await page.getByText("Rules & ranked play", { exact: true }).click();
   await page
     .getByRole("button", { name: "Explore optional ranked Daily" })
     .click();
@@ -171,6 +172,7 @@ test("mocked signed-in ranked issue requires consent and preserves exact failed 
     }),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await page.getByText("Rules & ranked play", { exact: true }).click();
   await page
     .getByRole("button", { name: "Explore optional ranked Daily" })
     .click();

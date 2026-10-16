@@ -1,4 +1,4 @@
-import { choice, locate, pack, source, stops, taskBase } from "./authoring";
+import { choice, pack, source, stops, taskBase } from "./authoring";
 const sources = [
   source(
     "climate",
@@ -42,12 +42,17 @@ export default pack(
         "Begin at a representative equatorial point in Kenya, 0° latitude.",
       story:
         "Follow a climate transect, not a weather forecast. Moist tropical climates occur around the equator. Countries contain many landscapes, so these representative markers do not label a whole country with one climate.",
-      task: locate(
-        "Select Kenya, where this journey begins near the equator.",
-        "KEN",
-        "The authored starting marker is in Kenya at 0° latitude. This orientation task does not claim that every Kenyan location has a tropical climate.",
-        ["climate", "coordinates"],
-        "Look in East Africa.",
+      task: choice(
+        "Our marker has latitude 0°. Where is it relative to the equator?",
+        [
+          ["north", "North of the equator"],
+          ["south", "South of the equator"],
+          ["equator", "On the equator"],
+        ],
+        "equator",
+        "The equator is 0° latitude. Positive and negative latitudes indicate north and south. This marker is in Kenya; its position does not assign one climate to the whole country.",
+        ["coordinates"],
+        "The equator is the reference line from which latitude is measured.",
       ),
     },
     {
@@ -61,14 +66,14 @@ export default pack(
       story:
         "At 27° north, consider the dry-climate belt described by NOAA. Its pattern is broad, not universal. Local rainfall and terrain still matter.",
       task: choice(
-        "Which description characterizes a dry climate?",
+        "In a simplified example, annual rainfall is 300 mm and potential water loss from evaporation and plants is 1,200 mm. What makes this a dry-climate pattern?",
         [
-          ["dry", "Potential evaporation exceeds precipitation"],
-          ["wet", "Rainfall is always greater than evaporation"],
-          ["same", "Every month has the same weather"],
+          ["same", "Rainfall and potential water loss are equal"],
+          ["dry", "Potential water loss exceeds rainfall"],
+          ["wet", "Rainfall exceeds potential water loss"],
         ],
         "dry",
-        "NOAA characterizes dry climates by potential evaporation and transpiration exceeding precipitation.",
+        "Here, potential water loss (1,200 mm) exceeds rainfall (300 mm). That imbalance illustrates NOAA’s dry-climate definition; the numbers are exercise data, not measurements for Egypt.",
         ["climate"],
         "Compare water lost with water received.",
       ),
@@ -115,16 +120,16 @@ export default pack(
       story:
         "Farther north, examine the polar category rather than assuming every northern place is polar. Oceans and other factors affect local conditions.",
       task: choice(
-        "In NOAA's polar category, how warm is the warmest month on average?",
+        "For this exercise, use NOAA’s polar rule: the warmest month averages below 10°C. Which site meets that rule?",
         [
-          ["cold", "Below 10°C (50°F)"],
-          ["hot", "Above 30°C (86°F)"],
-          ["fixed", "Exactly 20°C (68°F)"],
+          ["cold", "Site A: warmest month averages 8°C"],
+          ["hot", "Site B: warmest month averages 12°C"],
+          ["fixed", "Site C: warmest month averages 18°C"],
         ],
         "cold",
-        "NOAA defines this category with the warmest month below 10°C. The marker is not a claim that all Norway has a polar climate.",
+        "Only Site A has its warmest month below 10°C. The exercise values describe hypothetical sites, not Norway as a whole. One cold winter month alone would not meet this rule.",
         ["climate"],
-        "Even its warmest month stays cool.",
+        "Compare each warmest-month average with the threshold. Below means strictly less than.",
       ),
     },
     {
@@ -138,11 +143,11 @@ export default pack(
       story:
         "Return toward low latitudes, but now consider mountains. Elevation can change climate over short distances. Latitude alone is not enough: the transect ends with a second dimension.",
       task: choice(
-        "What additional factor explains highland climates?",
+        "Two nearby places are both at 13° S. One is at sea level and the other is 3,000 m high. Which difference best explains a highland climate?",
         [
+          ["latitude", "Distance from the equator"],
+          ["hemisphere", "Northern versus Southern Hemisphere"],
           ["height", "Elevation"],
-          ["border", "Number of neighboring countries"],
-          ["name", "Length of the country name"],
         ],
         "height",
         "NOAA identifies elevation as the basis of highland climates. This complements, rather than replaces, latitude.",

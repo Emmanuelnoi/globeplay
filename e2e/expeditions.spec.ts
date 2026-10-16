@@ -149,11 +149,17 @@ test("expeditions support all five tasks, feedback refresh, stamps and a stable 
           name:
             index === content.stops.length - 1
               ? "See results"
-              : "Continue to next stop",
+              : id === "wonders-of-the-world"
+                ? `Fly to ${content.stops[index + 1].title.split(",")[0]}`
+                : "Continue to next stop",
           exact: true,
         })
         .click();
       await saved(page);
+      if (id === "wonders-of-the-world" && index < content.stops.length - 1)
+        await expect(page.locator(".expedition-flight")).toHaveCount(0, {
+          timeout: 15000,
+        });
     }
     await expect(
       page.getByRole("heading", { name: "Expedition complete", exact: true }),
@@ -346,7 +352,83 @@ test("bundled expeditions resume a committed hint and feedback after warm offlin
     .click();
   await saved(page);
   await expect(
-    page.getByRole("heading", { name: content.stops[1].title, exact: true }),
+    page.getByRole("heading", { name: "Challenge 2", exact: true }),
   ).toBeVisible();
   if (!webkit) await context.setOffline(false);
+});
+
+test("challenge facts follow the answer and sources live in About without covering the dock", async ({
+  page,
+}, info) => {
+  await page.goto("/?mode=expeditions&expedition=wonders-of-the-world");
+  const dock = page.locator(".expedition-workbench");
+  // Geometry initialization can resize the dock beneath a hovering pointer.
+  await expect(page.locator(".globe-stage")).toHaveAttribute(
+    "data-status",
+    "ready",
+  );
+  await expect(dock.getByText("View sources")).toHaveCount(0);
+  const back = page.getByRole("button", {
+    name: "Back to library",
+    exact: true,
+  });
+  const before = await back.evaluate(
+    (element) => getComputedStyle(element).color,
+  );
+  await back.hover();
+  await expect
+    .poll(() => back.evaluate((element) => getComputedStyle(element).color))
+    .not.toBe(before);
+  await page
+    .getByRole("button", { name: "Start expedition", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Select the country containing Petra.",
+      exact: true,
+    }),
+  ).toBeFocused();
+  await expect(dock.getByText("Petra, Jordan", { exact: true })).toHaveCount(0);
+  await expect(dock.getByText(/buildings were carved into rock/)).toHaveCount(
+    0,
+  );
+  await expect(
+    dock.getByText("Select the country containing Petra.", { exact: true }),
+  ).toHaveCount(1);
+  await expect(page.getByLabel("Find a country")).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("expedition-challenge.png") });
+  await page.getByLabel("Find a country").fill("Jordan");
+  await page.getByRole("button", { name: "Jordan", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Confirm answer", exact: true })
+    .click();
+  await expect(dock.getByText(/buildings were carved into rock/)).toBeVisible();
+  await expect(dock.locator(".expedition-feedback h3")).toBeFocused();
+  await expect(dock.locator(".expedition-feedback h3")).toBeInViewport();
+  await expect(dock.locator('a[target="_blank"]')).toHaveCount(0);
+  const about = page.getByRole("button", { name: "About GlobePlay" });
+  const triggerBox = await about.boundingBox();
+  const dockBox = await dock.boundingBox();
+  expect(
+    triggerBox &&
+      dockBox &&
+      (triggerBox.x + triggerBox.width <= dockBox.x ||
+        triggerBox.y >= dockBox.y + dockBox.height),
+  ).toBeTruthy();
+  await page.screenshot({ path: info.outputPath("expedition-feedback.png") });
+  await about.click();
+  await page.getByRole("tab", { name: "Sources", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .locator("summary")
+    .filter({ hasText: "Wonders of the World" })
+    .click();
+  await expect(
+    page.getByRole("dialog").getByRole("link", { name: /Petra/ }),
+  ).toHaveAttribute("href", /https:\/\//);
+  expect(
+    (await new AxeBuilder({ page }).include('[role="dialog"]').analyze())
+      .violations,
+  ).toEqual([]);
+  await page.screenshot({ path: info.outputPath("expedition-sources.png") });
 });

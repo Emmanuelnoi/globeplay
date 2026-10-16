@@ -18,7 +18,7 @@ import { modeLabels, type WorkspaceMode } from "@/stores/workspace-store";
 const modes = [
   { id: "explore", icon: Binoculars, shortLabel: "Explore" },
   { id: "quiz", icon: Gamepad2, shortLabel: "Quiz" },
-  { id: "expeditions", icon: Route, shortLabel: "Expeditions" },
+  { id: "expeditions", icon: Route, shortLabel: "Journeys" },
   { id: "rankings", icon: Medal, shortLabel: "Rankings" },
 ] satisfies ReadonlyArray<{
   id: WorkspaceMode;

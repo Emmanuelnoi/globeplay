@@ -1425,3 +1425,298 @@
     min-height: 44px;
   }
 }
+
+/* One-leg Wonders flight pilot uses the existing learning dock. */
+.expedition-flight {
+  min-width: 0;
+}
+.expedition-flight-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.expedition-flight-heading > svg {
+  color: var(--gp-accent-hover);
+  flex-shrink: 0;
+}
+.expedition-flight-heading h3 {
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.expedition-flight-caption {
+  color: var(--gp-text-muted);
+  font: 12px/18px var(--font-mono);
+  margin: 0;
+}
+.expedition-flight-measurements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin: 16px 0;
+}
+.expedition-flight-measurements dt {
+  color: var(--gp-text-muted);
+  font-size: 12px;
+}
+.expedition-flight-measurements dd {
+  font: 20px/28px var(--font-mono);
+  margin: 4px 0 0;
+}
+.expedition-flight progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--gp-accent);
+}
+.expedition-flight-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.expedition-flight-footer > span,
+.expedition-flight-note {
+  color: var(--gp-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+.expedition-flight-note {
+  border-top: 1px solid var(--gp-border);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.expedition-flight-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+.expedition-flight-heading button {
+  flex-shrink: 0;
+}
+.expedition-flight progress {
+  appearance: none;
+  border: 0;
+  background: var(--gp-border);
+}
+.expedition-flight progress::-webkit-progress-bar {
+  background: var(--gp-border);
+}
+.expedition-flight progress::-webkit-progress-value {
+  background: var(--gp-accent);
+}
+.expedition-flight progress::-moz-progress-bar {
+  background: var(--gp-accent);
+}
+@media (max-width: 639px) {
+  .expedition-flight-heading {
+    gap: 8px;
+  }
+  .expedition-flight-heading h3 {
+    font-size: 14px;
+    margin: 0;
+  }
+  .expedition-flight-heading > svg {
+    display: none;
+  }
+  .expedition-workbench .expedition-flight-caption,
+  .expedition-workbench .expedition-flight-direction,
+  .expedition-workbench .expedition-flight-note {
+    font-size: 11px;
+    line-height: 16px;
+    margin: 4px 0;
+  }
+  .expedition-flight-measurements {
+    gap: 8px 20px;
+    margin: 8px 0;
+  }
+  .expedition-flight-measurements dd {
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .expedition-flight-measurements dt {
+    font-size: 11px;
+  }
+  .expedition-flight-footer {
+    margin-top: 8px;
+  }
+}
+.expedition-flight-title-compact {
+  display: none;
+}
+.expedition-workbench[data-flight-active="true"] .expedition-owner {
+  display: none;
+}
+@media (max-width: 639px) {
+  .expedition-flight-title-wide,
+  .expedition-flight-direction {
+    display: none;
+  }
+  .expedition-flight-title-compact {
+    display: inline;
+  }
+}
+
+/* Make the decision the focus; the story is revealed with feedback. */
+.learning-dock.expedition-workbench:is(
+    [data-expedition-phase="answering"],
+    [data-expedition-phase="feedback"]
+  )
+  .expedition-owner {
+  display: none;
+}
+@media (min-width: 640px) {
+  .expedition-runner-chrome {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 8px;
+  }
+  .expedition-runner-chrome .expedition-stop-bar {
+    flex: 1;
+  }
+  .expedition-runner-chrome .expedition-stop-progress {
+    order: -1;
+  }
+}
+@media (max-width: 639px) {
+  .expedition-runner-columns[data-phase="answering"] > div:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.expedition-workbench button:not(:disabled),
+.expedition-workbench .quiz-choice:has(input:not(:disabled)),
+.about-expedition-sources :is(summary, a) {
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.expedition-workbench button:not(:disabled):is(:hover, :focus-visible),
+.expedition-workbench .quiz-choice:has(input:not(:disabled)):hover {
+  color: var(--gp-accent-hover);
+  border-color: var(--gp-accent);
+  background: var(--gp-surface-hover);
+}
+.expedition-workbench button:not(:disabled):active {
+  background: color-mix(in srgb, var(--gp-accent) 20%, var(--gp-surface));
+}
+.expedition-workbench :is(button, input):focus-visible,
+.about-expedition-sources :is(summary, a):focus-visible {
+  outline: 2px solid var(--gp-accent-hover);
+  outline-offset: 3px;
+}
+.about-expedition-sources :is(summary, a):hover {
+  color: var(--gp-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.about-expedition-sources details {
+  margin-block: 16px;
+}
+.about-expedition-sources li {
+  margin-block: 12px;
+}
+.about-tabs {
+  flex-wrap: wrap;
+}
+/* Keep the estimate caveat close to its value and visible in the shallow dock. */
+.expedition-workbench[data-flight-active="true"] .expedition-flight-direction {
+  display: none;
+}
+.expedition-workbench[data-flight-active="true"]
+  .expedition-flight-measurements {
+  margin-block: 8px;
+}
+.expedition-workbench[data-flight-active="true"] .expedition-flight-footer {
+  margin-top: 8px;
+}
+.expedition-workbench[data-flight-active="true"] .expedition-flight-note {
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .expedition-workbench button,
+  .expedition-workbench .quiz-choice,
+  .about-expedition-sources :is(summary, a) {
+    transition: none;
+  }
+}
+
+/* Keep the question, decision and next step easy to find. */
+.expedition-answer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.expedition-answer-actions .expedition-hints {
+  margin: 0;
+}
+.expedition-workbench .expedition-country-search input {
+  width: 100%;
+  max-width: 32rem;
+}
+.expedition-order-position {
+  color: var(--gp-accent-hover);
+  font-family: var(--font-mono);
+}
+.expedition-workbench .expedition-order-instructions {
+  color: var(--gp-text-muted);
+  font-size: 13px;
+}
+@media (max-width: 639px) {
+  .expedition-runner-columns[data-phase="feedback"] > div:first-child {
+    order: 2;
+  }
+  .expedition-answer-actions {
+    gap: 8px;
+  }
+}
+
+.expedition-travel-preference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px;
+  margin-bottom: 16px;
+  border: 1px solid var(--gp-border);
+  border-radius: 8px;
+}
+.expedition-travel-preference label {
+  font-size: 13px;
+}
+.expedition-travel-preference select {
+  font-size: 13px;
+  min-width: 0;
+  max-width: 12rem;
+  color: var(--gp-text);
+  background: var(--gp-surface);
+  border: 1px solid var(--gp-border);
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.expedition-travel-preference select:is(:hover, :focus-visible) {
+  border-color: var(--gp-accent);
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 2px;
+}
+.expedition-workbench .expedition-travel-preference p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--gp-text-muted);
+}

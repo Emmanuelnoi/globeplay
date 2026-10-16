@@ -220,8 +220,8 @@ test("uses the locked blue theme and compact desktop geometry", async ({
 
   expect(theme.accent).toBe("#4b8dff");
   expect(theme.headingHeight).toBe(56);
-  // Daily entry and local recovery status now share the Explore dock.
-  expect(theme.workbenchHeight).toBeLessThanOrEqual(240);
+  // The learning dock can occupy up to 44% of the viewport (capped at 400px).
+  expect(theme.workbenchHeight).toBeLessThanOrEqual(900 * 0.44);
   expect(theme.globeWidth).toBeGreaterThanOrEqual(570);
   await expect(
     page.getByRole("combobox", { name: "Country or capital" }),
@@ -326,7 +326,7 @@ test("keeps four primary modes and Account reachable at 320px", async ({
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Account & Passport" }),
+    page.getByRole("heading", { name: "Account", exact: true }),
   ).toBeVisible();
 });
 

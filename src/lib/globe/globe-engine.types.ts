@@ -1,4 +1,10 @@
 import type {
+  GlobeFlightCommand,
+  GlobeFlightSnapshot,
+  GlobeFlightReport,
+  FlightEndReason,
+} from "./globe-flight.types";
+import type {
   GlobeLoadProgress,
   GlobePerformanceSample,
 } from "./globe-geography.types";
@@ -11,6 +17,8 @@ export interface GlobeViewSnapshot {
 
 export interface GlobeEngineOptions {
   reducedMotion: boolean;
+  onFlightUpdate?: (snapshot: GlobeFlightSnapshot) => void;
+  onFlightEnd?: (report: GlobeFlightReport) => void;
   onReady?: () => void;
   onGeographyState?: (state: GlobeGeographyState) => void;
   onLifecycleChange?: (state: GlobeLifecycleState) => void;
@@ -39,6 +47,8 @@ export interface GlobeEngineController {
   setCountryInteractionEnabled(enabled: boolean): void;
   setRoute?(route: GlobeRouteCommand | null): void;
   skipRouteAnimation?(): void;
+  startFlight?(command: GlobeFlightCommand): void;
+  endFlight?(reason: FlightEndReason): void;
 }
 
 export interface GlobeRouteCommand {

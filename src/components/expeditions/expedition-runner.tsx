@@ -1,41 +1,18 @@
 "use client";
 
-import { formatDate } from "@/lib/format-date-time";
+import {
+  flightStopLabel,
+  isFlightPilotLeg,
+} from "@/lib/expeditions/flight-pilot";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
 import type { Journey } from "@/lib/expeditions/journey";
 import { TaskControls, answerLabel } from "./task-controls";
 
-export function ExpeditionSources({
-  pack,
-  sourceIds,
-}: {
-  pack: Expedition;
-  sourceIds?: readonly string[];
-}) {
-  return (
-    <details className="expedition-sources">
-      <summary>View sources</summary>
-      <ul>
-        {pack.sources
-          .filter((source) => !sourceIds || sourceIds.includes(source.id))
-          .map((source) => (
-            <li key={source.id}>
-              <a href={source.url} target="_blank" rel="noreferrer">
-                {source.title}{" "}
-                <span className="sr-only">(opens in a new tab)</span>
-              </a>
-              <span> · accessed {formatDate(source.accessedOn)}</span>
-            </li>
-          ))}
-      </ul>
-    </details>
-  );
-}
-
 export function ExpeditionRunner({
   pack,
+  flightPilotEnabled = true,
   journey,
   busy,
   onSubmit,
@@ -45,6 +22,7 @@ export function ExpeditionRunner({
   onCandidate,
 }: {
   pack: Expedition;
+  flightPilotEnabled?: boolean;
   journey: Journey;
   busy: boolean;
   onSubmit: (answer: string | string[]) => void;
@@ -67,6 +45,7 @@ export function ExpeditionRunner({
   const feedback = useRef<HTMLHeadingElement>(null);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
   const selectAnswer = (value: string | string[]) => {
+    if (busy) return;
     setAnswer(value);
     if (stop.task.type === "locate-country" && typeof value === "string")
       onCandidate?.(value);
@@ -77,7 +56,11 @@ export function ExpeditionRunner({
     else heading.current?.focus({ preventScroll: true });
   }, [journey.phase]);
   useEffect(() => {
-    if (stop.task.type !== "locate-country" || journey.phase !== "answering")
+    if (
+      busy ||
+      stop.task.type !== "locate-country" ||
+      journey.phase !== "answering"
+    )
       return;
     const selected = (event: Event) => {
       const id = (event as CustomEvent<{ countryId: string }>).detail
@@ -93,7 +76,7 @@ export function ExpeditionRunner({
         "globeplay:expedition-country-selected",
         selected,
       );
-  }, [stop.task.type, journey.phase, onCandidate]);
+  }, [stop.task.type, journey.phase, onCandidate, busy]);
   const evaluation = journey.evaluations[index];
   return (
     <div className="expedition-runner">
@@ -127,7 +110,10 @@ export function ExpeditionRunner({
               )}
               <span className="sr-only">
                 {" "}
-                {item.title}:{" "}
+                {position < journey.evaluations.length
+                  ? item.title
+                  : `Stop ${position + 1}`}
+                :{" "}
                 {position < index
                   ? "completed"
                   : position === index
@@ -161,18 +147,28 @@ export function ExpeditionRunner({
           </Button>
         </div>
       ) : null}
-      <div className="expedition-runner-columns">
+      <div className="expedition-runner-columns" data-phase={journey.phase}>
         <div>
-          <h3 tabIndex={-1} ref={heading}>
-            {stop.title}
+          <h3 tabIndex={-1}>
+            {journey.phase === "feedback"
+              ? stop.title
+              : `Challenge ${index + 1}`}
           </h3>
-          <p>{stop.story}</p>
-          <p className="expedition-location">
-            {stop.locationLabel ??
-              `Location: ${stop.camera.latitude.toFixed(2)}° latitude, ${stop.camera.longitude.toFixed(2)}° longitude.`}
-          </p>
-          {stop.routeDescription ? <p>{stop.routeDescription}</p> : null}
-          <ExpeditionSources pack={pack} sourceIds={stop.task.sourceIds} />
+          {journey.phase === "feedback" ? (
+            <>
+              <p>{stop.story}</p>
+              <p className="expedition-location">
+                {stop.locationLabel ??
+                  `Location: ${stop.camera.latitude.toFixed(2)}° latitude, ${stop.camera.longitude.toFixed(2)}° longitude.`}
+              </p>
+              {stop.routeDescription ? <p>{stop.routeDescription}</p> : null}
+            </>
+          ) : (
+            <p className="expedition-challenge-guide">
+              Explore the globe, choose an answer, then discover the story.
+              Hints are optional; there is no time limit.
+            </p>
+          )}
         </div>
         <div>
           {journey.phase === "feedback" && evaluation ? (
@@ -191,48 +187,62 @@ export function ExpeditionRunner({
               <Button variant="primary" disabled={busy} onClick={onContinue}>
                 {index === pack.stops.length - 1
                   ? "See results"
-                  : "Continue to next stop"}
+                  : flightPilotEnabled && isFlightPilotLeg(pack, index)
+                    ? `Fly to ${flightStopLabel(pack.stops[index + 1].title)}`
+                    : "Continue to next stop"}
               </Button>
             </div>
           ) : (
             <form
               onSubmit={(event) => {
                 event.preventDefault();
+                if (
+                  busy ||
+                  !answer ||
+                  (Array.isArray(answer) && !answer.length)
+                )
+                  return;
                 onSubmit(answer);
               }}
             >
-              <h4>{stop.task.prompt}</h4>
+              <h4 ref={heading} tabIndex={-1}>
+                {stop.task.prompt}
+              </h4>
               <TaskControls
                 task={stop.task}
                 answer={answer}
                 onChange={selectAnswer}
+                disabled={busy}
+                showPrompt={stop.task.accessiblePrompt !== stop.task.prompt}
               />
-              <div className="expedition-hints">
-                {stop.task.hints.map((hint, hintIndex) => (
-                  <div key={hintIndex}>
-                    {journey.currentHints.includes(hintIndex) ? (
-                      <p>{hint.text}</p>
-                    ) : (
-                      <Button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => onHint(hintIndex)}
-                      >
-                        Hint {hintIndex + 1} (−{hint.cost} points)
-                      </Button>
-                    )}
-                  </div>
-                ))}
+              <div className="expedition-answer-actions">
+                <div className="expedition-hints">
+                  {stop.task.hints.map((hint, hintIndex) => (
+                    <div key={hintIndex}>
+                      {journey.currentHints.includes(hintIndex) ? (
+                        <p role="status">{hint.text}</p>
+                      ) : (
+                        <Button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onHint(hintIndex)}
+                        >
+                          Hint {hintIndex + 1} (−{hint.cost} points)
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <Button
+                  variant="primary"
+                  type="submit"
+                  disabled={
+                    busy || !answer || (Array.isArray(answer) && !answer.length)
+                  }
+                >
+                  Confirm answer
+                </Button>
               </div>
-              <Button
-                variant="primary"
-                type="submit"
-                disabled={
-                  busy || !answer || (Array.isArray(answer) && !answer.length)
-                }
-              >
-                Confirm answer
-              </Button>
             </form>
           )}
         </div>

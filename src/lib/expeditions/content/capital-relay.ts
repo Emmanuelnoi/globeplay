@@ -67,14 +67,14 @@ export default pack(
       task: choice(
         "Which city is Canada's capital?",
         [
-          ["ottawa", "Ottawa"],
           ["toronto", "Toronto"],
           ["vancouver", "Vancouver"],
+          ["ottawa", "Ottawa"],
         ],
         "ottawa",
         "Ottawa is Canada's capital.",
         ["ottawa"],
-        "Our relay starts in the city named in this stop.",
+        "A capital is the seat of national government; it need not be the country’s best-known city.",
       ),
     },
     {
@@ -108,14 +108,14 @@ export default pack(
       task: choice(
         "Which country has Paris as its capital?",
         [
+          ["switzerland", "Switzerland"],
           ["france", "France"],
-          ["brazil", "Brazil"],
-          ["japan", "Japan"],
+          ["belgium", "Belgium"],
         ],
         "france",
         "Paris is France's capital; the marker is in metropolitan France.",
         ["paris"],
-        "This handoff is in Europe.",
+        "Look west of Switzerland, toward the Atlantic coast.",
       ),
     },
     {
@@ -152,9 +152,9 @@ export default pack(
           ["osaka", "Osaka"],
         ],
         "tokyo",
-        "Tokyo is Japan's capital.",
+        "Tokyo is Japan's capital. The imperial seat moved from Kyoto to the city then called Edo, which was renamed Tokyo.",
         ["tokyo"],
-        "Choose the city named at this stop.",
+        "Kyoto was the earlier imperial capital. This question asks for the capital today.",
       ),
     },
     {
@@ -168,7 +168,7 @@ export default pack(
       story:
         "Finish at Canberra, Australia's national capital. The relay has crossed regions rather than simply collecting famous cities. Reconstruct the last three handoffs using the journey you just followed: Nairobi, Tokyo, then Canberra.",
       task: order(
-        "Order these capitals by their appearance in the final three stops, earliest first.",
+        "You are arriving at Canberra. Recall the previous two stops and arrange these capitals in journey order, with the earliest at the top.",
         [
           ["canberra", "AUS", "Canberra, Australia"],
           ["nairobi", "KEN", "Nairobi, Kenya"],
