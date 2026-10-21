@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
 import type { Journey } from "@/lib/expeditions/journey";
 import { TaskControls, answerLabel } from "./task-controls";
+import { LandmarkFeedback } from "./expedition-landmarks";
 
 export function ExpeditionRunner({
   pack,
@@ -183,6 +184,7 @@ export function ExpeditionRunner({
                 {answerLabel(stop.task, evaluation.correctAnswer)}
               </p>
               <p>{stop.task.explanation}</p>
+              <LandmarkFeedback pack={pack} journey={journey} />
               <p>Available points after hints: {evaluation.possiblePoints}</p>
               <Button variant="primary" disabled={busy} onClick={onContinue}>
                 {index === pack.stops.length - 1

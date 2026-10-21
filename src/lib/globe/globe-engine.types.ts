@@ -8,6 +8,7 @@ import type {
   GlobeLoadProgress,
   GlobePerformanceSample,
 } from "./globe-geography.types";
+import type { GlobeLandmarkCommand } from "./globe-landmark.types";
 
 export interface GlobeViewSnapshot {
   latitude: number;
@@ -46,6 +47,7 @@ export interface GlobeEngineController {
   focusCountry(countryId: string, options?: { zoom: "maximum" }): void;
   setCountryInteractionEnabled(enabled: boolean): void;
   setRoute?(route: GlobeRouteCommand | null): void;
+  setLandmarks?(command: GlobeLandmarkCommand | null): void;
   skipRouteAnimation?(): void;
   startFlight?(command: GlobeFlightCommand): void;
   endFlight?(reason: FlightEndReason): void;
@@ -59,6 +61,8 @@ export interface GlobeRouteCommand {
     longitude: number;
   }[];
   activeIndex: number;
+  /** Question-first routes omit locators/paths beyond evaluated stops. */
+  revealedCount?: number;
 }
 
 export class WebGLUnavailableError extends Error {

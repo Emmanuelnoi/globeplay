@@ -39,6 +39,10 @@ test("all six Wonders flights lead to the next question and the last stop opens 
     await expect(
       page.getByRole("heading", { name: "Correct · 100 points", exact: true }),
     ).toBeVisible();
+    await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
+      "data-landmark-count",
+      String(index + 1),
+    );
     if (index === stops.length - 1) {
       await expect(page.getByRole("button", { name: /^Fly to / })).toHaveCount(
         0,
@@ -60,6 +64,10 @@ test("all six Wonders flights lead to the next question and the last stop opens 
       });
       const flight = page.locator(".expedition-flight");
       await expect(flight).toBeVisible();
+      await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
+        "data-landmark-count",
+        String(index + 1),
+      );
       await expect(flight.getByRole("status")).toContainText(
         `Flying to ${destination}.`,
       );

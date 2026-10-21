@@ -16,6 +16,7 @@ import { createFlightPilot } from "@/lib/expeditions/flight-pilot";
 import wonders from "@/lib/expeditions/content/wonders-of-the-world";
 import { useQuizStore } from "@/stores/quiz-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
+import { useLandmarkStore } from "@/stores/landmark-store";
 
 const mock = vi.hoisted(() => ({
   options: [] as GlobeEngineOptions[],
@@ -24,6 +25,7 @@ const mock = vi.hoisted(() => ({
   focus: vi.fn(),
   selected: vi.fn(),
   route: vi.fn(),
+  landmarks: vi.fn(),
   flight: vi.fn(),
   endFlight: vi.fn(),
 }));
@@ -42,6 +44,7 @@ vi.mock("@/lib/globe/globe-engine", async () => {
       setSelectedCountry = mock.selected;
       setComparedCountries() {}
       setRoute = mock.route;
+      setLandmarks = mock.landmarks;
       startFlight = mock.flight;
       endFlight = mock.endFlight;
       focusCountry = mock.focus;
@@ -51,6 +54,8 @@ vi.mock("@/lib/globe/globe-engine", async () => {
 beforeEach(() => {
   useFlightStore.getState().clear();
   mock.route.mockReset();
+  mock.landmarks.mockReset();
+  useLandmarkStore.setState({ lease: null, command: null });
   mock.flight.mockReset();
   mock.endFlight.mockReset();
   useQuizStore.getState().reset();
@@ -71,6 +76,38 @@ beforeEach(() => {
   useComparisonStore.setState({ countryIds: ["FRA", "JPN"] });
 });
 describe("globe retry isolation", () => {
+  it("replays current landmark commands on readiness and clears them on mode change without a second engine", async () => {
+    const command = {
+      scope: "device:run",
+      landmarks: [
+        {
+          id: "petra",
+          kind: "petra" as const,
+          latitude: 30.33,
+          longitude: 35.44,
+        },
+      ],
+    };
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => {
+      useWorkspaceStore.setState({ activeMode: "expeditions" });
+      useLandmarkStore.setState({ command });
+      mock.options[0].onReady?.();
+    });
+    await waitFor(() =>
+      expect(mock.landmarks).toHaveBeenLastCalledWith(command),
+    );
+    act(() => mock.options[0].onLifecycleChange?.("context-lost"));
+    act(() => useLandmarkStore.setState({ command: null }));
+    expect(mock.landmarks).toHaveBeenLastCalledWith(null);
+    act(() => {
+      mock.options[0].onLifecycleChange?.("ready");
+      useWorkspaceStore.setState({ activeMode: "explore" });
+    });
+    expect(mock.landmarks).toHaveBeenLastCalledWith(null);
+    expect(mock.initialize).toHaveBeenCalledOnce();
+  });
   it("routes competitive quiz candidates through the existing adapter without changing local exploration", async () => {
     render(<GlobeStage onAccountOpen={vi.fn()} />);
     await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());

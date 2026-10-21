@@ -63,6 +63,20 @@ it("invalid or cleared route commands cannot leave a stale route", () => {
   layer.setRoute(null);
   expect(layer.group.children).toHaveLength(0);
 });
+it("question-first routes cannot mark or draw paths to unanswered stops", () => {
+  const layer = new GlobeRouteLayer();
+  const stops = [0, 1, 2].map((i) => ({
+    id: String(i),
+    countryId: "USA",
+    latitude: i * 10,
+    longitude: i * 20,
+  }));
+  for (let count = 0; count <= 3; count++) {
+    layer.setRoute({ stops, activeIndex: 1, revealedCount: count });
+    expect(layer.group.children).toHaveLength(Math.max(0, count * 2 - 1));
+  }
+  layer.dispose();
+});
 it("supports repeated preview, travel, and exit without retaining resources", () => {
   const layer = new GlobeRouteLayer();
   const stops = [0, 1, 2].map((index) => ({
