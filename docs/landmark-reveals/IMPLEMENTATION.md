@@ -2,6 +2,8 @@
 
 Updated: 2026-10-21. Branch: `feat/wonders-landmark-reveals`.
 
+Review: [draft PR #31](https://github.com/Emmanuelnoi/globeplay/pull/31). Independent review is pending.
+
 ## Behavior
 
 Wonders questions reveal a procedural miniature after evaluation, for correct and incorrect answers alike. All seven models accumulate within the current run. Restoring feedback reconstructs the same set without replaying the reveal. Replay, exit, mode changes and identity verification changes clear the scene. A failed checkpoint save retains the evaluated miniature alongside the existing save warning and retry controls.
