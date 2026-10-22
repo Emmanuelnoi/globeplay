@@ -132,7 +132,7 @@ it("keeps an unsaved reveal until identity verification changes, then clears it 
   mocks.account.user = null;
   view.rerender(<ExpeditionWorkbench />);
   expect(useLandmarkStore.getState().command).toBeNull();
-  expect(useExpeditionRouteStore.getState().route?.revealedCount).toBe(0);
+  expect(useExpeditionRouteStore.getState().route).toBeNull();
   expect(
     screen.getByRole("button", { name: "Retry checkpoint save" }),
   ).toBeInTheDocument();
@@ -142,7 +142,7 @@ it("resets dock scroll and focuses feedback and the next question", async () => 
   await start();
   const dock = view.container.querySelector(".expedition-workbench-body")!;
   expect(useLandmarkStore.getState().command?.landmarks).toEqual([]);
-  expect(useExpeditionRouteStore.getState().route?.revealedCount).toBe(0);
+  expect(useExpeditionRouteStore.getState().route?.stops).toHaveLength(0);
   dock.scrollTop = 250;
   fireEvent.change(screen.getByLabelText("Find a country"), {
     target: { value: "Jordan" },
@@ -156,7 +156,7 @@ it("resets dock scroll and focuses feedback and the next question", async () => 
   expect(
     useLandmarkStore.getState().command?.landmarks.map((item) => item.id),
   ).toEqual(["petra"]);
-  expect(useExpeditionRouteStore.getState().route?.revealedCount).toBe(1);
+  expect(useExpeditionRouteStore.getState().route?.stops).toHaveLength(1);
   expect(
     screen.getByText(/Petra, Jordan revealed on the globe/),
   ).toBeInTheDocument();

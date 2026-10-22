@@ -43,6 +43,14 @@ test("all six Wonders flights lead to the next question and the last stop opens 
       "data-landmark-count",
       String(index + 1),
     );
+    await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
+      "data-route-stop-count",
+      String(index + 1),
+    );
+    await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
+      "data-route-leg-count",
+      String(index),
+    );
     if (index === stops.length - 1) {
       await expect(page.getByRole("button", { name: /^Fly to / })).toHaveCount(
         0,
@@ -64,6 +72,15 @@ test("all six Wonders flights lead to the next question and the last stop opens 
       });
       const flight = page.locator(".expedition-flight");
       await expect(flight).toBeVisible();
+      // Authorized aircraft travel never adds an unanswered route endpoint/leg.
+      await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
+        "data-route-stop-count",
+        String(index + 1),
+      );
+      await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
+        "data-route-leg-count",
+        String(index),
+      );
       await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
         "data-landmark-count",
         String(index + 1),

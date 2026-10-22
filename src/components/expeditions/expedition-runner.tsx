@@ -10,6 +10,7 @@ import type { Expedition } from "@/lib/expeditions/contracts";
 import type { Journey } from "@/lib/expeditions/journey";
 import { TaskControls, answerLabel } from "./task-controls";
 import { LandmarkFeedback } from "./expedition-landmarks";
+import { RouteItinerary } from "./route-itinerary";
 
 export function ExpeditionRunner({
   pack,
@@ -90,40 +91,14 @@ export function ExpeditionRunner({
             Save & exit
           </Button>
         </div>
-        <ol className="expedition-stop-progress" aria-label="Journey progress">
-          {pack.stops.map((item, position) => (
-            <li
-              key={item.id}
-              aria-current={position === index ? "step" : undefined}
-            >
-              {position < journey.evaluations.length ? (
-                <button
-                  type="button"
-                  aria-label={`Review stop ${position + 1}: ${item.title}`}
-                  onClick={() =>
-                    setReviewIndex(reviewIndex === position ? null : position)
-                  }
-                >
-                  {position + 1}
-                </button>
-              ) : (
-                position + 1
-              )}
-              <span className="sr-only">
-                {" "}
-                {position < journey.evaluations.length
-                  ? item.title
-                  : `Stop ${position + 1}`}
-                :{" "}
-                {position < index
-                  ? "completed"
-                  : position === index
-                    ? "current"
-                    : "upcoming"}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <RouteItinerary
+          pack={pack}
+          journey={journey}
+          owner={journey.checkpoint.owner}
+          onReview={(position) =>
+            setReviewIndex(reviewIndex === position ? null : position)
+          }
+        />
       </div>
       {reviewIndex !== null && journey.evaluations[reviewIndex] ? (
         <div className="expedition-stop-review">

@@ -8,6 +8,7 @@ import type { Expedition } from "@/lib/expeditions/contracts";
 import type { ExpeditionProgress } from "@/lib/expeditions/progress-repository";
 import { answerLabel } from "./task-controls";
 import { PassportStamp } from "./passport-stamp";
+import { RouteItinerary } from "./route-itinerary";
 
 export function ExpeditionResults({
   pack,
@@ -39,6 +40,11 @@ export function ExpeditionResults({
         Expedition complete
       </h3>
       <p>{pack.learningObjective}</p>
+      <RouteItinerary
+        pack={pack}
+        journey={record.journey}
+        owner={record.journey.checkpoint.owner}
+      />
       <dl className="expedition-result-metrics">
         <div>
           <dt>Score</dt>

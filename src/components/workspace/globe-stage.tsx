@@ -345,10 +345,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   ]);
 
   useEffect(() => {
-    if (status === "ready" || status === "degraded")
-      engineRef.current?.setRoute?.(
-        activeMode === "expeditions" ? expeditionRoute : null,
-      );
+    engineRef.current?.setRoute?.(
+      activeMode === "expeditions" ? expeditionRoute : null,
+    );
   }, [activeMode, status, expeditionRoute]);
   useEffect(() => {
     // Clear even during context recovery, before any scene can be redrawn.
@@ -373,12 +372,8 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       return;
     }
     if ((status === "ready" || status === "degraded") && engine?.startFlight) {
-      // The workbench publishes the committed route in an effect. Wait for
-      // that route before starting, otherwise setRoute would cancel the flight.
-      if (
-        expeditionRoute?.stops[expeditionRoute.activeIndex]?.id === flight.to.id
-      )
-        engine.startFlight(flight);
+      // The presentation acknowledges this flight without publishing its future stop.
+      if (expeditionRoute?.flightId === flight.id) engine.startFlight(flight);
     } else if (
       status === "unavailable" ||
       status === "error" ||

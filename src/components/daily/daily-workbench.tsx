@@ -27,6 +27,7 @@ import {
   revealDailyHint,
   submitDailyAnswer,
   continueDailyJourney,
+  restoreDailyJourney,
   type DailyJourney,
 } from "@/lib/daily/journey";
 import {
@@ -116,6 +117,7 @@ function DailySession({
   const clock = useRef({ last: 0, milliseconds: 0 });
   const request = useRef(0);
   const body = useRef<HTMLDivElement>(null);
+  const routeLease = useRef(Symbol("daily-route"));
   const heading = useRef<HTMLHeadingElement>(null);
   const previouslyCollapsed = useRef(collapsed);
   const journey = dirty ?? record?.journey;
@@ -171,6 +173,8 @@ function DailySession({
   };
   useEffect(() => {
     mounted.current = true;
+    const token = routeLease.current;
+    useExpeditionRouteStore.getState().claimRoute(token);
     // The initial state is already loading. All state updates in read follow
     // the asynchronous repository result, including failures.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -186,7 +190,7 @@ function DailySession({
       mounted.current = false;
       window.removeEventListener("beforeunload", warn);
       const state = useExpeditionRouteStore.getState();
-      state.setRoute(null);
+      state.releaseRoute(token);
       state.setCandidate(null);
       state.setPicking(false);
       if (!pending.current) state.setProgressState(false, false);
@@ -201,14 +205,19 @@ function DailySession({
   }, [running, phase]);
   useEffect(() => {
     const state = useExpeditionRouteStore.getState();
-    const unansweredLocate = running && index === 0 && phase === "answering";
-    if (!running || unansweredLocate) {
-      state.setRoute(null);
+    const restored = journey
+      ? restoreDailyJourney(challenge, owner, journey.checkpoint)
+      : null;
+    if (
+      !running ||
+      identityChanged ||
+      restored?.status !== "ready" ||
+      restored.journey.checkpoint.attempts.length === 0
+    ) {
+      state.publishRoute(routeLease.current, null);
       return;
     }
-    // The route teaches reviewed progress without revealing a future clue's
-    // destination. Its exact capital point appears only after feedback.
-    const visibleCount = index === 2 && phase === "answering" ? 2 : index + 1;
+    const visibleCount = restored.journey.checkpoint.attempts.length;
     const visibleStages = challenge.stages.slice(0, visibleCount);
     const places = visibleStages.map((stage) => {
       const task = stage.task;
@@ -226,16 +235,40 @@ function DailySession({
         )!;
       throw new Error("Unsupported daily task");
     });
-    state.setRoute({
+    state.publishRoute(routeLease.current, {
+      scope: JSON.stringify([
+        owner,
+        "daily",
+        date,
+        challenge.contentVersion,
+        record?.runId,
+      ]),
       stops: places.map((place, position) => ({
         id: visibleStages[position].id,
-        countryId: place.countryId,
         latitude: place.latitude,
         longitude: place.longitude,
       })),
-      activeIndex: Math.min(index, places.length - 1),
+      legs: visibleStages.slice(1).map((stage, position) => ({
+        fromId: visibleStages[position].id,
+        toId: stage.id,
+      })),
+      currentStopId:
+        phase === "feedback" || phase === "complete"
+          ? (visibleStages.at(-1)?.id ?? null)
+          : null,
+      progress: { current: Math.min(index + 1, 3), total: 3 },
     });
-  }, [challenge, running, index, phase]);
+  }, [
+    challenge,
+    running,
+    index,
+    phase,
+    journey,
+    owner,
+    identityChanged,
+    date,
+    record?.runId,
+  ]);
   useEffect(() => {
     useExpeditionRouteStore
       .getState()

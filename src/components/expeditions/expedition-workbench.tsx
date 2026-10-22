@@ -45,7 +45,7 @@ import type { GlobeFlightCommand } from "@/lib/globe/globe-flight.types";
 import { ExpeditionRunner } from "./expedition-runner";
 import { ExpeditionResults } from "./expedition-results";
 import { ExpeditionLandmarks } from "./expedition-landmarks";
-import { journeyLandmarks } from "@/lib/expeditions/landmarks";
+import { ExpeditionRoute } from "./expedition-route";
 
 const DailyWorkbench = dynamic(
   () =>
@@ -208,12 +208,6 @@ function ExpeditionSession({
       ? record.journey.checkpoint.attempts.length - 1
       : (record?.journey.checkpoint.attempts.length ?? 0);
   const journey = dirty ?? record?.journey;
-  const revealedCount =
-    pack?.id === "wonders-of-the-world"
-      ? journey && !identityChanged && view === "runner"
-        ? journeyLandmarks(pack, journey, owner).length
-        : 0
-      : undefined;
   const updateProgress = useCallback(async () => {
     const summaries = await listExpeditionProgress(owner);
     if (active.current) {
@@ -250,7 +244,6 @@ function ExpeditionSession({
     return () => {
       active.current = false;
       useFlightStore.getState().clear();
-      useExpeditionRouteStore.getState().setRoute(null);
       useExpeditionRouteStore.getState().setCandidate(null);
       useExpeditionRouteStore.getState().setPicking(false);
       if (!pending.current)
@@ -271,26 +264,6 @@ function ExpeditionSession({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
-  useEffect(() => {
-    const selected = pack && view !== "library" ? pack : null;
-    useExpeditionRouteStore.getState().setRoute(
-      selected
-        ? {
-            stops: selected.stops.map((stop) => ({
-              id: stop.id,
-              countryId: stop.countryId,
-              latitude: stop.camera.latitude,
-              longitude: stop.camera.longitude,
-            })),
-            activeIndex:
-              view === "preview"
-                ? -1
-                : Math.min(routeIndex, selected.stops.length - 1),
-            revealedCount,
-          }
-        : null,
-    );
-  }, [pack, view, routeIndex, revealedCount]);
   useEffect(() => {
     useExpeditionRouteStore
       .getState()
@@ -493,12 +466,21 @@ function ExpeditionSession({
       data-expedition-save={busy ? "saving" : dirty ? "error" : "saved"}
     >
       {pack && journey && record && view === "runner" && !identityChanged ? (
-        <ExpeditionLandmarks
-          pack={pack}
-          journey={journey}
-          owner={owner}
-          runId={record.runId}
-        />
+        <>
+          <ExpeditionRoute
+            pack={pack}
+            journey={journey}
+            owner={owner}
+            runId={record.runId}
+            flightId={flight?.id}
+          />
+          <ExpeditionLandmarks
+            pack={pack}
+            journey={journey}
+            owner={owner}
+            runId={record.runId}
+          />
+        </>
       ) : null}
       <div className="expedition-workbench-header learning-dock-header">
         <div className="workbench-title-row">
@@ -653,6 +635,8 @@ function ExpeditionSession({
         ) : view === "preview" && pack ? (
           <ExpeditionPreview
             pack={pack}
+            journey={record?.journey}
+            owner={owner}
             savedStops={record?.journey.checkpoint.attempts.length ?? 0}
             mismatch={mismatch}
             locked={locked}

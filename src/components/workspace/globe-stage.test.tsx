@@ -157,6 +157,40 @@ describe("globe retry isolation", () => {
     expect(mock.landmarks).toHaveBeenLastCalledWith(null);
     expect(mock.initialize).toHaveBeenCalledOnce();
   });
+  it("clears the latest route during context loss and replays only the current owner on readiness", async () => {
+    const command = {
+      scope: "owner-A:run",
+      stops: [{ id: "petra", latitude: 30.33, longitude: 35.44 }],
+      legs: [],
+      currentStopId: "petra",
+      progress: { current: 1, total: 7 },
+    };
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => {
+      useWorkspaceStore.setState({ activeMode: "expeditions" });
+      useExpeditionRouteStore.setState({ route: command });
+      mock.options[0].onReady?.();
+    });
+    expect(mock.route).toHaveBeenLastCalledWith(command);
+    act(() => mock.options[0].onLifecycleChange?.("context-lost"));
+    act(() => useExpeditionRouteStore.setState({ route: null }));
+    expect(mock.route).toHaveBeenLastCalledWith(null);
+    act(() => mock.options[0].onLifecycleChange?.("ready"));
+    expect(mock.route).toHaveBeenLastCalledWith(null);
+    act(() =>
+      useExpeditionRouteStore.setState({
+        route: { ...command, scope: "owner-B:run" },
+      }),
+    );
+    expect(mock.route).toHaveBeenLastCalledWith({
+      ...command,
+      scope: "owner-B:run",
+    });
+    act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+    expect(mock.route).toHaveBeenLastCalledWith(null);
+    expect(mock.initialize).toHaveBeenCalledOnce();
+  });
   it("routes competitive quiz candidates through the existing adapter without changing local exploration", async () => {
     render(<GlobeStage onAccountOpen={vi.fn()} />);
     await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
@@ -322,12 +356,25 @@ it("waits for the committed destination route before starting flight", async () 
   act(() => {
     mock.options[0].onReady?.();
     useWorkspaceStore.setState({ activeMode: "expeditions" });
-    useExpeditionRouteStore.getState().setRoute({ stops, activeIndex: 3 });
+    useExpeditionRouteStore.getState().setRoute({
+      scope: "run",
+      stops: stops.slice(0, 4),
+      legs: [],
+      currentStopId: "reef",
+      progress: { current: 4, total: 7 },
+    });
     useFlightStore.getState().start(command);
   });
   expect(mock.flight).not.toHaveBeenCalled();
   act(() =>
-    useExpeditionRouteStore.getState().setRoute({ stops, activeIndex: 4 }),
+    useExpeditionRouteStore.getState().setRoute({
+      scope: "run",
+      stops: stops.slice(0, 4),
+      legs: [],
+      currentStopId: null,
+      progress: { current: 5, total: 7 },
+      flightId: command.id,
+    }),
   );
   expect(mock.flight).toHaveBeenCalledWith(command);
   expect(mock.route.mock.invocationCallOrder.at(-1)).toBeLessThan(

@@ -59,15 +59,20 @@ export interface GlobeEngineController {
 }
 
 export interface GlobeRouteCommand {
+  scope: string;
+  /** Only validated, revealed positions may cross the scene boundary. */
   stops: readonly {
     id: string;
-    countryId: string;
     latitude: number;
     longitude: number;
   }[];
-  activeIndex: number;
-  /** Question-first routes omit locators/paths beyond evaluated stops. */
-  revealedCount?: number;
+  legs: readonly { fromId: string; toId: string }[];
+  currentStopId: string | null;
+  progress: { current: number; total: number };
+  /** Only a freshly evaluated endpoint requests camera motion. Restores are static. */
+  focusAt?: number;
+  /** Readiness handshake for the separately authorized flight, without its coordinates. */
+  flightId?: string;
 }
 
 export class WebGLUnavailableError extends Error {
