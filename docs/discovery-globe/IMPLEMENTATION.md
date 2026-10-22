@@ -2,6 +2,8 @@
 
 Updated: 2026-10-21. Branch: `feat/discovery-globe`.
 
+Review: [draft PR #32](https://github.com/Emmanuelnoi/globeplay/pull/32). Independent review is pending.
+
 ## Behavior and data authority
 
 Explore includes one Discoveries disclosure in its existing bounded dock. It lists committed Wonders places with their catalog explanation, coordinates and source links. List buttons and front-side globe models open the same details. Closing details returns focus to the list trigger; View passport opens the existing Passport for the current device/account source and returns focus when closed.

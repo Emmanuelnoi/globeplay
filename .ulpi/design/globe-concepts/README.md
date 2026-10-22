@@ -12,7 +12,7 @@ Reference provenance: parent task supplies an already-inspected Fenn video, http
 
 - Baseline Wonders work is merged in [PR #30](https://github.com/Emmanuelnoi/globeplay/pull/30).
 - Concept 1, Landmark reveals, is merged in [PR #31](https://github.com/Emmanuelnoi/globeplay/pull/31), with passing CI. Evidence lives in [the implementation notes](../../../docs/landmark-reveals/IMPLEMENTATION.md).
-- Concept 2, Discovery globe, is implemented and locally validated on `feat/discovery-globe`. See [its implementation handoff](../../../docs/discovery-globe/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
+- Concept 2, Discovery globe, is implemented and locally validated in [draft PR #32](https://github.com/Emmanuelnoi/globeplay/pull/32) on `feat/discovery-globe`. See [its implementation handoff](../../../docs/discovery-globe/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
 - Concepts 3–7 remain specifications. Continue with Route trails after concept 2 review.
 
 First commit and PR the existing project baseline. Then implement, independently review/test/build, commit and create one PR for each concept, in this order:
