@@ -2,7 +2,7 @@
 
 Updated: 2026-10-22. Branch: `feat/geography-layers`. Stacked on `feat/expedition-arrival-moment` (draft PR #34).
 
-Review: draft PR to be linked after creation. Independent review is pending.
+Review: [draft PR #35](https://github.com/Emmanuelnoi/globeplay/pull/35). Independent review is pending.
 
 ## Behavior
 
