@@ -20,6 +20,8 @@ import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useLandmarkStore } from "@/stores/landmark-store";
 import { useDiscoverySceneStore } from "@/stores/discovery-scene-store";
 import type { LandmarkSceneCommand } from "@/lib/globe/globe-landmark.types";
+import { useGeographyLayerStore } from "@/stores/geography-layer-store";
+import equator from "@/lib/geography/data/equator";
 
 const mock = vi.hoisted(() => ({
   options: [] as GlobeEngineOptions[],
@@ -32,6 +34,7 @@ const mock = vi.hoisted(() => ({
   scene: vi.fn(),
   flight: vi.fn(),
   endFlight: vi.fn(),
+  geographyLayers: vi.fn(),
 }));
 vi.mock("@/lib/globe/globe-engine", async () => {
   const { WebGLUnavailableError } =
@@ -55,11 +58,15 @@ vi.mock("@/lib/globe/globe-engine", async () => {
       };
       startFlight = mock.flight;
       endFlight = mock.endFlight;
+      setGeographyLayers = mock.geographyLayers;
       focusCountry = mock.focus;
     },
   };
 });
 beforeEach(() => {
+  localStorage.clear();
+  useGeographyLayerStore.setState({ selected: [], layers: {} });
+  mock.geographyLayers.mockReset();
   usePreferencesStore.setState({ expeditionTravel: "animated" });
   useFlightStore.getState().clear();
   mock.route.mockReset();
@@ -87,6 +94,29 @@ beforeEach(() => {
   useComparisonStore.setState({ countryIds: ["FRA", "JPN"] });
 });
 describe("globe retry isolation", () => {
+  it("suppresses teaching layers throughout assessments and context recovery while retaining Explore preferences", async () => {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => {
+      useGeographyLayerStore.setState({
+        selected: ["equator"],
+        layers: { equator: { status: "ready", data: equator } },
+      });
+      mock.options[0].onReady?.();
+    });
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([equator]);
+    act(() => mock.options[0].onLifecycleChange?.("context-lost"));
+    act(() => useWorkspaceStore.setState({ activeMode: "expeditions" }));
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([]);
+    act(() => mock.options[0].onLifecycleChange?.("ready"));
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([]);
+    act(() => useWorkspaceStore.setState({ activeMode: "quiz" }));
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([]);
+    expect(useGeographyLayerStore.getState().selected).toEqual(["equator"]);
+    act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([equator]);
+    expect(mock.initialize).toHaveBeenCalledOnce();
+  });
   it("reconciles one visibility command and accepts only current-owner Explore model selections", async () => {
     const discovery = {
       scope: "owner-A",

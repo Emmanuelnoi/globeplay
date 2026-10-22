@@ -65,6 +65,8 @@ import {
   validRouteCommand,
 } from "./globe-route-layer";
 import { GlobeLandmarkLayer } from "./globe-landmark-layer";
+import { GlobeGeographyLayer } from "./globe-geography-layer";
+import type { GeographyLayerData } from "@/lib/geography/contracts";
 import type {
   GlobeLandmarkCommand,
   DiscoverySceneCommand,
@@ -288,6 +290,7 @@ export class GlobeEngine implements GlobeEngineController {
   private routeLayer: GlobeRouteLayer | null = null;
   private routeFocusKey: string | null = null;
   private landmarkLayer: GlobeLandmarkLayer | null = null;
+  private teachingLayer: GlobeGeographyLayer | null = null;
   private discoveryCommand: DiscoverySceneCommand | null = null;
   private flightLayer: GlobeFlightLayer | null = null;
   private flightPublishedAt = -Infinity;
@@ -840,6 +843,22 @@ export class GlobeEngine implements GlobeEngineController {
     this.requestRender();
   }
 
+  setGeographyLayers(layers: readonly GeographyLayerData[]) {
+    if (this.disposed || !this.earthGroup || !this.capabilities) return;
+    if (!this.teachingLayer && layers.length) {
+      this.teachingLayer = new GlobeGeographyLayer(
+        this.capabilities.tier,
+        this.container,
+      );
+      this.earthGroup.add(this.teachingLayer.group);
+    }
+    this.teachingLayer?.setLayers(layers);
+    if (this.renderer)
+      this.renderer.domElement.dataset.geographyLayers =
+        this.teachingLayer?.enabledIds.join(",") ?? "";
+    this.requestRender();
+  }
+
   async retryGeography() {
     if (
       this.disposed ||
@@ -873,6 +892,8 @@ export class GlobeEngine implements GlobeEngineController {
     this.routeFocusKey = null;
     this.landmarkLayer?.dispose();
     this.landmarkLayer = null;
+    this.teachingLayer?.dispose();
+    this.teachingLayer = null;
     this.discoveryCommand = null;
     this.scene.clear();
     this.resources.dispose();
@@ -941,6 +962,11 @@ export class GlobeEngine implements GlobeEngineController {
     const cameraChanged = this.controls.update();
     if (this.needsRender || cameraChanged || this.controls.autoRotate) {
       this.countryInteraction?.updateMarkerScale();
+      this.teachingLayer?.updateLabels(
+        this.camera,
+        this.container.clientWidth,
+        this.container.clientHeight,
+      );
       this.renderer.render(this.scene, this.camera);
       this.renderCount += 1;
       this.renderer.domElement.dataset.renderCount = String(this.renderCount);

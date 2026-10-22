@@ -2,6 +2,7 @@
 @import "../components/workspace/discovery-rankings.css";
 @import "../components/workspace/play-journeys.css";
 @import "../components/discoveries/discoveries.css";
+@import "../components/geography/geography-layers.css";
 
 .local-progress-status {
   display: flex;

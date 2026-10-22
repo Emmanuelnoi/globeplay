@@ -34,6 +34,11 @@ import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useLandmarkStore } from "@/stores/landmark-store";
 import { useDiscoverySceneStore } from "@/stores/discovery-scene-store";
 import {
+  connectGeographyPreferences,
+  GEOGRAPHY_PREFERENCES_KEY,
+  useGeographyLayerStore,
+} from "@/stores/geography-layer-store";
+import {
   GlobeStatusPanel,
   loadStageLabels,
   type GlobeStatus,
@@ -87,6 +92,8 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const expeditionRoute = useExpeditionRouteStore((state) => state.route);
   const landmarks = useLandmarkStore((state) => state.command);
   const discoveries = useDiscoverySceneStore((state) => state.command);
+  const selectedLayers = useGeographyLayerStore((state) => state.selected);
+  const teachingLayers = useGeographyLayerStore((state) => state.layers);
   const expeditionCandidate = useExpeditionRouteStore(
     (state) => state.candidateCountryId,
   );
@@ -115,6 +122,45 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const quizFocusedRef = useRef<string | null>(null);
   const focusedVersionRef = useRef(0);
   const hoveredCountry = hoveredId ? getCountryById(hoveredId) : undefined;
+
+  useEffect(() => {
+    let connection: ReturnType<typeof connectGeographyPreferences> | undefined;
+    try {
+      connection = connectGeographyPreferences(window.localStorage);
+    } catch {
+      useGeographyLayerStore.setState({ storageUnavailable: true });
+    }
+    const refresh = (event: StorageEvent) => {
+      if (event.key === GEOGRAPHY_PREFERENCES_KEY || event.key === null)
+        connection?.refresh();
+    };
+    window.addEventListener("storage", refresh);
+    return () => {
+      connection?.dispose();
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    useGeographyLayerStore.setState({
+      rendering:
+        status === "ready" || status === "degraded"
+          ? "ready"
+          : status === "error" || status === "unavailable"
+            ? "unavailable"
+            : "loading",
+    });
+    // Clear during recovery too. Preferences survive all assessment modes.
+    engineRef.current?.setGeographyLayers?.(
+      activeMode === "explore"
+        ? selectedLayers.flatMap((id) =>
+            teachingLayers[id]?.status === "ready" && teachingLayers[id]?.data
+              ? [teachingLayers[id]!.data!]
+              : [],
+          )
+        : [],
+    );
+  }, [activeMode, status, selectedLayers, teachingLayers]);
 
   useEffect(() => {
     const host = hostRef.current;

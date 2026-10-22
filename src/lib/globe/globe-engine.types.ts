@@ -12,6 +12,7 @@ import type {
   GlobeLandmarkCommand,
   LandmarkSceneCommand,
 } from "./globe-landmark.types";
+import type { GeographyLayerData } from "@/lib/geography/contracts";
 
 export interface GlobeViewSnapshot {
   latitude: number;
@@ -53,6 +54,7 @@ export interface GlobeEngineController {
   setRoute?(route: GlobeRouteCommand | null): void;
   setLandmarks?(command: GlobeLandmarkCommand | null): void;
   setLandmarkScene?(command: LandmarkSceneCommand): void;
+  setGeographyLayers?(layers: readonly GeographyLayerData[]): void;
   skipRouteAnimation?(): void;
   startFlight?(command: GlobeFlightCommand): void;
   endFlight?(reason: FlightEndReason): void;

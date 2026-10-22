@@ -1,0 +1,108 @@
+.geography-layers {
+  border-top: 1px solid var(--border);
+  margin-block: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.geography-layer-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.geography-layer-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  border: 0;
+  padding: 0;
+  margin: 4px 0;
+}
+.geography-layer-options label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.geography-layer-options input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.geography-layer-description {
+  border-top: 1px solid var(--border);
+  padding-block: 12px;
+}
+.geography-layer-description h3 {
+  font-size: 15px;
+  font-weight: 650;
+}
+.geography-layer-description p {
+  margin-block: 8px;
+  max-width: 80ch;
+}
+.geography-layer-description table {
+  width: 100%;
+  max-width: 720px;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+.geography-layer-description th,
+.geography-layer-description td {
+  border-bottom: 1px solid var(--border);
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+.geography-layer-description thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.geography-layer-description tbody th {
+  font-weight: 500;
+}
+.geography-layer-sources summary,
+.geography-layer-sources a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.geography-layer-sources summary {
+  cursor: pointer;
+  display: list-item;
+  padding-block: 10px;
+}
+.geography-layer-sources a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.geography-layers :is(button, input, summary, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.geography-scene-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: 11px var(--font-mono);
+  white-space: nowrap;
+}
+.geography-scene-label[hidden] {
+  display: none;
+}
+@media (max-width: 639px), (pointer: coarse) {
+  .geography-layer-options {
+    flex-direction: column;
+    gap: 0;
+  }
+  .geography-layer-options label,
+  .geography-layer-sources summary,
+  .geography-layer-sources a {
+    min-height: 48px;
+  }
+}

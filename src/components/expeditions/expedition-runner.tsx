@@ -11,6 +11,7 @@ import type { Journey } from "@/lib/expeditions/journey";
 import { TaskControls, answerLabel } from "./task-controls";
 import { LandmarkFeedback } from "./expedition-landmarks";
 import { RouteItinerary } from "./route-itinerary";
+import { ExploreLayersAction } from "../geography/explore-layers-action";
 
 export function ExpeditionRunner({
   pack,
@@ -119,6 +120,7 @@ export function ExpeditionRunner({
             )}
           </p>
           <p>{pack.stops[reviewIndex].task.explanation}</p>
+          <ExploreLayersAction packId={pack.id} busy={busy} />
           <Button onClick={() => setReviewIndex(null)}>
             Back to current stop
           </Button>
@@ -160,6 +162,7 @@ export function ExpeditionRunner({
                 {answerLabel(stop.task, evaluation.correctAnswer)}
               </p>
               <p>{stop.task.explanation}</p>
+              <ExploreLayersAction packId={pack.id} busy={busy} />
               <LandmarkFeedback pack={pack} journey={journey} />
               <p>Available points after hints: {evaluation.possiblePoints}</p>
               <Button variant="primary" disabled={busy} onClick={onContinue}>
@@ -186,6 +189,10 @@ export function ExpeditionRunner({
               <h4 ref={heading} tabIndex={-1} aria-describedby={progressId}>
                 {stop.task.prompt}
               </h4>
+              <p className="geography-layer-note">
+                Geography layers are hidden during challenges. Explore layers
+                after answering.
+              </p>
               <TaskControls
                 task={stop.task}
                 answer={answer}

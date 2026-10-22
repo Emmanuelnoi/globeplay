@@ -8,14 +8,15 @@ Reference provenance: parent task supplies an already-inspected Fenn video, http
 
 ## Delivery order
 
-### Resume point — 2026-10-21
+### Resume point — 2026-10-22
 
 - Baseline Wonders work is merged in [PR #30](https://github.com/Emmanuelnoi/globeplay/pull/30).
 - Concept 1, Landmark reveals, is merged in [PR #31](https://github.com/Emmanuelnoi/globeplay/pull/31), with passing CI. Evidence lives in [the implementation notes](../../../docs/landmark-reveals/IMPLEMENTATION.md).
 - Concept 2, Discovery globe, is implemented and locally validated in [draft PR #32](https://github.com/Emmanuelnoi/globeplay/pull/32) on `feat/discovery-globe`. See [its implementation handoff](../../../docs/discovery-globe/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
 - Concept 3, Route trails, is implemented in [draft PR #33](https://github.com/Emmanuelnoi/globeplay/pull/33) on `feat/expedition-route-trails`, stacked on `feat/discovery-globe` while #32 remains open. See [its implementation handoff](../../../docs/route-trails/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
 - Concept 4, Arrival moment, is implemented in [draft PR #34](https://github.com/Emmanuelnoi/globeplay/pull/34) on `feat/expedition-arrival-moment`, stacked on `feat/expedition-route-trails` while #33 remains open. See [its implementation handoff](../../../docs/arrival-moment/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
-- Concepts 5–7 remain specifications. The next implementation is Geography layers. The user explicitly authorized continuing with Arrival moment while predecessor reviews remain pending; no predecessor PR was merged to proceed.
+- Concept 5, Geography layers, is implemented and locally validated on `feat/geography-layers`, stacked on `feat/expedition-arrival-moment` while #34 remains open. See [its implementation handoff](../../../docs/geography-layers/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending. Its draft PR link is being recorded.
+- Concepts 6–7 remain specifications. The next implementation is Build your journey. The user explicitly authorized continuing with Geography layers while predecessor reviews remain pending; no predecessor PR was merged to proceed.
 
 First commit and PR the existing project baseline. Then implement, independently review/test/build, commit and create one PR for each concept, in this order:
 
