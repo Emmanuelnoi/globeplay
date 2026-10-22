@@ -28,6 +28,11 @@ it("defaults to Device and does not combine sources when Account is selected", (
   expect(screen.getByText("Verified account a")).toBeVisible();
   expect(screen.queryByText("Device-only history")).not.toBeInTheDocument();
 });
+it("can open directly to the verified account source without showing device history", () => {
+  render(<Passport initialSource="account" />);
+  expect(screen.getByText("Verified account a")).toBeVisible();
+  expect(screen.queryByText("Device-only history")).not.toBeInTheDocument();
+});
 it("immediately hides account Passport during account verification and switches owners", () => {
   const view = render(<Passport />);
   fireEvent.click(screen.getByRole("button", { name: "Account" }));

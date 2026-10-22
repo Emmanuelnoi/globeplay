@@ -60,7 +60,11 @@ import { GlobeInitializationProgress } from "./globe-initialization-progress";
 import { globeView } from "./globe-view";
 import { GlobeRouteLayer, routeArc, routePosition } from "./globe-route-layer";
 import { GlobeLandmarkLayer } from "./globe-landmark-layer";
-import type { GlobeLandmarkCommand } from "./globe-landmark.types";
+import type {
+  GlobeLandmarkCommand,
+  DiscoverySceneCommand,
+  LandmarkSceneCommand,
+} from "./globe-landmark.types";
 
 export { WebGLUnavailableError } from "./globe-engine.types";
 
@@ -278,6 +282,7 @@ export class GlobeEngine implements GlobeEngineController {
   private countryInteraction: GlobeCountryInteraction | null = null;
   private routeLayer: GlobeRouteLayer | null = null;
   private landmarkLayer: GlobeLandmarkLayer | null = null;
+  private discoveryCommand: DiscoverySceneCommand | null = null;
   private flightLayer: GlobeFlightLayer | null = null;
   private flightPublishedAt = -Infinity;
   private readonly flightCameraPosition = new Vector3();
@@ -463,6 +468,7 @@ export class GlobeEngine implements GlobeEngineController {
       camera: this.camera,
       earth,
       group: earthGroup,
+      onBeforeSelect: this.pickDiscovery,
       resources: this.resources,
       invalidate: this.requestRender,
       onSelect: this.options.onCountrySelect,
@@ -583,6 +589,12 @@ export class GlobeEngine implements GlobeEngineController {
       this.requestRender();
       return;
     }
+    this.focusSurface(stop.latitude, stop.longitude);
+  }
+
+  private focusSurface(latitude: number, longitude: number) {
+    if (!this.controls || !this.earthGroup) return;
+    this.cancelRouteAnimation();
     this.controls.autoRotate = false;
     this.options.onAutoRotateChange?.(false);
     const damping = this.controls.enableDamping;
@@ -591,7 +603,7 @@ export class GlobeEngine implements GlobeEngineController {
     this.controls.enableDamping = damping;
     this.earthGroup.updateMatrixWorld(true);
     const target = this.earthGroup
-      .localToWorld(routePosition(stop.latitude, stop.longitude))
+      .localToWorld(routePosition(latitude, longitude))
       .normalize()
       .multiplyScalar(Math.max(this.controls.minDistance, 6.5));
     if (this.options.reducedMotion) this.camera.position.copy(target);
@@ -626,6 +638,39 @@ export class GlobeEngine implements GlobeEngineController {
       );
     this.requestRender();
   }
+
+  setLandmarkScene({ run, discovery }: LandmarkSceneCommand) {
+    const previous = this.discoveryCommand;
+    this.discoveryCommand = run ? null : discovery;
+    const current = this.discoveryCommand;
+    this.setLandmarks(run ?? current);
+    this.landmarkLayer?.setSelected(current?.selectedId ?? null);
+    if (
+      current?.selectedId &&
+      (previous?.scope !== current.scope ||
+        previous.focusVersion !== current.focusVersion)
+    ) {
+      const place = current.landmarks.find(
+        (item) => item.id === current.selectedId,
+      );
+      if (place) this.focusSurface(place.latitude, place.longitude);
+    }
+  }
+
+  private readonly pickDiscovery = (x: number, y: number, coarse: boolean) => {
+    const command = this.discoveryCommand;
+    if (!command || this.contextLost || !this.renderer) return false;
+    const id = this.landmarkLayer?.hitTest(
+      this.camera,
+      this.renderer.domElement.getBoundingClientRect(),
+      x,
+      y,
+      coarse ? 18 : 6,
+    );
+    if (!id) return false;
+    this.options.onDiscoverySelect?.(command.scope, id);
+    return true;
+  };
 
   private flightResources(): FlightResources {
     return {
@@ -785,6 +830,7 @@ export class GlobeEngine implements GlobeEngineController {
     this.routeLayer = null;
     this.landmarkLayer?.dispose();
     this.landmarkLayer = null;
+    this.discoveryCommand = null;
     this.scene.clear();
     this.resources.dispose();
     this.renderer = null;

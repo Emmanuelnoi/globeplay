@@ -5,6 +5,8 @@ import {
   RingGeometry,
   Vector3,
   type Material,
+  Box3,
+  PerspectiveCamera,
 } from "three";
 import type { GlobeCapabilityTier } from "./globe-capabilities";
 import { createLandmarkModel } from "./globe-landmark-model";
@@ -23,6 +25,7 @@ type Entry = {
   group: Group;
   startedAt: number | null;
   materials: Material[];
+  locator: Mesh<RingGeometry, MeshBasicMaterial>;
   dispose: () => void;
 };
 
@@ -112,6 +115,7 @@ export class GlobeLandmarkLayer {
         group,
         startedAt,
         materials,
+        locator,
         dispose: () => {
           group.removeFromParent();
           model?.dispose();
@@ -154,6 +158,73 @@ export class GlobeLandmarkLayer {
 
   finishReveal() {
     this.update(Infinity);
+  }
+
+  setSelected(id: string | null) {
+    for (const [key, entry] of this.entries) {
+      entry.locator.scale.setScalar(key === id ? 1.35 : 1);
+      entry.locator.material.color.setHex(key === id ? 0xf5f7ff : 0x4b8dff);
+    }
+  }
+
+  /** Pointer-time projected bounds, with front-surface occlusion and touch tolerance. */
+  hitTest(
+    camera: PerspectiveCamera,
+    rect: { left: number; top: number; width: number; height: number },
+    x: number,
+    y: number,
+    tolerance: number,
+  ): string | null {
+    if (
+      this.disposed ||
+      !this.group.visible ||
+      rect.width <= 0 ||
+      rect.height <= 0
+    )
+      return null;
+    this.group.updateWorldMatrix(true, true);
+    camera.updateMatrixWorld();
+    const cameraPosition = camera.getWorldPosition(new Vector3());
+    let closest: string | null = null;
+    let closestDistance = Infinity;
+    for (const [id, entry] of this.entries) {
+      if (!entry.group.visible) continue;
+      const surface = entry.group.getWorldPosition(new Vector3());
+      if (surface.dot(cameraPosition) <= surface.lengthSq()) continue;
+      const box = new Box3().setFromObject(entry.group);
+      let left = Infinity,
+        right = -Infinity,
+        top = Infinity,
+        bottom = -Infinity;
+      for (const bx of [box.min.x, box.max.x])
+        for (const by of [box.min.y, box.max.y])
+          for (const bz of [box.min.z, box.max.z]) {
+            const point = new Vector3(bx, by, bz).project(camera);
+            if (point.z < -1 || point.z > 1) continue;
+            const px = rect.left + ((point.x + 1) / 2) * rect.width;
+            const py = rect.top + ((1 - point.y) / 2) * rect.height;
+            left = Math.min(left, px);
+            right = Math.max(right, px);
+            top = Math.min(top, py);
+            bottom = Math.max(bottom, py);
+          }
+      if (
+        x < left - tolerance ||
+        x > right + tolerance ||
+        y < top - tolerance ||
+        y > bottom + tolerance
+      )
+        continue;
+      const distance = Math.hypot(
+        x - (left + right) / 2,
+        y - (top + bottom) / 2,
+      );
+      if (distance < closestDistance) {
+        closest = id;
+        closestDistance = distance;
+      }
+    }
+    return closest;
   }
 
   private valid(command: GlobeLandmarkCommand) {

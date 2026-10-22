@@ -6,9 +6,15 @@ import { useAccount } from "./use-account";
 import { AccountPrompt } from "./account-prompt";
 import { ExpeditionStamps } from "./expedition-stamps";
 
-export function Passport({ onOpenAccount }: { onOpenAccount?: () => void }) {
+export function Passport({
+  onOpenAccount,
+  initialSource = "device",
+}: {
+  onOpenAccount?: () => void;
+  initialSource?: "device" | "account";
+}) {
   const account = useAccount();
-  const [source, setSource] = useState<"device" | "account">("device");
+  const [source, setSource] = useState<"device" | "account">(initialSource);
   const verified = account.status === "ready" && account.user && account.client;
   return (
     <section aria-label="Passport sources">

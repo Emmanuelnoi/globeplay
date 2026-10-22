@@ -20,6 +20,11 @@ import { DiscoveryRibbon } from "./discovery-ribbon";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { LocalProgressStatus } from "./local-progress-status";
+const DiscoveryCollection = dynamic(() =>
+  import("../discoveries/discovery-collection").then(
+    (module) => module.DiscoveryCollection,
+  ),
+);
 
 const QuizWorkbench = dynamic(
   () => import("../quiz/quiz-workbench").then((module) => module.QuizWorkbench),
@@ -154,6 +159,7 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
           hidden={collapsed}
         >
           <DiscoveryRibbon />
+          <DiscoveryCollection visible={!collapsed} />
           <CountryComparison />
         </div>
       </section>

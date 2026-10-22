@@ -17,6 +17,8 @@ import wonders from "@/lib/expeditions/content/wonders-of-the-world";
 import { useQuizStore } from "@/stores/quiz-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useLandmarkStore } from "@/stores/landmark-store";
+import { useDiscoverySceneStore } from "@/stores/discovery-scene-store";
+import type { LandmarkSceneCommand } from "@/lib/globe/globe-landmark.types";
 
 const mock = vi.hoisted(() => ({
   options: [] as GlobeEngineOptions[],
@@ -26,6 +28,7 @@ const mock = vi.hoisted(() => ({
   selected: vi.fn(),
   route: vi.fn(),
   landmarks: vi.fn(),
+  scene: vi.fn(),
   flight: vi.fn(),
   endFlight: vi.fn(),
 }));
@@ -45,6 +48,10 @@ vi.mock("@/lib/globe/globe-engine", async () => {
       setComparedCountries() {}
       setRoute = mock.route;
       setLandmarks = mock.landmarks;
+      setLandmarkScene = (command: LandmarkSceneCommand) => {
+        mock.scene(command);
+        mock.landmarks(command.run);
+      };
       startFlight = mock.flight;
       endFlight = mock.endFlight;
       focusCountry = mock.focus;
@@ -55,6 +62,8 @@ beforeEach(() => {
   useFlightStore.getState().clear();
   mock.route.mockReset();
   mock.landmarks.mockReset();
+  mock.scene.mockReset();
+  useDiscoverySceneStore.setState({ lease: null, command: null });
   useLandmarkStore.setState({ lease: null, command: null });
   mock.flight.mockReset();
   mock.endFlight.mockReset();
@@ -76,6 +85,46 @@ beforeEach(() => {
   useComparisonStore.setState({ countryIds: ["FRA", "JPN"] });
 });
 describe("globe retry isolation", () => {
+  it("reconciles one visibility command and accepts only current-owner Explore model selections", async () => {
+    const discovery = {
+      scope: "owner-A",
+      landmarks: [
+        {
+          id: "petra",
+          kind: "petra" as const,
+          latitude: 30.33,
+          longitude: 35.44,
+        },
+      ],
+      selectedId: null,
+      focusVersion: 0,
+    };
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => {
+      mock.options[0].onReady?.();
+      useDiscoverySceneStore.setState({ command: discovery });
+    });
+    expect(mock.scene).toHaveBeenLastCalledWith({ run: null, discovery });
+    const selected = vi.fn();
+    window.addEventListener("globeplay:discovery-selected", selected);
+    try {
+      act(() => mock.options[0].onDiscoverySelect?.("stale-owner", "petra"));
+      expect(selected).not.toHaveBeenCalled();
+      act(() => mock.options[0].onDiscoverySelect?.("owner-A", "petra"));
+      expect(selected).toHaveBeenCalledOnce();
+      act(() => useWorkspaceStore.setState({ activeMode: "quiz" }));
+      expect(mock.scene).toHaveBeenLastCalledWith({
+        run: null,
+        discovery: null,
+      });
+      act(() => mock.options[0].onDiscoverySelect?.("owner-A", "petra"));
+      expect(selected).toHaveBeenCalledOnce();
+      expect(mock.initialize).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener("globeplay:discovery-selected", selected);
+    }
+  });
   it("replays current landmark commands on readiness and clears them on mode change without a second engine", async () => {
     const command = {
       scope: "device:run",

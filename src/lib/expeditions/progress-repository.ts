@@ -45,6 +45,8 @@ export type ExpeditionProgress = {
   activeMilliseconds: number;
   best?: ExpeditionBest;
   stamp?: ExpeditionStamp;
+  /** Completion lineage belongs to this exact content-version envelope. */
+  completedRunId?: string;
 };
 export type ExpeditionProgressSummary = {
   packId: string;
@@ -115,6 +117,7 @@ function hydrate(
       activeMilliseconds: value.activeMilliseconds,
       best: value.best,
       stamp: value.stamp,
+      completedRunId: value.completedRunId,
     },
   };
 }

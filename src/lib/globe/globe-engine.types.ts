@@ -8,7 +8,10 @@ import type {
   GlobeLoadProgress,
   GlobePerformanceSample,
 } from "./globe-geography.types";
-import type { GlobeLandmarkCommand } from "./globe-landmark.types";
+import type {
+  GlobeLandmarkCommand,
+  LandmarkSceneCommand,
+} from "./globe-landmark.types";
 
 export interface GlobeViewSnapshot {
   latitude: number;
@@ -29,6 +32,7 @@ export interface GlobeEngineOptions {
   onCountrySelect?: (countryId: string | null) => void;
   onCountryHover?: (countryId: string | null) => void;
   onAutoRotateChange?: (enabled: boolean) => void;
+  onDiscoverySelect?: (scope: string, id: string) => void;
 }
 
 export type GlobeLifecycleState = "ready" | "context-lost" | "recovering";
@@ -48,6 +52,7 @@ export interface GlobeEngineController {
   setCountryInteractionEnabled(enabled: boolean): void;
   setRoute?(route: GlobeRouteCommand | null): void;
   setLandmarks?(command: GlobeLandmarkCommand | null): void;
+  setLandmarkScene?(command: LandmarkSceneCommand): void;
   skipRouteAnimation?(): void;
   startFlight?(command: GlobeFlightCommand): void;
   endFlight?(reason: FlightEndReason): void;

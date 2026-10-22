@@ -18,7 +18,9 @@ import { GlobeResourceRegistry } from "./globe-resource-registry";
 const cleanup: Array<() => void> = [];
 afterEach(() => cleanup.splice(0).forEach((dispose) => dispose()));
 
-function fixture() {
+function fixture(
+  onBeforeSelect?: (x: number, y: number, coarse: boolean) => boolean,
+) {
   const canvas = document.createElement("canvas");
   vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
     left: 0,
@@ -47,6 +49,7 @@ function fixture() {
     invalidate: vi.fn(),
     onSelect,
     onHover,
+    onBeforeSelect,
   });
   interaction.setGeometry([
     {
@@ -77,6 +80,21 @@ function fixture() {
 }
 
 describe("globe interaction", () => {
+  it("gives visible discoveries first refusal, preserving country taps on empty hits and ignoring drags", () => {
+    const before = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    const { pointer, onSelect } = fixture(before);
+    pointer("pointerdown");
+    pointer("pointerup");
+    expect(before).toHaveBeenCalledWith(200, 200, true);
+    expect(onSelect).not.toHaveBeenCalled();
+    pointer("pointerdown");
+    pointer("pointerup");
+    expect(onSelect).toHaveBeenLastCalledWith("USA");
+    pointer("pointerdown");
+    pointer("pointermove", 230, 200);
+    pointer("pointerup", 230, 200);
+    expect(before).toHaveBeenCalledTimes(2);
+  });
   it("raycasts a tap into canonical country identity and clears an ocean tap", () => {
     const { pointer, onSelect } = fixture();
     pointer("pointerdown");

@@ -1,4 +1,4 @@
-import { Box3, Mesh, Vector3 } from "three";
+import { Box3, Mesh, Vector3, PerspectiveCamera } from "three";
 import { expect, it, vi } from "vitest";
 import { GlobeLandmarkLayer } from "./globe-landmark-layer";
 import { createLandmarkModel } from "./globe-landmark-model";
@@ -17,6 +17,43 @@ const command: GlobeLandmarkCommand = {
     longitude: -120 + i * 40,
   })),
 };
+
+it("only selects front-side, visible models and uses bounded touch tolerance", () => {
+  const layer = new GlobeLandmarkLayer("high", true);
+  const camera = new PerspectiveCamera(42, 4 / 3, 0.1, 100);
+  camera.position.set(6, 0, 0);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const rect = { left: 0, top: 0, width: 800, height: 600 };
+  layer.setLandmarks(
+    {
+      scope: "discovery",
+      landmarks: [
+        { id: "petra", kind: "petra", latitude: 0, longitude: 0 },
+        { id: "taj", kind: "taj", latitude: 0, longitude: 180 },
+      ],
+    },
+    0,
+  );
+  expect(layer.hitTest(camera, rect, 400, 300, 6)).toBe("petra");
+  const front = layer.group.children[0];
+  const box = new Box3().setFromObject(front);
+  let right = 0;
+  for (const x of [box.min.x, box.max.x])
+    for (const y of [box.min.y, box.max.y])
+      for (const z of [box.min.z, box.max.z])
+        right = Math.max(
+          right,
+          (new Vector3(x, y, z).project(camera).x + 1) * 400,
+        );
+  expect(layer.hitTest(camera, rect, right + 12, 300, 6)).toBeNull();
+  expect(layer.hitTest(camera, rect, right + 12, 300, 18)).toBe("petra");
+  front.visible = false;
+  expect(layer.hitTest(camera, rect, 400, 300, 18)).toBeNull();
+  layer.setLandmarks(null, 0);
+  expect(layer.hitTest(camera, rect, 400, 300, 18)).toBeNull();
+  layer.dispose();
+});
 
 it("keeps a disposable static locator if a miniature cannot be built", () => {
   const build = vi
