@@ -291,6 +291,7 @@ export class GlobeEngine implements GlobeEngineController {
   private discoveryCommand: DiscoverySceneCommand | null = null;
   private flightLayer: GlobeFlightLayer | null = null;
   private flightPublishedAt = -Infinity;
+  private flightWasHidden = false;
   private readonly flightCameraPosition = new Vector3();
   private routeTween: {
     points: Vector3[];
@@ -730,6 +731,7 @@ export class GlobeEngine implements GlobeEngineController {
     )
       return;
     this.flightLayer = new GlobeFlightLayer(command, this.flightResources());
+    this.flightWasHidden = this.documentHidden;
     this.routeLayer?.setFlight(command.from, command.to);
     this.publishRouteMetrics();
     this.earthGroup.add(this.flightLayer.group);
@@ -758,7 +760,12 @@ export class GlobeEngine implements GlobeEngineController {
     this.flightLayer = null;
     this.routeLayer?.setFlight(null);
     this.publishRouteMetrics();
-    if (reason !== "cancelled" && this.earthGroup && this.controls) {
+    if (
+      reason !== "cancelled" &&
+      flight.following &&
+      this.earthGroup &&
+      this.controls
+    ) {
       // Clear residual drag momentum before settling at the destination.
       const damping = this.controls.enableDamping;
       this.controls.enableDamping = false;
@@ -1065,6 +1072,11 @@ export class GlobeEngine implements GlobeEngineController {
 
   private readonly handleVisibilityChange = () => {
     this.documentHidden = document.hidden;
+    if (this.documentHidden && this.flightLayer) this.flightWasHidden = true;
+    if (!this.documentHidden && this.flightWasHidden) {
+      this.flightWasHidden = false;
+      this.endFlight("interrupted");
+    }
     if (this.documentHidden && this.routeTween) {
       this.camera.position.copy(this.routeTween.to);
       this.cancelRouteAnimation();

@@ -12,6 +12,7 @@ import { useCountryStore } from "@/stores/country-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { GlobeStage } from "./globe-stage";
 import { useFlightStore } from "@/stores/flight-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { createFlightPilot } from "@/lib/expeditions/flight-pilot";
 import wonders from "@/lib/expeditions/content/wonders-of-the-world";
 import { useQuizStore } from "@/stores/quiz-store";
@@ -59,6 +60,7 @@ vi.mock("@/lib/globe/globe-engine", async () => {
   };
 });
 beforeEach(() => {
+  usePreferencesStore.setState({ expeditionTravel: "animated" });
   useFlightStore.getState().clear();
   mock.route.mockReset();
   mock.landmarks.mockReset();
@@ -317,6 +319,102 @@ describe("globe retry isolation", () => {
       screen.getByRole("group", { name: "Globe exploration" }),
     ).toHaveFocus();
   });
+});
+
+it("scopes skip events, bypasses arrival on instant preference and clears natural cues on mode exit", async () => {
+  render(<GlobeStage onAccountOpen={vi.fn()} />);
+  await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+  const command = {
+    ...createFlightPilot(wonders, 0)!,
+    journey: { scope: "run", ordinal: 2, total: 7 },
+  };
+  act(() => {
+    mock.options[0].onReady?.();
+    useWorkspaceStore.setState({ activeMode: "expeditions" });
+    useFlightStore.getState().start(command);
+  });
+  mock.endFlight.mockClear();
+  act(() =>
+    window.dispatchEvent(
+      new CustomEvent("globeplay:skip-flight", {
+        detail: { id: "old-flight" },
+      }),
+    ),
+  );
+  expect(mock.endFlight).not.toHaveBeenCalled();
+  act(() =>
+    window.dispatchEvent(
+      new CustomEvent("globeplay:skip-flight", { detail: { id: command.id } }),
+    ),
+  );
+  expect(mock.endFlight).toHaveBeenCalledWith("skipped");
+  expect(useFlightStore.getState().command).toBeNull();
+  const calls = mock.endFlight.mock.calls.length;
+  act(() =>
+    window.dispatchEvent(
+      new CustomEvent("globeplay:skip-flight", { detail: { id: command.id } }),
+    ),
+  );
+  expect(mock.endFlight).toHaveBeenCalledTimes(calls);
+  act(() => {
+    useFlightStore.getState().start(command);
+    usePreferencesStore.setState({ expeditionTravel: "instant" });
+  });
+  expect(mock.endFlight).toHaveBeenCalledWith("instant");
+  expect(useFlightStore.getState().command).toBeNull();
+  expect(useFlightStore.getState().arrival).toBeNull();
+  act(() => {
+    usePreferencesStore.setState({ expeditionTravel: "animated" });
+    useFlightStore.getState().start(command);
+  });
+  act(() =>
+    mock.options[0].onFlightEnd?.({
+      id: command.id,
+      reason: "arrived",
+    } as Parameters<NonNullable<GlobeEngineOptions["onFlightEnd"]>>[0]),
+  );
+  expect(useFlightStore.getState().arrival?.id).toBe(command.id);
+  act(() => mock.options[0].onLifecycleChange?.("context-lost"));
+  expect(useFlightStore.getState().arrival).toBeNull();
+  act(() => {
+    mock.options[0].onLifecycleChange?.("ready");
+    useFlightStore.getState().start(command);
+  });
+  act(() =>
+    mock.options[0].onFlightEnd?.({
+      id: command.id,
+      reason: "arrived",
+    } as Parameters<NonNullable<GlobeEngineOptions["onFlightEnd"]>>[0]),
+  );
+  expect(useFlightStore.getState().arrival?.id).toBe(command.id);
+  act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+  expect(useFlightStore.getState().arrival).toBeNull();
+});
+
+it("a reduced-motion change ends an active flight immediately without arrival", async () => {
+  const motion = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => motion),
+  );
+  try {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => {
+      mock.options[0].onReady?.();
+      useWorkspaceStore.setState({ activeMode: "expeditions" });
+      useFlightStore.getState().start(createFlightPilot(wonders, 0)!);
+    });
+    act(() => {
+      motion.matches = true;
+      motion.dispatchEvent(new Event("change"));
+    });
+    expect(mock.endFlight).toHaveBeenCalledWith("reduced-motion");
+    expect(useFlightStore.getState().command).toBeNull();
+    expect(useFlightStore.getState().arrival).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("zooms quiz review to the closest view and refocuses repeat clicks on the same country", async () => {

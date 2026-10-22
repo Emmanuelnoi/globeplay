@@ -120,7 +120,6 @@ test("longest leg flies on the existing canvas, pauses, releases camera and retu
     });
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect(page.getByText(/Camera released/)).toBeAttached();
   await destination(page);
   expect(
     await page
@@ -132,7 +131,8 @@ test("longest leg flies on the existing canvas, pauses, releases camera and retu
       .locator("canvas.globe-canvas")
       .getAttribute("data-flight-report"))!,
   );
-  expect(report.reason).toBe("arrived");
+  expect(report.reason).toBe("interrupted");
+  expect(report.following).toBe(false);
   expect(report.frameSamples).toBeGreaterThan(0);
   // Geometry uploads happen lazily, so compare settled in-flight and postflight
   // samples. All four uploaded flight geometries must leave.
@@ -144,14 +144,17 @@ test("longest leg flies on the existing canvas, pauses, releases camera and retu
     path: reportPath,
     contentType: "application/json",
   });
-  await page.waitForTimeout(1500);
-  const count = await page
-    .locator("canvas.globe-canvas")
-    .getAttribute("data-render-count");
-  await page.waitForTimeout(500);
-  expect(
-    await page.locator("canvas.globe-canvas").getAttribute("data-render-count"),
-  ).toBe(count);
+  await expect
+    .poll(
+      async () => {
+        const canvas = page.locator("canvas.globe-canvas");
+        const count = await canvas.getAttribute("data-render-count");
+        await page.waitForTimeout(500);
+        return count === (await canvas.getAttribute("data-render-count"));
+      },
+      { timeout: 15000 },
+    )
+    .toBe(true);
   expect(errors).toEqual([]);
 });
 

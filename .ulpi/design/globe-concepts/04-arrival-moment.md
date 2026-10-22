@@ -2,6 +2,8 @@
 
 Bind to [DESIGN.md](../DESIGN.md) and [shared rules](README.md). Depends on the existing flight lifecycle and concepts 1–3.
 
+Implementation: `feat/expedition-arrival-moment`, stacked on `feat/expedition-route-trails`. See [the implementation and validation handoff](../../../docs/arrival-moment/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
+
 > Every screen must read as the same product if placed side by side.
 
 Design read: travel resolves clearly into the next learning task, with a quiet arrival cue rather than an additional cinematic scene.

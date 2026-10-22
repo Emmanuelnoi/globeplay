@@ -29,6 +29,7 @@ import { useComparisonStore } from "@/stores/comparison-store";
 import { selectQuizCountry, useQuizStore } from "@/stores/quiz-store";
 import { answerCountry } from "@/lib/quiz/answer-country";
 import { useFlightStore } from "@/stores/flight-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useLandmarkStore } from "@/stores/landmark-store";
 import { useDiscoverySceneStore } from "@/stores/discovery-scene-store";
@@ -80,6 +81,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const focusVersion = useCountryStore((state) => state.focusVersion);
   const activeMode = useWorkspaceStore((state) => state.activeMode);
   const flight = useFlightStore((state) => state.command);
+  const instantTravel = usePreferencesStore(
+    (state) => state.expeditionTravel === "instant",
+  );
   const expeditionRoute = useExpeditionRouteStore((state) => state.route);
   const landmarks = useLandmarkStore((state) => state.command);
   const discoveries = useDiscoverySceneStore((state) => state.command);
@@ -362,34 +366,48 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   }, [activeMode, status, landmarks, discoveries]);
   useEffect(() => {
     const engine = engineRef.current;
-    if (!flight) {
-      engine?.endFlight?.("cancelled");
+    if (instantTravel || activeMode !== "expeditions") {
+      engine?.endFlight?.(instantTravel ? "instant" : "cancelled");
+      useFlightStore.getState().clear();
       return;
     }
-    if (activeMode !== "expeditions") {
-      engine?.endFlight?.("cancelled");
+    if (status !== "ready" && status !== "degraded") {
+      engine?.endFlight?.(
+        status === "recovering" ? "context-lost" : "unavailable",
+      );
       useFlightStore.getState().clear();
+      return;
+    }
+    if (!flight) {
+      engine?.endFlight?.("cancelled");
       return;
     }
     if ((status === "ready" || status === "degraded") && engine?.startFlight) {
       // The presentation acknowledges this flight without publishing its future stop.
       if (expeditionRoute?.flightId === flight.id) engine.startFlight(flight);
-    } else if (
-      status === "unavailable" ||
-      status === "error" ||
-      status === "loading"
-    ) {
-      useFlightStore.getState().clear();
     }
-  }, [flight, activeMode, status, expeditionRoute]);
+  }, [flight, activeMode, status, expeditionRoute, instantTravel]);
   useEffect(() => {
-    const skip = () => {
-      engineRef.current?.endFlight?.("skipped");
+    const skip = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      const state = useFlightStore.getState();
+      if (!id || (state.command?.id !== id && state.arrival?.id !== id)) return;
+      if (state.command?.id === id) engineRef.current?.endFlight?.("skipped");
       // Also releases a pending presentation if no renderer can accept it.
-      useFlightStore.getState().clear();
+      useFlightStore.getState().cancel(id);
     };
     window.addEventListener("globeplay:skip-flight", skip);
     return () => window.removeEventListener("globeplay:skip-flight", skip);
+  }, []);
+  useEffect(() => {
+    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const change = () => {
+      if (!motion?.matches) return;
+      engineRef.current?.endFlight?.("reduced-motion");
+      useFlightStore.getState().clear();
+    };
+    motion?.addEventListener("change", change);
+    return () => motion?.removeEventListener("change", change);
   }, []);
   useEffect(() => {
     const skip = () => engineRef.current?.skipRouteAnimation?.();

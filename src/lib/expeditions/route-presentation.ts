@@ -15,6 +15,20 @@ export interface RoutePresentation {
   description: string;
 }
 
+export function expeditionRouteScope(
+  pack: Expedition,
+  owner: string,
+  runId: string,
+) {
+  return JSON.stringify([
+    owner,
+    pack.id,
+    pack.contentVersion,
+    pack.scoringVersion,
+    runId,
+  ]);
+}
+
 /** Project the validated prefix once; neither scene nor text receives future geography. */
 export function journeyRoutePresentation(
   pack: Expedition,
@@ -38,13 +52,7 @@ export function journeyRoutePresentation(
         ? -1
         : count;
   const scene: GlobeRouteCommand = {
-    scope: JSON.stringify([
-      owner,
-      pack.id,
-      pack.contentVersion,
-      pack.scoringVersion,
-      runId,
-    ]),
+    scope: expeditionRouteScope(pack, owner, runId),
     stops: revealed.map((stop) => ({
       id: stop.id,
       latitude: stop.camera.latitude,

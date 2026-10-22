@@ -4,7 +4,7 @@ import {
   flightStopLabel,
   isFlightPilotLeg,
 } from "@/lib/expeditions/flight-pilot";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
 import type { Journey } from "@/lib/expeditions/journey";
@@ -44,6 +44,7 @@ export function ExpeditionRunner({
       : "",
   );
   const heading = useRef<HTMLHeadingElement>(null);
+  const progressId = useId();
   const feedback = useRef<HTMLHeadingElement>(null);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
   const selectAnswer = (value: string | string[]) => {
@@ -84,7 +85,7 @@ export function ExpeditionRunner({
     <div className="expedition-runner">
       <div className="expedition-runner-chrome">
         <div className="expedition-stop-bar">
-          <p>
+          <p id={progressId}>
             Stop {index + 1} of {pack.stops.length} · {pack.title}
           </p>
           <Button variant="ghost" disabled={busy} onClick={onExit}>
@@ -182,7 +183,7 @@ export function ExpeditionRunner({
                 onSubmit(answer);
               }}
             >
-              <h4 ref={heading} tabIndex={-1}>
+              <h4 ref={heading} tabIndex={-1} aria-describedby={progressId}>
                 {stop.task.prompt}
               </h4>
               <TaskControls
