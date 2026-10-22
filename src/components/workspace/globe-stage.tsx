@@ -30,6 +30,7 @@ import { selectQuizCountry, useQuizStore } from "@/stores/quiz-store";
 import { answerCountry } from "@/lib/quiz/answer-country";
 import { useFlightStore } from "@/stores/flight-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
+import { useLandmarkStore } from "@/stores/landmark-store";
 import {
   GlobeStatusPanel,
   loadStageLabels,
@@ -79,6 +80,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const activeMode = useWorkspaceStore((state) => state.activeMode);
   const flight = useFlightStore((state) => state.command);
   const expeditionRoute = useExpeditionRouteStore((state) => state.route);
+  const landmarks = useLandmarkStore((state) => state.command);
   const expeditionCandidate = useExpeditionRouteStore(
     (state) => state.candidateCountryId,
   );
@@ -334,6 +336,12 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         activeMode === "expeditions" ? expeditionRoute : null,
       );
   }, [activeMode, status, expeditionRoute]);
+  useEffect(() => {
+    // Clear even during context recovery, before any scene can be redrawn.
+    engineRef.current?.setLandmarks?.(
+      activeMode === "expeditions" ? landmarks : null,
+    );
+  }, [activeMode, status, landmarks]);
   useEffect(() => {
     const engine = engineRef.current;
     if (!flight) {

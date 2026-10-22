@@ -44,6 +44,8 @@ import { createFlightPilot } from "@/lib/expeditions/flight-pilot";
 import type { GlobeFlightCommand } from "@/lib/globe/globe-flight.types";
 import { ExpeditionRunner } from "./expedition-runner";
 import { ExpeditionResults } from "./expedition-results";
+import { ExpeditionLandmarks } from "./expedition-landmarks";
+import { journeyLandmarks } from "@/lib/expeditions/landmarks";
 
 const DailyWorkbench = dynamic(
   () =>
@@ -205,6 +207,13 @@ function ExpeditionSession({
     record?.journey.phase === "feedback"
       ? record.journey.checkpoint.attempts.length - 1
       : (record?.journey.checkpoint.attempts.length ?? 0);
+  const journey = dirty ?? record?.journey;
+  const revealedCount =
+    pack?.id === "wonders-of-the-world"
+      ? journey && !identityChanged && view === "runner"
+        ? journeyLandmarks(pack, journey, owner).length
+        : 0
+      : undefined;
   const updateProgress = useCallback(async () => {
     const summaries = await listExpeditionProgress(owner);
     if (active.current) {
@@ -277,10 +286,11 @@ function ExpeditionSession({
               view === "preview"
                 ? -1
                 : Math.min(routeIndex, selected.stops.length - 1),
+            revealedCount,
           }
         : null,
     );
-  }, [pack, view, routeIndex]);
+  }, [pack, view, routeIndex, revealedCount]);
   useEffect(() => {
     useExpeditionRouteStore
       .getState()
@@ -339,6 +349,8 @@ function ExpeditionSession({
         useExpeditionRouteStore.getState().setProgressState(false, false);
       }
       const request = ++previewRequest.current;
+      // Drop the active scene before an asynchronous pack/checkpoint reload.
+      setView("preview");
       setBusy(true);
       setError("");
       setDirty(null);
@@ -465,7 +477,6 @@ function ExpeditionSession({
   };
   const chosen = (id: string | null) =>
     useExpeditionRouteStore.getState().setCandidate(id);
-  const journey = dirty ?? record?.journey;
   const locked = Boolean(
     pack?.prerequisiteIds.some(
       (id) => !progress.some((item) => item.packId === id && item.completed),
@@ -481,6 +492,14 @@ function ExpeditionSession({
       data-expedition-phase={view === "runner" ? journey?.phase : view}
       data-expedition-save={busy ? "saving" : dirty ? "error" : "saved"}
     >
+      {pack && journey && record && view === "runner" && !identityChanged ? (
+        <ExpeditionLandmarks
+          pack={pack}
+          journey={journey}
+          owner={owner}
+          runId={record.runId}
+        />
+      ) : null}
       <div className="expedition-workbench-header learning-dock-header">
         <div className="workbench-title-row">
           <Icon icon={Route} size={22} />

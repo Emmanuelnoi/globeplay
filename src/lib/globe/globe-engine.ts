@@ -59,6 +59,8 @@ import { GlobeRenderScheduler } from "./globe-render-scheduler";
 import { GlobeInitializationProgress } from "./globe-initialization-progress";
 import { globeView } from "./globe-view";
 import { GlobeRouteLayer, routeArc, routePosition } from "./globe-route-layer";
+import { GlobeLandmarkLayer } from "./globe-landmark-layer";
+import type { GlobeLandmarkCommand } from "./globe-landmark.types";
 
 export { WebGLUnavailableError } from "./globe-engine.types";
 
@@ -275,6 +277,7 @@ export class GlobeEngine implements GlobeEngineController {
   private qualityTier = "unknown";
   private countryInteraction: GlobeCountryInteraction | null = null;
   private routeLayer: GlobeRouteLayer | null = null;
+  private landmarkLayer: GlobeLandmarkLayer | null = null;
   private flightLayer: GlobeFlightLayer | null = null;
   private flightPublishedAt = -Infinity;
   private readonly flightCameraPosition = new Vector3();
@@ -570,7 +573,12 @@ export class GlobeEngine implements GlobeEngineController {
       this.earthGroup.add(this.routeLayer.group);
     }
     this.routeLayer.setRoute(command);
-    const stop = command?.stops[command.activeIndex];
+    const stop =
+      command &&
+      (command.revealedCount === undefined ||
+        command.activeIndex < command.revealedCount)
+        ? command.stops[command.activeIndex]
+        : undefined;
     if (!stop || !this.routeLayer.group.children.length) {
       this.requestRender();
       return;
@@ -596,6 +604,27 @@ export class GlobeEngine implements GlobeEngineController {
     this.controls.target.set(0, 0, 0);
     this.requestRender();
     this.publishView();
+  }
+
+  setLandmarks(command: GlobeLandmarkCommand | null) {
+    if (!this.earthGroup || !this.capabilities || this.disposed) return;
+    if (!this.landmarkLayer && command?.landmarks.length) {
+      this.landmarkLayer = new GlobeLandmarkLayer(
+        this.capabilities.tier,
+        this.options.reducedMotion,
+      );
+      this.earthGroup.add(this.landmarkLayer.group);
+    }
+    this.landmarkLayer?.setLandmarks(
+      command,
+      performance.now(),
+      this.documentHidden || this.contextLost,
+    );
+    if (this.renderer)
+      this.renderer.domElement.dataset.landmarkCount = String(
+        this.landmarkLayer?.group.children.length ?? 0,
+      );
+    this.requestRender();
   }
 
   private flightResources(): FlightResources {
@@ -754,6 +783,8 @@ export class GlobeEngine implements GlobeEngineController {
     this.routeTween = null;
     this.routeLayer?.dispose();
     this.routeLayer = null;
+    this.landmarkLayer?.dispose();
+    this.landmarkLayer = null;
     this.scene.clear();
     this.resources.dispose();
     this.renderer = null;
@@ -768,6 +799,8 @@ export class GlobeEngine implements GlobeEngineController {
   private readonly renderFrame = (time: number) => {
     if (this.disposed || !this.renderer || !this.controls) return false;
     const frameStartedAt = performance.now();
+    if (this.landmarkLayer?.revealing) this.needsRender = true;
+    const revealing = this.landmarkLayer?.update(time) ?? false;
     const flight = this.flightLayer;
     let flightProgress = 0;
     if (flight) {
@@ -847,6 +880,7 @@ export class GlobeEngine implements GlobeEngineController {
       cameraChanged ||
       this.controls.autoRotate ||
       this.routeTween !== null ||
+      revealing ||
       this.flightLayer !== null;
     this.publishPerformanceSample(time, continueRendering ? "active" : "idle");
     return continueRendering;
@@ -922,6 +956,7 @@ export class GlobeEngine implements GlobeEngineController {
     event.preventDefault();
     if (this.disposed) return;
     this.contextLost = true;
+    this.landmarkLayer?.finishReveal();
     this.endFlight("context-lost");
     this.countryInteraction?.setEnabled(false);
     this.updateSchedulerSuspension();
@@ -946,6 +981,7 @@ export class GlobeEngine implements GlobeEngineController {
 
   private readonly handleVisibilityChange = () => {
     this.documentHidden = document.hidden;
+    if (this.documentHidden) this.landmarkLayer?.finishReveal();
     this.updateSchedulerSuspension();
     if (!this.documentHidden) this.requestRender();
   };

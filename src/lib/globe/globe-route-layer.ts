@@ -60,6 +60,10 @@ export class GlobeRouteLayer {
       !Number.isInteger(command.activeIndex) ||
       command.activeIndex < -1 ||
       command.activeIndex >= command.stops.length ||
+      (command.revealedCount !== undefined &&
+        (!Number.isInteger(command.revealedCount) ||
+          command.revealedCount < 0 ||
+          command.revealedCount > command.stops.length)) ||
       command.stops.some(
         (stop) =>
           !Number.isFinite(stop.latitude) ||
@@ -71,54 +75,56 @@ export class GlobeRouteLayer {
       return;
     const markerGeometry = new SphereGeometry(0.035, 8, 6);
     this.geometries.push(markerGeometry);
-    command.stops.forEach((stop, index) => {
-      const markerMaterial = new MeshBasicMaterial({
-        color:
-          index === command.activeIndex
-            ? 0xf5f7ff
-            : index < command.activeIndex
-              ? 0x4b8dff
-              : 0x7f8da8,
+    command.stops
+      .slice(0, command.revealedCount ?? command.stops.length)
+      .forEach((stop, index) => {
+        const markerMaterial = new MeshBasicMaterial({
+          color:
+            index === command.activeIndex
+              ? 0xf5f7ff
+              : index < command.activeIndex
+                ? 0x4b8dff
+                : 0x7f8da8,
+        });
+        this.materials.push(markerMaterial);
+        const marker = new Mesh(markerGeometry, markerMaterial);
+        marker.position.copy(routePosition(stop.latitude, stop.longitude));
+        if (index === command.activeIndex) marker.scale.setScalar(1.6);
+        this.group.add(marker);
+        if (!index) return;
+        const previous = command.stops[index - 1];
+        const points = routeArc(
+          routePosition(previous.latitude, previous.longitude),
+          marker.position,
+        );
+        const geometry = new BufferGeometry();
+        geometry.setAttribute(
+          "position",
+          new Float32BufferAttribute(
+            points.flatMap((point) => point.toArray()),
+            3,
+          ),
+        );
+        this.geometries.push(geometry);
+        const material =
+          index > command.activeIndex
+            ? new LineDashedMaterial({
+                color: 0x7f8da8,
+                dashSize: 0.045,
+                gapSize: 0.035,
+                transparent: true,
+                opacity: 0.6,
+              })
+            : new LineBasicMaterial({
+                color: index === command.activeIndex ? 0xf5f7ff : 0x4b8dff,
+                transparent: true,
+                opacity: 0.9,
+              });
+        this.materials.push(material);
+        const line = new Line(geometry, material);
+        line.computeLineDistances();
+        this.group.add(line);
       });
-      this.materials.push(markerMaterial);
-      const marker = new Mesh(markerGeometry, markerMaterial);
-      marker.position.copy(routePosition(stop.latitude, stop.longitude));
-      if (index === command.activeIndex) marker.scale.setScalar(1.6);
-      this.group.add(marker);
-      if (!index) return;
-      const previous = command.stops[index - 1];
-      const points = routeArc(
-        routePosition(previous.latitude, previous.longitude),
-        marker.position,
-      );
-      const geometry = new BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new Float32BufferAttribute(
-          points.flatMap((point) => point.toArray()),
-          3,
-        ),
-      );
-      this.geometries.push(geometry);
-      const material =
-        index > command.activeIndex
-          ? new LineDashedMaterial({
-              color: 0x7f8da8,
-              dashSize: 0.045,
-              gapSize: 0.035,
-              transparent: true,
-              opacity: 0.6,
-            })
-          : new LineBasicMaterial({
-              color: index === command.activeIndex ? 0xf5f7ff : 0x4b8dff,
-              transparent: true,
-              opacity: 0.9,
-            });
-      this.materials.push(material);
-      const line = new Line(geometry, material);
-      line.computeLineDistances();
-      this.group.add(line);
-    });
   }
   clear() {
     this.group.clear();

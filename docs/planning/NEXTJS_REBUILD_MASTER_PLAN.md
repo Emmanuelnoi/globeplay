@@ -1,6 +1,7 @@
 # GlobePlay Next.js + React Rebuild Master Plan
 
-Status: discovery complete; implementation not started  
+Status: historical rebuild plan; implementation has progressed through Sprint 9. Current feature work is tracked in the [globe concepts handoff](../../.ulpi/design/globe-concepts/README.md), with outstanding release checks in [Sprint 9 acceptance](../testing/SPRINT9_RELEASE_ACCEPTANCE.md).
+
 Audience: product, design, frontend, platform, QA, security  
 Delivery model: product-led strangler rebuild with selective parity and explicit quality gates  
 Design source: [`.ulpi/design/DESIGN.md`](../../.ulpi/design/DESIGN.md), [`.ulpi/design/nextjs-rebuild.md`](../../.ulpi/design/nextjs-rebuild.md), and [`.ulpi/design/world-expeditions.md`](../../.ulpi/design/world-expeditions.md)
