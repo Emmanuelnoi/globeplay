@@ -2,6 +2,8 @@
 
 Updated: 2026-10-21. Branch: `feat/expedition-arrival-moment`. Stacked on `feat/expedition-route-trails` (PR #33).
 
+Review: [draft PR #34](https://github.com/Emmanuelnoi/globeplay/pull/34). Independent review is pending.
+
 ## Behavior
 
 The existing four-second flight's arriving phase says “Preparing next question.” Natural completion opens the saved question immediately and shows “Ready for the next stop” with an inline locator for one 180ms scale/opacity confirmation in the existing dock. The cue never blocks answering and never takes focus. It adds no geographic coordinates, model, camera flourish, modal or network dependency. Revealed landmarks and completed route geometry retain their existing authority.
