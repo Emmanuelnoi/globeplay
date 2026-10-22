@@ -23,3 +23,13 @@ export interface GlobeLandmarkCommand {
   /** Only a newly evaluated stop has a timestamp; hydration is static. */
   reveal?: { id: string; at: number };
 }
+
+export interface DiscoverySceneCommand extends GlobeLandmarkCommand {
+  selectedId: string | null;
+  focusVersion: number;
+}
+
+export interface LandmarkSceneCommand {
+  run: GlobeLandmarkCommand | null;
+  discovery: DiscoverySceneCommand | null;
+}

@@ -1,5 +1,7 @@
 # 2. A growing discovery globe
 
+Status: implemented and locally validated; independent review pending. See [implementation notes](../../../docs/discovery-globe/IMPLEMENTATION.md).
+
 Bind to [DESIGN.md](../DESIGN.md) and all [shared rules](README.md). Depends on concept 1.
 
 > Every screen must read as the same product if placed side by side.

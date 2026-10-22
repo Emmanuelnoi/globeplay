@@ -28,6 +28,12 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   const setActiveMode = useWorkspaceStore((state) => state.setActiveMode);
   const setAnnouncement = useWorkspaceStore((state) => state.setAnnouncement);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountView, setAccountView] = useState<"account" | "passport">(
+    "account",
+  );
+  const [passportSource, setPassportSource] = useState<"device" | "account">(
+    "device",
+  );
   const accountReturnFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
     let protectedUrl = window.location.href;
@@ -91,6 +97,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
           ? document.activeElement
           : null;
       setAccountOpen(true);
+      setAccountView("account");
       captureProductEvent({ name: "account_prompt_opened", source });
     },
     [setAnnouncement],
@@ -122,11 +129,30 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   useEffect(() => {
     const openQuiz = () => handleModeChange("quiz");
     const openExplore = () => handleModeChange("explore");
+    const openExpeditions = () => handleModeChange("expeditions");
+    const openPassport = (event: Event) => {
+      if (useExpeditionRouteStore.getState().unsaved) return;
+      accountReturnFocus.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setPassportSource(
+        (event as CustomEvent<{ source: string }>).detail?.source === "account"
+          ? "account"
+          : "device",
+      );
+      setAccountView("passport");
+      setAccountOpen(true);
+    };
     window.addEventListener("globeplay:open-quiz", openQuiz);
     window.addEventListener("globeplay:open-explore", openExplore);
+    window.addEventListener("globeplay:open-expeditions", openExpeditions);
+    window.addEventListener("globeplay:open-passport", openPassport);
     return () => {
       window.removeEventListener("globeplay:open-quiz", openQuiz);
       window.removeEventListener("globeplay:open-explore", openExplore);
+      window.removeEventListener("globeplay:open-expeditions", openExpeditions);
+      window.removeEventListener("globeplay:open-passport", openPassport);
     };
   }, [handleModeChange]);
 
@@ -156,6 +182,9 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
         open={accountOpen}
         onOpenChange={setAccountOpen}
         returnFocusRef={accountReturnFocus}
+        view={accountView}
+        onViewChange={setAccountView}
+        passportSource={passportSource}
       />
     </div>
   );

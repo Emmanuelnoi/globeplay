@@ -31,6 +31,7 @@ import { answerCountry } from "@/lib/quiz/answer-country";
 import { useFlightStore } from "@/stores/flight-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useLandmarkStore } from "@/stores/landmark-store";
+import { useDiscoverySceneStore } from "@/stores/discovery-scene-store";
 import {
   GlobeStatusPanel,
   loadStageLabels,
@@ -81,6 +82,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const flight = useFlightStore((state) => state.command);
   const expeditionRoute = useExpeditionRouteStore((state) => state.route);
   const landmarks = useLandmarkStore((state) => state.command);
+  const discoveries = useDiscoverySceneStore((state) => state.command);
   const expeditionCandidate = useExpeditionRouteStore(
     (state) => state.candidateCountryId,
   );
@@ -203,6 +205,18 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
                 }),
               );
             }
+          },
+          onDiscoverySelect: (scope, id) => {
+            if (
+              active &&
+              useWorkspaceStore.getState().activeMode === "explore" &&
+              useDiscoverySceneStore.getState().command?.scope === scope
+            )
+              window.dispatchEvent(
+                new CustomEvent("globeplay:discovery-selected", {
+                  detail: { scope, id },
+                }),
+              );
           },
           onCountryHover: (id) => {
             if (active) setHoveredId(id);
@@ -338,10 +352,15 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   }, [activeMode, status, expeditionRoute]);
   useEffect(() => {
     // Clear even during context recovery, before any scene can be redrawn.
-    engineRef.current?.setLandmarks?.(
-      activeMode === "expeditions" ? landmarks : null,
-    );
-  }, [activeMode, status, landmarks]);
+    const engine = engineRef.current;
+    const run = activeMode === "expeditions" ? landmarks : null;
+    if (engine?.setLandmarkScene)
+      engine.setLandmarkScene({
+        run,
+        discovery: activeMode === "explore" ? discoveries : null,
+      });
+    else engine?.setLandmarks?.(run);
+  }, [activeMode, status, landmarks, discoveries]);
   useEffect(() => {
     const engine = engineRef.current;
     if (!flight) {

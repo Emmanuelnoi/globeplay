@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useRef, useState, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 
 import {
   Dialog,
@@ -30,24 +30,29 @@ interface AccountDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   returnFocusRef?: RefObject<HTMLElement | null>;
+  view: "account" | "passport";
+  onViewChange: (view: "account" | "passport") => void;
+  passportSource?: "device" | "account";
 }
 
 export function AccountDialog({
   open,
   onOpenChange,
   returnFocusRef,
+  view,
+  onViewChange,
+  passportSource,
 }: AccountDialogProps) {
-  const [view, setView] = useState<"account" | "passport">("account");
   const titleRef = useRef<HTMLHeadingElement>(null);
   function changeView(value: "account" | "passport") {
-    setView(value);
+    onViewChange(value);
     requestAnimationFrame(() => titleRef.current?.focus());
   }
   return (
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value) setView("account");
+        if (!value) onViewChange("account");
         onOpenChange(value);
       }}
     >
@@ -77,7 +82,10 @@ export function AccountDialog({
           view === "account" ? (
             <AccountPanel />
           ) : (
-            <Passport onOpenAccount={() => changeView("account")} />
+            <Passport
+              initialSource={passportSource}
+              onOpenAccount={() => changeView("account")}
+            />
           )
         ) : null}
         <div className="account-dialog-footer">

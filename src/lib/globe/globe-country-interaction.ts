@@ -42,6 +42,7 @@ interface Options {
   invalidate: () => void;
   onSelect?: (id: string | null) => void;
   onHover?: (id: string | null) => void;
+  onBeforeSelect?: (x: number, y: number, coarse: boolean) => boolean;
 }
 
 /** Earth raycast → local longitude/latitude → indexed polygons. No React or per-country meshes. */
@@ -323,6 +324,14 @@ export class GlobeCountryInteraction {
       !start ||
       this.dragged ||
       Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6
+    )
+      return;
+    if (
+      this.options.onBeforeSelect?.(
+        event.clientX,
+        event.clientY,
+        event.pointerType === "touch" || event.pointerType === "pen",
+      )
     )
       return;
     this.options.onSelect?.(this.pick(event.clientX, event.clientY));
