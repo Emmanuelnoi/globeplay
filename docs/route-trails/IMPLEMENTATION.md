@@ -2,6 +2,8 @@
 
 Updated: 2026-10-21. Branch: `feat/expedition-route-trails`. Stacked on `feat/discovery-globe` (PR #32).
 
+Review: [draft PR #33](https://github.com/Emmanuelnoi/globeplay/pull/33). Independent review is pending.
+
 ## Behavior and authority
 
 All five bundled expeditions now project one validated current-run prefix into the scene and textual itinerary. First-question geography is empty. Each evaluated answer, including an incorrect one, adds its place; a leg appears only after both endpoints have been evaluated. Answering the next question retains completed geometry without an exact unanswered marker. Results retain the complete path, and replay clears it.

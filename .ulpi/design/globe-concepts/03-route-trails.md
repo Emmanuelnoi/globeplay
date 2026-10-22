@@ -2,7 +2,7 @@
 
 Bind to [DESIGN.md](../DESIGN.md) and [shared rules](README.md). Builds on concepts 1–2.
 
-Implementation: `feat/expedition-route-trails`, stacked on `feat/discovery-globe`. See [the implementation and validation handoff](../../../docs/route-trails/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
+Implementation: [draft PR #33](https://github.com/Emmanuelnoi/globeplay/pull/33) on `feat/expedition-route-trails`, stacked on `feat/discovery-globe`. See [the implementation and validation handoff](../../../docs/route-trails/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
 
 > Every screen must read as the same product if placed side by side.
 
