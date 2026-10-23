@@ -189,10 +189,6 @@ export function ExpeditionRunner({
               <h4 ref={heading} tabIndex={-1} aria-describedby={progressId}>
                 {stop.task.prompt}
               </h4>
-              <p className="geography-layer-note">
-                Geography layers are hidden during challenges. Explore layers
-                after answering.
-              </p>
               <TaskControls
                 task={stop.task}
                 answer={answer}
@@ -200,6 +196,10 @@ export function ExpeditionRunner({
                 disabled={busy}
                 showPrompt={stop.task.accessiblePrompt !== stop.task.prompt}
               />
+              <p className="geography-layer-note">
+                Geography layers are hidden during challenges. Explore layers
+                after answering.
+              </p>
               <div className="expedition-answer-actions">
                 <div className="expedition-hints">
                   {stop.task.hints.map((hint, hintIndex) => (

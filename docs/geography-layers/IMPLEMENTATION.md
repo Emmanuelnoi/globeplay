@@ -37,4 +37,10 @@ Screenshots: [desktop layers](desktop-all-layers.png), [mobile layers](mobile-al
 
 ## Review and next step
 
+### Resume validation — 22 October 2026
+
+PR #35's first CI run passed quality checks but failed two browser scenarios: the failed mountain-asset test on both Chromium projects and the expedition country-search viewport check on mobile. The asset test now keeps the outage active through automatic chunk-loader retries and restores it immediately before the explicit Retry action. The assessment-suppression notice now follows the task controls so the mobile country search remains in view.
+
+Validation after these fixes: 793 tests passed across 119 files in the current workspace; ESLint, changed-file Prettier checks and standalone TypeScript passed. Both previously failing browser scenarios passed on desktop and mobile Chromium (four tests). A clean default Turbopack production build passed all 25 pages and generated the offline worker (343 build files and four map assets). Existing generated output had filesystem errors and was preserved under `/private/tmp/globeplay-next-backup-20261022` before rebuilding.
+
 Independent review, physical-phone performance, real Safari and manual assistive-technology validation remain pending. Mobile Chromium uses emulation. The next concept is [Build your journey](../../.ulpi/design/globe-concepts/06-build-your-journey.md). Keep stacked PR bases while predecessors remain open; none was merged to proceed.

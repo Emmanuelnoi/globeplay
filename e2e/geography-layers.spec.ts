@@ -306,14 +306,17 @@ test.describe("independent asset failure", () => {
   test("one failed bundled layer retries while other layers stay usable", async ({
     page,
   }) => {
-    let failed = false;
+    let blockMountains = true;
+    let failedRequests = 0;
     await page.route("**/_next/static/chunks/*.js", async (route) => {
       const response = await route.fetch();
       if (
-        !failed &&
+        blockMountains &&
         (await response.text()).includes("Short schematic polylines")
       ) {
-        failed = true;
+        // Keep the outage active through automatic chunk-loader retries.
+        // Restore the asset only when exercising the visible Retry action.
+        failedRequests++;
         await route.abort();
       } else await route.fulfill({ response });
     });
@@ -328,11 +331,12 @@ test.describe("independent asset failure", () => {
     await expect(
       panel.getByRole("table", { name: "Equator · 0° latitude" }),
     ).toBeVisible();
+    blockMountains = false;
     await panel.getByRole("button", { name: "Retry mountain ranges" }).click();
     await expect(
       panel.getByRole("table", { name: "Approximate range locations" }),
     ).toBeVisible();
-    expect(failed).toBe(true);
+    expect(failedRequests).toBeGreaterThan(0);
   });
 });
 
