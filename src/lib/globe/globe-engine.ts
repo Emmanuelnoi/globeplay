@@ -600,7 +600,8 @@ export class GlobeEngine implements GlobeEngineController {
     );
     const focusKey =
       stop && command ? JSON.stringify([command.scope, stop.id]) : null;
-    if (!focusKey) this.cancelRouteAnimation();
+    if (!focusKey || command?.focusOnChange === false)
+      this.cancelRouteAnimation();
     else if (focusKey !== this.routeFocusKey && stop) {
       const fresh =
         command?.focusAt !== undefined &&

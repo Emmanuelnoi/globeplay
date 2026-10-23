@@ -62,6 +62,8 @@ export interface GlobeEngineController {
 
 export interface GlobeRouteCommand {
   scope: string;
+  /** Custom learner-chosen routes request focus separately on explicit actions. */
+  focusOnChange?: boolean;
   /** Only validated, revealed positions may cross the scene boundary. */
   stops: readonly {
     id: string;

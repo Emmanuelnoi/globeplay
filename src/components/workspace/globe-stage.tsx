@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useCustomJourneySceneStore } from "@/stores/custom-journey-scene-store";
 import {
   CircleUserRound,
   Crosshair,
@@ -90,6 +97,7 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     (state) => state.expeditionTravel === "instant",
   );
   const expeditionRoute = useExpeditionRouteStore((state) => state.route);
+  const customRoute = useCustomJourneySceneStore((state) => state.route);
   const landmarks = useLandmarkStore((state) => state.command);
   const discoveries = useDiscoverySceneStore((state) => state.command);
   const selectedLayers = useGeographyLayerStore((state) => state.selected);
@@ -394,11 +402,32 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     competitiveQuiz,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     engineRef.current?.setRoute?.(
-      activeMode === "expeditions" ? expeditionRoute : null,
+      activeMode === "expeditions"
+        ? expeditionRoute
+        : activeMode === "explore"
+          ? customRoute
+          : null,
     );
-  }, [activeMode, status, expeditionRoute]);
+  }, [activeMode, status, expeditionRoute, customRoute]);
+  useEffect(() => {
+    const focus = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const route = useCustomJourneySceneStore.getState().route;
+      if (
+        useWorkspaceStore.getState().activeMode !== "explore" ||
+        !route ||
+        route.scope !== `custom-journey:${detail?.owner}` ||
+        !route.stops.some((stop) => stop.id === detail?.id)
+      )
+        return;
+      engineRef.current?.focusCountry(detail.id);
+    };
+    window.addEventListener("globeplay:custom-journey-focus", focus);
+    return () =>
+      window.removeEventListener("globeplay:custom-journey-focus", focus);
+  }, []);
   useEffect(() => {
     // Clear even during context recovery, before any scene can be redrawn.
     const engine = engineRef.current;
