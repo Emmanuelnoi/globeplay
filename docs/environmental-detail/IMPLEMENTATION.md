@@ -2,7 +2,9 @@
 
 Updated: 2026-10-23. Branch: `feat/environmental-detail`, stacked on `feat/build-your-journey` (PR #36).
 
-Review: draft PR link will be added after publication. Independent approval remains pending.
+Review: [draft PR #37](https://github.com/Emmanuelnoi/globeplay/pull/37). Independent approval remains pending.
+
+Remote CI is blocked by the repository's GitHub Actions budget. [Feature run 39995803836](https://github.com/Emmanuelnoi/globeplay/actions/runs/39995803836) started no job steps; GitHub reports: “The job was not started because an Actions budget is preventing further use.” Restore the Actions budget, then rerun the latest PR checks. Local validation below is complete; no billing setting was changed.
 
 ## Behavior
 
