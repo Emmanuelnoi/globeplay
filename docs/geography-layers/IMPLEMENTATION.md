@@ -2,7 +2,7 @@
 
 Updated: 2026-10-22. Branch: `feat/geography-layers`. Stacked on `feat/expedition-arrival-moment` (draft PR #34).
 
-Review: [draft PR #35](https://github.com/Emmanuelnoi/globeplay/pull/35). Independent review is pending.
+Review: [PR #35](https://github.com/Emmanuelnoi/globeplay/pull/35). Implementation acceptance review is complete; independent approval remains pending.
 
 ## Behavior
 
@@ -43,4 +43,12 @@ PR #35's first CI run passed quality checks but failed two browser scenarios: th
 
 Validation after these fixes: 793 tests passed across 119 files in the current workspace; ESLint, changed-file Prettier checks and standalone TypeScript passed. Both previously failing browser scenarios passed on desktop and mobile Chromium (four tests). A clean default Turbopack production build passed all 25 pages and generated the offline worker (343 build files and four map assets). Existing generated output had filesystem errors and was preserved under `/private/tmp/globeplay-next-backup-20261022` before rebuilding.
 
-Independent review, physical-phone performance, real Safari and manual assistive-technology validation remain pending. Mobile Chromium uses emulation. The next concept is [Build your journey](../../.ulpi/design/globe-concepts/06-build-your-journey.md). Keep stacked PR bases while predecessors remain open; none was merged to proceed.
+### Final acceptance review — 22 October 2026
+
+Reviewed the bundled models, independent loading and retries, preference parsing and storage isolation, assessment suppression, guarded feedback navigation, overlay picking, resource disposal and render scheduling against the concept acceptance list. No further material implementation findings remain from this review. This was the implementing agent's acceptance review, not an independent approval.
+
+The quality job and all three browser shards passed for `c0c77e4` in [CI run 39878986807](https://github.com/Emmanuelnoi/globeplay/actions/runs/39878986807). Shard 2 initially exhausted the 25-minute job deadline after browser installation took 16 minutes; rerunning that job passed without a workflow or product change.
+
+Additional WebKit checks cover desktop and emulated iPhone. The readiness assertion now allows 30 seconds for cold globe startup. The offline scenario waits for a controlling service worker. Chromium still verifies a full offline reload. Playwright WebKit rejects offline main-document navigation before the worker handles it (both device-level offline and intercepted navigation were checked), so its scenario verifies persisted flags after an online reload, then mode restoration and unused layer loading with network requests blocked. This is not evidence of offline reload in real Safari.
+
+Independent approval, physical-phone performance, real Safari and manual assistive-technology validation remain pending. Mobile Chromium and iPhone WebKit use emulation. These limits are carried into the PR review handoff. The next concept is [Build your journey](../../.ulpi/design/globe-concepts/06-build-your-journey.md). Keep stacked PR bases while predecessors remain open; none was merged to proceed.

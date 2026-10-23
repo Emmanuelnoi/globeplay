@@ -13,6 +13,7 @@ async function ready(page: Page) {
   await expect(page.locator(".globe-stage")).toHaveAttribute(
     "data-status",
     "ready",
+    { timeout: 30_000 },
   );
 }
 async function idle(page: Page) {
@@ -340,9 +341,10 @@ test.describe("independent asset failure", () => {
   });
 });
 
-test("offline reload restores visual flags and loads all four bundled layer tables", async ({
+test("saved visual flags restore and all four bundled layer tables work offline", async ({
   page,
   context,
+  browserName,
 }, info) => {
   test.setTimeout(120000);
   await page.goto("/");
@@ -359,9 +361,32 @@ test("offline reload restores visual flags and loads all four bundled layer tabl
   await page.getByRole("button", { name: "Close dialog" }).click();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller)
+      await new Promise<void>((resolve) =>
+        navigator.serviceWorker.addEventListener(
+          "controllerchange",
+          () => resolve(),
+          { once: true },
+        ),
+      );
   });
-  await context.setOffline(true);
-  await page.reload();
+  if (browserName === "webkit") {
+    // Playwright WebKit blocks offline main-document navigation before the
+    // worker can handle it. Check persistence online, then offline mode changes
+    // and previously unused layer chunks with the network blocked.
+    await page.reload();
+    await ready(page);
+    await context.route("**/*", (route) => route.abort("internetdisconnected"));
+    await page
+      .getByRole("button", { name: "Quiz Arcade", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Explore & Compare", exact: true })
+      .click();
+  } else {
+    await context.setOffline(true);
+    await page.reload();
+  }
   await ready(page);
   panel = await open(page);
   await expect(
