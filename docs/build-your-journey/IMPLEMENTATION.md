@@ -4,6 +4,8 @@ Updated: 2026-10-23. Branch: `feat/build-your-journey`, stacked on `feat/geograp
 
 Review: [draft PR #36](https://github.com/Emmanuelnoi/globeplay/pull/36). Independent approval remains pending.
 
+Remote CI is blocked by the repository's GitHub Actions budget: [run 39933044923](https://github.com/Emmanuelnoi/globeplay/actions/runs/39933044923) did not start any job steps. GitHub reports: “The job was not started because an Actions budget is preventing further use.” Restore the Actions budget, then rerun the latest PR checks. Local validation results below remain complete; no billing setting was changed.
+
 ## Behavior
 
 Explore has one secondary Build your journey disclosure in its existing dock. Choose three to five distinct canonical countries through catalog search, reorder with named Up/Down actions, remove countries, and Start journey. Search stays usable at five stops while additions are disabled; selected results are explicitly identified. Removal moves focus to the nearest surviving action or the search field.
