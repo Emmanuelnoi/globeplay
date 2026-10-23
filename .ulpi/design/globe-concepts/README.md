@@ -8,7 +8,7 @@ Reference provenance: parent task supplies an already-inspected Fenn video, http
 
 ## Delivery order
 
-### Resume point — 2026-10-22
+### Resume point — 2026-10-23
 
 - Baseline Wonders work is merged in [PR #30](https://github.com/Emmanuelnoi/globeplay/pull/30).
 - Concept 1, Landmark reveals, is merged in [PR #31](https://github.com/Emmanuelnoi/globeplay/pull/31), with passing CI. Evidence lives in [the implementation notes](../../../docs/landmark-reveals/IMPLEMENTATION.md).
@@ -16,7 +16,8 @@ Reference provenance: parent task supplies an already-inspected Fenn video, http
 - Concept 3, Route trails, is implemented in [draft PR #33](https://github.com/Emmanuelnoi/globeplay/pull/33) on `feat/expedition-route-trails`, stacked on `feat/discovery-globe` while #32 remains open. See [its implementation handoff](../../../docs/route-trails/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
 - Concept 4, Arrival moment, is implemented in [draft PR #34](https://github.com/Emmanuelnoi/globeplay/pull/34) on `feat/expedition-arrival-moment`, stacked on `feat/expedition-route-trails` while #33 remains open. See [its implementation handoff](../../../docs/arrival-moment/IMPLEMENTATION.md). Independent review and physical-phone validation remain pending.
 - Concept 5, Geography layers, is implemented and ready for independent review in [PR #35](https://github.com/Emmanuelnoi/globeplay/pull/35) on `feat/geography-layers`, stacked on `feat/expedition-arrival-moment` while #34 remains open. Quality and all three browser CI shards passed after the browser-failure fixes and an infrastructure-only rerun. See [its implementation handoff](../../../docs/geography-layers/IMPLEMENTATION.md), including WebKit coverage and remaining manual validation limits.
-- Concepts 6–7 remain specifications. The next implementation is Build your journey. The user explicitly authorized continuing with Geography layers while predecessor reviews remain pending; no predecessor PR was merged to proceed.
+- Concept 6, Build your journey, is implemented and locally validated in [draft PR #36](https://github.com/Emmanuelnoi/globeplay/pull/36) on `feat/build-your-journey`, stacked on `feat/geography-layers` while #35 remains open. See [its implementation handoff](../../../docs/build-your-journey/IMPLEMENTATION.md). The isolated feature passed 812 unit/component tests, the production build, a 32-case Chromium regression batch and all 24 custom-journey browser scenarios across Chromium/WebKit runs. Independent approval and manual device/assistive-technology validation remain pending. Concurrent compact-workbench and security edits are excluded from this feature.
+- Concept 7 remains a specification. The next implementation is Environmental detail. The user explicitly authorized continuing with Build your journey while predecessor reviews remain pending; no predecessor PR was merged to proceed.
 
 First commit and PR the existing project baseline. Then implement, independently review/test/build, commit and create one PR for each concept, in this order:
 

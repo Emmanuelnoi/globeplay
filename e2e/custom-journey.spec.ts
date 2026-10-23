@@ -142,7 +142,9 @@ test("three-country keyboard journey reorders, restores each phase, preserves ot
     (await new AxeBuilder({ page }).include(".custom-journey").analyze())
       .violations,
   ).toEqual([]);
-  await panel.getByRole("heading", { name: "Journey finished" }).scrollIntoViewIfNeeded();
+  await panel
+    .getByRole("heading", { name: "Journey finished" })
+    .scrollIntoViewIfNeeded();
   await page.screenshot({
     path: info.outputPath("custom-journey-summary.png"),
   });
@@ -215,12 +217,16 @@ test("storage denial retains unsaved work, retry and text controls", async ({
   page,
 }) => {
   await page.addInitScript(() => {
-    indexedDB.open = () => {
-      throw new DOMException("Denied", "SecurityError");
-    };
+    Object.defineProperty(window, "indexedDB", {
+      value: undefined,
+      configurable: true,
+    });
   });
   await page.goto("/");
   const panel = await open(page);
+  expect(await page.evaluate(() => globalThis.indexedDB === undefined)).toBe(
+    true,
+  );
   await expect(panel.getByText(/Journey is unsaved/)).toBeVisible();
   for (const name of ["France", "Japan", "Brazil"]) await add(page, name);
   await panel
