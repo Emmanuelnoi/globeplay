@@ -22,6 +22,7 @@ import { useDiscoverySceneStore } from "@/stores/discovery-scene-store";
 import type { LandmarkSceneCommand } from "@/lib/globe/globe-landmark.types";
 import { useGeographyLayerStore } from "@/stores/geography-layer-store";
 import equator from "@/lib/geography/data/equator";
+import { useSceneryStore } from "@/stores/scenery-store";
 import { useCustomJourneySceneStore } from "@/stores/custom-journey-scene-store";
 import { customJourneyRoute, emptyJourney } from "@/lib/custom-journey/model";
 
@@ -37,6 +38,7 @@ const mock = vi.hoisted(() => ({
   flight: vi.fn(),
   endFlight: vi.fn(),
   geographyLayers: vi.fn(),
+  scenery: vi.fn(),
 }));
 vi.mock("@/lib/globe/globe-engine", async () => {
   const { WebGLUnavailableError } =
@@ -61,12 +63,20 @@ vi.mock("@/lib/globe/globe-engine", async () => {
       startFlight = mock.flight;
       endFlight = mock.endFlight;
       setGeographyLayers = mock.geographyLayers;
+      setScenery = mock.scenery;
       focusCountry = mock.focus;
     },
   };
 });
 beforeEach(() => {
   localStorage.clear();
+  mock.scenery.mockReset();
+  useSceneryStore.setState({
+    preference: "auto",
+    availability: "ready",
+    tier: undefined,
+    storageUnavailable: false,
+  });
   useCustomJourneySceneStore.setState({ route: null, lease: null });
   useGeographyLayerStore.setState({ selected: [], layers: {} });
   mock.geographyLayers.mockReset();
@@ -97,6 +107,39 @@ beforeEach(() => {
   useComparisonStore.setState({ countryIds: ["FRA", "JPN"] });
 });
 describe("globe retry isolation", () => {
+  it("suppresses scenery outside Explore and replays current Off during context recovery", async () => {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => mock.options[0].onReady?.());
+    expect(mock.scenery).toHaveBeenLastCalledWith({
+      preference: "auto",
+      visible: true,
+    });
+    act(() => useWorkspaceStore.setState({ activeMode: "quiz" }));
+    expect(mock.scenery).toHaveBeenLastCalledWith({
+      preference: "auto",
+      visible: false,
+    });
+    act(() => mock.options[0].onLifecycleChange?.("context-lost"));
+    act(() => useSceneryStore.getState().setPreference("off"));
+    act(() => mock.options[0].onLifecycleChange?.("ready"));
+    expect(mock.scenery).toHaveBeenLastCalledWith({
+      preference: "off",
+      visible: false,
+    });
+    act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+    expect(mock.scenery).toHaveBeenLastCalledWith({
+      preference: "off",
+      visible: true,
+    });
+    for (const activeMode of ["expeditions", "rankings"] as const) {
+      act(() => useWorkspaceStore.setState({ activeMode }));
+      expect(mock.scenery).toHaveBeenLastCalledWith({
+        preference: "off",
+        visible: false,
+      });
+    }
+  });
   it("keeps custom routes in Explore and focuses only explicit current-owner requests", async () => {
     render(<GlobeStage onAccountOpen={vi.fn()} />);
     await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
