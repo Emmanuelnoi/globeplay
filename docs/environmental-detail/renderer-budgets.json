@@ -1,0 +1,53 @@
+[
+  {
+    "tier": "low",
+    "baseline": {
+      "medianFrameMs": 0.9,
+      "geometry": 18,
+      "textures": 3,
+      "drawCalls": 18,
+      "triangles": 3040
+    },
+    "scenery": {
+      "medianFrameMs": 0.8,
+      "geometry": 18,
+      "textures": 3,
+      "drawCalls": 18,
+      "triangles": 3040
+    }
+  },
+  {
+    "tier": "balanced",
+    "baseline": {
+      "medianFrameMs": 0.7,
+      "geometry": 18,
+      "textures": 3,
+      "drawCalls": 18,
+      "triangles": 6832
+    },
+    "scenery": {
+      "medianFrameMs": 0.9,
+      "geometry": 22,
+      "textures": 3,
+      "drawCalls": 22,
+      "triangles": 8764
+    }
+  },
+  {
+    "tier": "high",
+    "baseline": {
+      "medianFrameMs": 0.8,
+      "geometry": 18,
+      "textures": 3,
+      "drawCalls": 18,
+      "triangles": 12160
+    },
+    "scenery": {
+      "medianFrameMs": 0.8,
+      "geometry": 22,
+      "textures": 3,
+      "drawCalls": 22,
+      "triangles": 14632
+    }
+  }
+]
