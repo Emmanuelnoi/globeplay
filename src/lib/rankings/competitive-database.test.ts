@@ -192,6 +192,14 @@ it("protects all quiz modes, database-clock scoring, receipts, rankings and alia
         ],
       );
     }
+    // Issuance uses today's UTC date. Place the completed fixtures in a fixed
+    // week and month so the ranking boundary assertions work year-round.
+    const rankingDate = "2026-10-20";
+    await db.query(
+      `update globeplay_ranked.quiz_runs set played_on=$1
+       where id in (select run_id from globeplay_ranked.quiz_results)`,
+      [rankingDate],
+    );
     const boundaryQuestions = JSON.stringify(
       createRankedQuizQuestions("capital-match"),
     );
@@ -214,7 +222,7 @@ it("protects all quiz modes, database-clock scoring, receipts, rankings and alia
     const ranking = (
       await db.query<{ snapshot: Record<string, unknown> }>(
         "select public.globeplay_read_rankings('capital-match','monthly',$1,1,1,1,1,$2) snapshot",
-        [date, owners[1]],
+        [rankingDate, owners[1]],
       )
     ).rows[0].snapshot as {
       rows: unknown[];
@@ -230,7 +238,7 @@ it("protects all quiz modes, database-clock scoring, receipts, rankings and alia
         snapshot: { rows: Array<{ rank: number }> };
       }>(
         "select public.globeplay_read_rankings('capital-match','monthly',$1,1,1,1,100,null) snapshot",
-        [date],
+        [rankingDate],
       )
     ).rows[0].snapshot;
     expect(fullRanking.rows.slice(0, 2).map(({ rank }) => rank)).toEqual([
@@ -239,7 +247,7 @@ it("protects all quiz modes, database-clock scoring, receipts, rankings and alia
     const weekly = (
       await db.query<{ snapshot: { participants: number } }>(
         "select public.globeplay_read_rankings('capital-match','weekly',$1,1,1,1,100,null) snapshot",
-        [date],
+        [rankingDate],
       )
     ).rows[0].snapshot;
     expect(weekly.participants).toBe(3);
