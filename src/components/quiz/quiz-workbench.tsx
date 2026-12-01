@@ -431,6 +431,12 @@ export function QuizWorkbench() {
                 {question.prompt}
               </h3>
             </div>
+            {status === "question" || status === "paused" ? (
+              <p className="geography-layer-note">
+                Geography layers are hidden during quizzes. Explore layers after
+                answering.
+              </p>
+            ) : null}
             {status === "paused" ? (
               <div className="quiz-paused">
                 <p>Quiz paused. Your answer is kept; the timer is stopped.</p>

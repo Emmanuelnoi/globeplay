@@ -9,6 +9,7 @@ import type { ExpeditionProgress } from "@/lib/expeditions/progress-repository";
 import { answerLabel } from "./task-controls";
 import { PassportStamp } from "./passport-stamp";
 import { RouteItinerary } from "./route-itinerary";
+import { ExploreLayersAction } from "../geography/explore-layers-action";
 
 export function ExpeditionResults({
   pack,
@@ -40,6 +41,7 @@ export function ExpeditionResults({
         Expedition complete
       </h3>
       <p>{pack.learningObjective}</p>
+      <ExploreLayersAction packId={pack.id} busy={busy} />
       <RouteItinerary
         pack={pack}
         journey={record.journey}

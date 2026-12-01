@@ -12,6 +12,9 @@ import type {
   GlobeLandmarkCommand,
   LandmarkSceneCommand,
 } from "./globe-landmark.types";
+import type { GeographyLayerData } from "@/lib/geography/contracts";
+import type { SceneryCommand, SceneryStatus } from "./globe-environment.types";
+import type { GlobeCapabilityTier } from "./globe-capabilities";
 
 export interface GlobeViewSnapshot {
   latitude: number;
@@ -21,6 +24,7 @@ export interface GlobeViewSnapshot {
 
 export interface GlobeEngineOptions {
   reducedMotion: boolean;
+  onSceneryStatus?: (status: SceneryStatus, tier: GlobeCapabilityTier) => void;
   onFlightUpdate?: (snapshot: GlobeFlightSnapshot) => void;
   onFlightEnd?: (report: GlobeFlightReport) => void;
   onReady?: () => void;
@@ -53,6 +57,8 @@ export interface GlobeEngineController {
   setRoute?(route: GlobeRouteCommand | null): void;
   setLandmarks?(command: GlobeLandmarkCommand | null): void;
   setLandmarkScene?(command: LandmarkSceneCommand): void;
+  setGeographyLayers?(layers: readonly GeographyLayerData[]): void;
+  setScenery?(command: SceneryCommand): void;
   skipRouteAnimation?(): void;
   startFlight?(command: GlobeFlightCommand): void;
   endFlight?(reason: FlightEndReason): void;
@@ -60,6 +66,8 @@ export interface GlobeEngineController {
 
 export interface GlobeRouteCommand {
   scope: string;
+  /** Custom learner-chosen routes request focus separately on explicit actions. */
+  focusOnChange?: boolean;
   /** Only validated, revealed positions may cross the scene boundary. */
   stops: readonly {
     id: string;

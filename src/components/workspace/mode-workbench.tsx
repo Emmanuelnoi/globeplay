@@ -20,6 +20,12 @@ import { DiscoveryRibbon } from "./discovery-ribbon";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { LocalProgressStatus } from "./local-progress-status";
+import { GeographyLayers } from "../geography/geography-layer-controls";
+const JourneyBuilder = dynamic(() =>
+  import("../custom-journey/journey-builder").then(
+    (module) => module.JourneyBuilder,
+  ),
+);
 const DiscoveryCollection = dynamic(() =>
   import("../discoveries/discovery-collection").then(
     (module) => module.DiscoveryCollection,
@@ -159,6 +165,8 @@ export function ModeWorkbench({ mode, onAction }: ModeWorkbenchProps) {
           hidden={collapsed}
         >
           <DiscoveryRibbon />
+          <GeographyLayers />
+          <JourneyBuilder />
           <DiscoveryCollection visible={!collapsed} />
           <CountryComparison />
         </div>
