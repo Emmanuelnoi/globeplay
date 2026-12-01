@@ -10,6 +10,7 @@ export interface GlobeFlightCommand {
   to: FlightLocation;
   durationMs: number;
   distanceKm: number;
+  journey?: { scope: string; ordinal: number; total: number };
 }
 export type FlightEndReason =
   | "arrived"
@@ -17,6 +18,8 @@ export type FlightEndReason =
   | "reduced-motion"
   | "unavailable"
   | "context-lost"
+  | "interrupted"
+  | "instant"
   | "cancelled";
 export interface GlobeFlightSnapshot {
   id: string;
@@ -32,6 +35,7 @@ export interface FlightResources {
 export interface GlobeFlightReport {
   id: string;
   reason: FlightEndReason;
+  following: boolean;
   elapsedMs: number;
   frameSamples: number;
   frameIntervalMs: { median: number; p95: number; worst: number };
@@ -39,4 +43,13 @@ export interface GlobeFlightReport {
   before: FlightResources;
   during: FlightResources;
   after: FlightResources;
+}
+
+export interface FlightArrival {
+  id: string;
+  scope: string;
+  stopId: string;
+  ordinal: number;
+  total: number;
+  at: number;
 }

@@ -150,6 +150,7 @@ export class GlobeFlightLayer {
     return {
       id: this.command.id,
       reason,
+      following: this.following,
       elapsedMs: this.clock.elapsedMs,
       frameSamples: this.clock.intervals.length,
       frameIntervalMs: flightStatistics(this.clock.intervals),
