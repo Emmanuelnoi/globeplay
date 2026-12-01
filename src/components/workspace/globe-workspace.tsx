@@ -17,6 +17,9 @@ import { useComparisonUrl } from "./use-comparison-url";
 import { useLocalProgress } from "./use-local-progress";
 import { AccountPrompt } from "../account/account-prompt";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
+import { GEOGRAPHY_LAYER_IDS } from "@/lib/geography/contracts";
+import { useGeographyLayerStore } from "@/stores/geography-layer-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
 
 interface GlobeWorkspaceProps {
   initialMode: WorkspaceMode;
@@ -128,6 +131,29 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   }, [handleAccountOpen]);
   useEffect(() => {
     const openQuiz = () => handleModeChange("quiz");
+    const openLayers = (event: Event) => {
+      if (useExpeditionRouteStore.getState().unsaved) {
+        setAnnouncement(
+          "Save your expedition checkpoint before exploring layers.",
+        );
+        return;
+      }
+      const requested: unknown = (event as CustomEvent).detail?.ids;
+      const ids = GEOGRAPHY_LAYER_IDS.filter(
+        (id) => Array.isArray(requested) && requested.includes(id),
+      );
+      if (!ids.length) return;
+      useGeographyLayerStore.getState().enable(ids);
+      usePreferencesStore.getState().setCollapsed("explore", false);
+      handleModeChange("explore");
+      requestAnimationFrame(() => {
+        const toggle = document.querySelector<HTMLButtonElement>(
+          ".geography-layers > button",
+        );
+        toggle?.scrollIntoView({ block: "nearest" });
+        toggle?.focus({ preventScroll: true });
+      });
+    };
     const openExplore = () => handleModeChange("explore");
     const openExpeditions = () => handleModeChange("expeditions");
     const openPassport = (event: Event) => {
@@ -145,16 +171,18 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
       setAccountOpen(true);
     };
     window.addEventListener("globeplay:open-quiz", openQuiz);
+    window.addEventListener("globeplay:explore-layers", openLayers);
     window.addEventListener("globeplay:open-explore", openExplore);
     window.addEventListener("globeplay:open-expeditions", openExpeditions);
     window.addEventListener("globeplay:open-passport", openPassport);
     return () => {
       window.removeEventListener("globeplay:open-quiz", openQuiz);
+      window.removeEventListener("globeplay:explore-layers", openLayers);
       window.removeEventListener("globeplay:open-explore", openExplore);
       window.removeEventListener("globeplay:open-expeditions", openExpeditions);
       window.removeEventListener("globeplay:open-passport", openPassport);
     };
-  }, [handleModeChange]);
+  }, [handleModeChange, setAnnouncement]);
 
   return (
     <div className="workspace-shell">

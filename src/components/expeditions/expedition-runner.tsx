@@ -4,12 +4,14 @@ import {
   flightStopLabel,
   isFlightPilotLeg,
 } from "@/lib/expeditions/flight-pilot";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
 import type { Journey } from "@/lib/expeditions/journey";
 import { TaskControls, answerLabel } from "./task-controls";
 import { LandmarkFeedback } from "./expedition-landmarks";
+import { RouteItinerary } from "./route-itinerary";
+import { ExploreLayersAction } from "../geography/explore-layers-action";
 
 export function ExpeditionRunner({
   pack,
@@ -43,6 +45,7 @@ export function ExpeditionRunner({
       : "",
   );
   const heading = useRef<HTMLHeadingElement>(null);
+  const progressId = useId();
   const feedback = useRef<HTMLHeadingElement>(null);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
   const selectAnswer = (value: string | string[]) => {
@@ -83,47 +86,21 @@ export function ExpeditionRunner({
     <div className="expedition-runner">
       <div className="expedition-runner-chrome">
         <div className="expedition-stop-bar">
-          <p>
+          <p id={progressId}>
             Stop {index + 1} of {pack.stops.length} · {pack.title}
           </p>
           <Button variant="ghost" disabled={busy} onClick={onExit}>
             Save & exit
           </Button>
         </div>
-        <ol className="expedition-stop-progress" aria-label="Journey progress">
-          {pack.stops.map((item, position) => (
-            <li
-              key={item.id}
-              aria-current={position === index ? "step" : undefined}
-            >
-              {position < journey.evaluations.length ? (
-                <button
-                  type="button"
-                  aria-label={`Review stop ${position + 1}: ${item.title}`}
-                  onClick={() =>
-                    setReviewIndex(reviewIndex === position ? null : position)
-                  }
-                >
-                  {position + 1}
-                </button>
-              ) : (
-                position + 1
-              )}
-              <span className="sr-only">
-                {" "}
-                {position < journey.evaluations.length
-                  ? item.title
-                  : `Stop ${position + 1}`}
-                :{" "}
-                {position < index
-                  ? "completed"
-                  : position === index
-                    ? "current"
-                    : "upcoming"}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <RouteItinerary
+          pack={pack}
+          journey={journey}
+          owner={journey.checkpoint.owner}
+          onReview={(position) =>
+            setReviewIndex(reviewIndex === position ? null : position)
+          }
+        />
       </div>
       {reviewIndex !== null && journey.evaluations[reviewIndex] ? (
         <div className="expedition-stop-review">
@@ -143,6 +120,7 @@ export function ExpeditionRunner({
             )}
           </p>
           <p>{pack.stops[reviewIndex].task.explanation}</p>
+          <ExploreLayersAction packId={pack.id} busy={busy} />
           <Button onClick={() => setReviewIndex(null)}>
             Back to current stop
           </Button>
@@ -184,6 +162,7 @@ export function ExpeditionRunner({
                 {answerLabel(stop.task, evaluation.correctAnswer)}
               </p>
               <p>{stop.task.explanation}</p>
+              <ExploreLayersAction packId={pack.id} busy={busy} />
               <LandmarkFeedback pack={pack} journey={journey} />
               <p>Available points after hints: {evaluation.possiblePoints}</p>
               <Button variant="primary" disabled={busy} onClick={onContinue}>
@@ -207,7 +186,7 @@ export function ExpeditionRunner({
                 onSubmit(answer);
               }}
             >
-              <h4 ref={heading} tabIndex={-1}>
+              <h4 ref={heading} tabIndex={-1} aria-describedby={progressId}>
                 {stop.task.prompt}
               </h4>
               <TaskControls
@@ -217,6 +196,10 @@ export function ExpeditionRunner({
                 disabled={busy}
                 showPrompt={stop.task.accessiblePrompt !== stop.task.prompt}
               />
+              <p className="geography-layer-note">
+                Geography layers are hidden during challenges. Explore layers
+                after answering.
+              </p>
               <div className="expedition-answer-actions">
                 <div className="expedition-hints">
                   {stop.task.hints.map((hint, hintIndex) => (

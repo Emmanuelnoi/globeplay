@@ -325,7 +325,7 @@ it("does not reveal the route clue's exact destination until feedback", async ()
   await screen.findByRole("button", { name: "Confirm daily answer" });
   await waitFor(() => {
     expect(useExpeditionRouteStore.getState().route?.stops).toHaveLength(2);
-    expect(useExpeditionRouteStore.getState().route?.activeIndex).toBe(1);
+    expect(useExpeditionRouteStore.getState().route?.currentStopId).toBeNull();
   });
   const task = challenge.stages[2].task;
   if (task.type !== "route-clue") throw new Error("Route stage required");
@@ -335,6 +335,8 @@ it("does not reveal the route clue's exact destination until feedback", async ()
   await screen.findByRole("heading", { name: "Correct · 100 points" });
   await waitFor(() => {
     expect(useExpeditionRouteStore.getState().route?.stops).toHaveLength(3);
-    expect(useExpeditionRouteStore.getState().route?.activeIndex).toBe(2);
+    expect(useExpeditionRouteStore.getState().route?.currentStopId).toBe(
+      challenge.stages[2].id,
+    );
   });
 });

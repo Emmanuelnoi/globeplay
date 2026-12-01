@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Plane } from "lucide-react";
+import { Crosshair, Plane } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useFlightStore } from "@/stores/flight-store";
@@ -10,16 +10,62 @@ import {
   ILLUSTRATIVE_FLIGHT_SPEED_KMH,
 } from "@/lib/expeditions/flight-pilot";
 
-export function ExpeditionFlight() {
+export const ARRIVAL_CONFIRMATION_MS = 180;
+
+export function ExpeditionFlight({
+  scope,
+  stopId,
+}: {
+  scope: string;
+  stopId: string;
+}) {
   const command = useFlightStore((state) => state.command);
   const snapshot = useFlightStore((state) => state.snapshot);
+  const arrival = useFlightStore((state) => state.arrival);
+  const arrivalId =
+    arrival?.scope === scope && arrival.stopId === stopId
+      ? arrival.id
+      : undefined;
+  const arrivalAt = arrival?.at;
   const skipRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!arrivalId || arrivalAt === undefined) return;
+    const dismiss = () => useFlightStore.getState().dismissArrival(arrivalId);
+    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const remaining = ARRIVAL_CONFIRMATION_MS - (performance.now() - arrivalAt);
+    if (remaining <= 0 || document.hidden || motion?.matches) {
+      dismiss();
+      return;
+    }
+    const timer = window.setTimeout(dismiss, remaining);
+    const visibility = () => {
+      if (document.hidden) dismiss();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    motion?.addEventListener("change", dismiss);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visibility);
+      motion?.removeEventListener("change", dismiss);
+      dismiss();
+    };
+  }, [arrivalId, arrivalAt]);
   useEffect(() => {
     skipRef.current
       ?.querySelector<HTMLButtonElement>("button")
       ?.focus({ preventScroll: true });
   }, [command?.id]);
-  if (!command) return null;
+  if (command && command.journey?.scope !== scope) return null;
+  if (!command)
+    return arrivalId ? (
+      <p
+        className="expedition-flight-footer expedition-arrival"
+        aria-hidden="true"
+        data-arrival-id={arrivalId}
+      >
+        <Icon icon={Crosshair} size={16} /> Ready for the next stop
+      </p>
+    ) : null;
   const progress = snapshot?.progress ?? 0;
   const remainingKm = Math.round(command.distanceKm * (1 - progress));
   const minutes = Math.round(
@@ -49,15 +95,21 @@ export function ExpeditionFlight() {
         </div>
         <Button
           onClick={() =>
-            window.dispatchEvent(new Event("globeplay:skip-flight"))
+            window.dispatchEvent(
+              new CustomEvent("globeplay:skip-flight", {
+                detail: { id: command.id },
+              }),
+            )
           }
         >
           Skip travel
         </Button>
       </div>
       <p role="status" className="sr-only">
-        Flying to {flightStopLabel(command.to.title)}. Your next stop is saved.
-        You can skip travel.
+        {command.journey
+          ? `Travelling to stop ${command.journey.ordinal} of ${command.journey.total}.`
+          : "Travelling to the next stop."}{" "}
+        Your next stop is saved. You can skip travel.
       </p>
       <dl className="expedition-flight-measurements">
         <div>
@@ -76,12 +128,12 @@ export function ExpeditionFlight() {
         max={1}
         value={progress}
       />
-      <div className="expedition-flight-footer">
+      <div className="expedition-flight-footer" aria-hidden="true">
         <span>
           {phase === "departing"
             ? "Departing"
             : phase === "arriving"
-              ? "Arriving"
+              ? "Preparing next question"
               : "In flight"}{" "}
           · {command.durationMs / 1000}-second animation
           {snapshot?.following === false ? " · Camera released" : ""}

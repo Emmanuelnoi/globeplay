@@ -120,7 +120,6 @@ test("longest leg flies on the existing canvas, pauses, releases camera and retu
     });
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect(page.getByText(/Camera released/)).toBeAttached();
   await destination(page);
   expect(
     await page
@@ -132,11 +131,11 @@ test("longest leg flies on the existing canvas, pauses, releases camera and retu
       .locator("canvas.globe-canvas")
       .getAttribute("data-flight-report"))!,
   );
-  expect(report.reason).toBe("arrived");
+  expect(report.reason).toBe("interrupted");
+  expect(report.following).toBe(false);
   expect(report.frameSamples).toBeGreaterThan(0);
-  // setRoute replaces its seven geometries before the first flight frame.
-  // They upload lazily during rendering, so the preflight sample is not a
-  // settled route baseline. All four uploaded flight geometries must leave.
+  // Geometry uploads happen lazily, so compare settled in-flight and postflight
+  // samples. All four uploaded flight geometries must leave.
   expect(report.after.geometries).toBe(report.during.geometries - 4);
   expect(report.after.textures).toBe(report.before.textures);
   const reportPath = info.outputPath("flight-performance.json");
@@ -145,14 +144,17 @@ test("longest leg flies on the existing canvas, pauses, releases camera and retu
     path: reportPath,
     contentType: "application/json",
   });
-  await page.waitForTimeout(1500);
-  const count = await page
-    .locator("canvas.globe-canvas")
-    .getAttribute("data-render-count");
-  await page.waitForTimeout(500);
-  expect(
-    await page.locator("canvas.globe-canvas").getAttribute("data-render-count"),
-  ).toBe(count);
+  await expect
+    .poll(
+      async () => {
+        const canvas = page.locator("canvas.globe-canvas");
+        const count = await canvas.getAttribute("data-render-count");
+        await page.waitForTimeout(500);
+        return count === (await canvas.getAttribute("data-render-count"));
+      },
+      { timeout: 15000 },
+    )
+    .toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -202,6 +204,14 @@ test("instant comparison retains the ordinary route transition", async ({
     "data-status",
     "ready",
   );
+  await expect
+    .poll(async () => {
+      const canvas = page.locator("canvas.globe-canvas");
+      const count = await canvas.getAttribute("data-render-count");
+      await page.waitForTimeout(400);
+      return count === (await canvas.getAttribute("data-render-count"));
+    })
+    .toBe(true);
   const before = await page
     .locator("canvas.globe-canvas")
     .evaluate((canvas) => ({ ...(canvas as HTMLElement).dataset }));
@@ -212,7 +222,11 @@ test("instant comparison retains the ordinary route transition", async ({
     .locator("canvas.globe-canvas")
     .evaluate((canvas) => ({ ...(canvas as HTMLElement).dataset }));
   expect(after.flightReport).toBeUndefined();
-  expect(after.geometryCount).toBe(before.geometryCount);
+  // The next unanswered question retains the four completed places/three legs
+  // and releases the feedback locator's ring, crosshair and center geometries.
+  expect(after.routeStopCount).toBe("4");
+  expect(after.routeLegCount).toBe("3");
+  expect(Number(after.geometryCount)).toBe(Number(before.geometryCount) - 3);
   const reportPath = info.outputPath("instant-baseline.json");
   await writeFile(reportPath, JSON.stringify({ before, after }, null, 2));
   await info.attach("instant-baseline.json", {

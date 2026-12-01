@@ -1,6 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useCustomJourneySceneStore } from "@/stores/custom-journey-scene-store";
+import { ScenerySettings } from "./scenery-settings";
+import {
+  connectSceneryPreferences,
+  SCENERY_KEY,
+  useSceneryStore,
+} from "@/stores/scenery-store";
 import {
   CircleUserRound,
   Crosshair,
@@ -29,9 +42,15 @@ import { useComparisonStore } from "@/stores/comparison-store";
 import { selectQuizCountry, useQuizStore } from "@/stores/quiz-store";
 import { answerCountry } from "@/lib/quiz/answer-country";
 import { useFlightStore } from "@/stores/flight-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useLandmarkStore } from "@/stores/landmark-store";
 import { useDiscoverySceneStore } from "@/stores/discovery-scene-store";
+import {
+  connectGeographyPreferences,
+  GEOGRAPHY_PREFERENCES_KEY,
+  useGeographyLayerStore,
+} from "@/stores/geography-layer-store";
 import {
   GlobeStatusPanel,
   loadStageLabels,
@@ -80,9 +99,16 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const focusVersion = useCountryStore((state) => state.focusVersion);
   const activeMode = useWorkspaceStore((state) => state.activeMode);
   const flight = useFlightStore((state) => state.command);
+  const instantTravel = usePreferencesStore(
+    (state) => state.expeditionTravel === "instant",
+  );
   const expeditionRoute = useExpeditionRouteStore((state) => state.route);
+  const customRoute = useCustomJourneySceneStore((state) => state.route);
+  const scenery = useSceneryStore((state) => state.preference);
   const landmarks = useLandmarkStore((state) => state.command);
   const discoveries = useDiscoverySceneStore((state) => state.command);
+  const selectedLayers = useGeographyLayerStore((state) => state.selected);
+  const teachingLayers = useGeographyLayerStore((state) => state.layers);
   const expeditionCandidate = useExpeditionRouteStore(
     (state) => state.candidateCountryId,
   );
@@ -113,6 +139,69 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const hoveredCountry = hoveredId ? getCountryById(hoveredId) : undefined;
 
   useEffect(() => {
+    let connection: ReturnType<typeof connectSceneryPreferences> | undefined;
+    try {
+      connection = connectSceneryPreferences(window.localStorage);
+    } catch {
+      useSceneryStore.setState({ storageUnavailable: true });
+    }
+    const refresh = (event: StorageEvent) => {
+      if (event.key === SCENERY_KEY || event.key === null)
+        connection?.refresh();
+    };
+    window.addEventListener("storage", refresh);
+    return () => {
+      connection?.dispose();
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    engineRef.current?.setScenery?.({
+      preference: scenery,
+      visible: activeMode === "explore",
+    });
+  }, [scenery, activeMode, status]);
+
+  useEffect(() => {
+    let connection: ReturnType<typeof connectGeographyPreferences> | undefined;
+    try {
+      connection = connectGeographyPreferences(window.localStorage);
+    } catch {
+      useGeographyLayerStore.setState({ storageUnavailable: true });
+    }
+    const refresh = (event: StorageEvent) => {
+      if (event.key === GEOGRAPHY_PREFERENCES_KEY || event.key === null)
+        connection?.refresh();
+    };
+    window.addEventListener("storage", refresh);
+    return () => {
+      connection?.dispose();
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    useGeographyLayerStore.setState({
+      rendering:
+        status === "ready" || status === "degraded"
+          ? "ready"
+          : status === "error" || status === "unavailable"
+            ? "unavailable"
+            : "loading",
+    });
+    // Clear during recovery too. Preferences survive all assessment modes.
+    engineRef.current?.setGeographyLayers?.(
+      activeMode === "explore"
+        ? selectedLayers.flatMap((id) =>
+            teachingLayers[id]?.status === "ready" && teachingLayers[id]?.data
+              ? [teachingLayers[id]!.data!]
+              : [],
+          )
+        : [],
+    );
+  }, [activeMode, status, selectedLayers, teachingLayers]);
+
+  useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
@@ -125,6 +214,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         if (!active) return;
         const engine = new GlobeEngine(host, {
           reducedMotion,
+          onSceneryStatus: (availability, tier) => {
+            if (active) useSceneryStore.setState({ availability, tier });
+          },
           onFlightUpdate: (snapshot) => {
             if (active) useFlightStore.getState().update(snapshot);
           },
@@ -344,12 +436,32 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     competitiveQuiz,
   ]);
 
+  useLayoutEffect(() => {
+    engineRef.current?.setRoute?.(
+      activeMode === "expeditions"
+        ? expeditionRoute
+        : activeMode === "explore"
+          ? customRoute
+          : null,
+    );
+  }, [activeMode, status, expeditionRoute, customRoute]);
   useEffect(() => {
-    if (status === "ready" || status === "degraded")
-      engineRef.current?.setRoute?.(
-        activeMode === "expeditions" ? expeditionRoute : null,
-      );
-  }, [activeMode, status, expeditionRoute]);
+    const focus = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const route = useCustomJourneySceneStore.getState().route;
+      if (
+        useWorkspaceStore.getState().activeMode !== "explore" ||
+        !route ||
+        route.scope !== `custom-journey:${detail?.owner}` ||
+        !route.stops.some((stop) => stop.id === detail?.id)
+      )
+        return;
+      engineRef.current?.focusCountry(detail.id);
+    };
+    window.addEventListener("globeplay:custom-journey-focus", focus);
+    return () =>
+      window.removeEventListener("globeplay:custom-journey-focus", focus);
+  }, []);
   useEffect(() => {
     // Clear even during context recovery, before any scene can be redrawn.
     const engine = engineRef.current;
@@ -363,38 +475,48 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   }, [activeMode, status, landmarks, discoveries]);
   useEffect(() => {
     const engine = engineRef.current;
+    if (instantTravel || activeMode !== "expeditions") {
+      engine?.endFlight?.(instantTravel ? "instant" : "cancelled");
+      useFlightStore.getState().clear();
+      return;
+    }
+    if (status !== "ready" && status !== "degraded") {
+      engine?.endFlight?.(
+        status === "recovering" ? "context-lost" : "unavailable",
+      );
+      useFlightStore.getState().clear();
+      return;
+    }
     if (!flight) {
       engine?.endFlight?.("cancelled");
       return;
     }
-    if (activeMode !== "expeditions") {
-      engine?.endFlight?.("cancelled");
-      useFlightStore.getState().clear();
-      return;
-    }
     if ((status === "ready" || status === "degraded") && engine?.startFlight) {
-      // The workbench publishes the committed route in an effect. Wait for
-      // that route before starting, otherwise setRoute would cancel the flight.
-      if (
-        expeditionRoute?.stops[expeditionRoute.activeIndex]?.id === flight.to.id
-      )
-        engine.startFlight(flight);
-    } else if (
-      status === "unavailable" ||
-      status === "error" ||
-      status === "loading"
-    ) {
-      useFlightStore.getState().clear();
+      // The presentation acknowledges this flight without publishing its future stop.
+      if (expeditionRoute?.flightId === flight.id) engine.startFlight(flight);
     }
-  }, [flight, activeMode, status, expeditionRoute]);
+  }, [flight, activeMode, status, expeditionRoute, instantTravel]);
   useEffect(() => {
-    const skip = () => {
-      engineRef.current?.endFlight?.("skipped");
+    const skip = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      const state = useFlightStore.getState();
+      if (!id || (state.command?.id !== id && state.arrival?.id !== id)) return;
+      if (state.command?.id === id) engineRef.current?.endFlight?.("skipped");
       // Also releases a pending presentation if no renderer can accept it.
-      useFlightStore.getState().clear();
+      useFlightStore.getState().cancel(id);
     };
     window.addEventListener("globeplay:skip-flight", skip);
     return () => window.removeEventListener("globeplay:skip-flight", skip);
+  }, []);
+  useEffect(() => {
+    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const change = () => {
+      if (!motion?.matches) return;
+      engineRef.current?.endFlight?.("reduced-motion");
+      useFlightStore.getState().clear();
+    };
+    motion?.addEventListener("change", change);
+    return () => motion?.removeEventListener("change", change);
   }, []);
   useEffect(() => {
     const skip = () => engineRef.current?.skipRouteAnimation?.();
@@ -567,6 +689,10 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       </div>
 
       <div className="globe-controls" role="group" aria-label="Globe controls">
+        <ScenerySettings
+          unavailable={status === "unavailable" || status === "error"}
+          suppressed={activeMode !== "explore"}
+        />
         <button
           type="button"
           disabled={!isInteractive || !motionAllowed}

@@ -45,7 +45,8 @@ import type { GlobeFlightCommand } from "@/lib/globe/globe-flight.types";
 import { ExpeditionRunner } from "./expedition-runner";
 import { ExpeditionResults } from "./expedition-results";
 import { ExpeditionLandmarks } from "./expedition-landmarks";
-import { journeyLandmarks } from "@/lib/expeditions/landmarks";
+import { ExpeditionRoute } from "./expedition-route";
+import { expeditionRouteScope } from "@/lib/expeditions/route-presentation";
 
 const DailyWorkbench = dynamic(
   () =>
@@ -208,12 +209,6 @@ function ExpeditionSession({
       ? record.journey.checkpoint.attempts.length - 1
       : (record?.journey.checkpoint.attempts.length ?? 0);
   const journey = dirty ?? record?.journey;
-  const revealedCount =
-    pack?.id === "wonders-of-the-world"
-      ? journey && !identityChanged && view === "runner"
-        ? journeyLandmarks(pack, journey, owner).length
-        : 0
-      : undefined;
   const updateProgress = useCallback(async () => {
     const summaries = await listExpeditionProgress(owner);
     if (active.current) {
@@ -250,7 +245,6 @@ function ExpeditionSession({
     return () => {
       active.current = false;
       useFlightStore.getState().clear();
-      useExpeditionRouteStore.getState().setRoute(null);
       useExpeditionRouteStore.getState().setCandidate(null);
       useExpeditionRouteStore.getState().setPicking(false);
       if (!pending.current)
@@ -271,26 +265,6 @@ function ExpeditionSession({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
-  useEffect(() => {
-    const selected = pack && view !== "library" ? pack : null;
-    useExpeditionRouteStore.getState().setRoute(
-      selected
-        ? {
-            stops: selected.stops.map((stop) => ({
-              id: stop.id,
-              countryId: stop.countryId,
-              latitude: stop.camera.latitude,
-              longitude: stop.camera.longitude,
-            })),
-            activeIndex:
-              view === "preview"
-                ? -1
-                : Math.min(routeIndex, selected.stops.length - 1),
-            revealedCount,
-          }
-        : null,
-    );
-  }, [pack, view, routeIndex, revealedCount]);
   useEffect(() => {
     useExpeditionRouteStore
       .getState()
@@ -323,15 +297,15 @@ function ExpeditionSession({
   const displayedPhase = dirty?.phase ?? record?.journey.phase;
   useEffect(() => {
     if (!collapsed && !flight) {
-      panel.current
-        ?.querySelector<HTMLElement>(
-          displayedPhase === "feedback"
-            ? ".expedition-feedback h3"
-            : displayedPhase === "answering" && view === "runner"
-              ? ".expedition-runner h4"
-              : "h3",
-        )
-        ?.focus({ preventScroll: true });
+      const target = panel.current?.querySelector<HTMLElement>(
+        displayedPhase === "feedback"
+          ? ".expedition-feedback h3"
+          : displayedPhase === "answering" && view === "runner"
+            ? ".expedition-runner h4"
+            : "h3",
+      );
+      if (target && document.activeElement !== target)
+        target.focus({ preventScroll: true });
       if (panel.current) panel.current.scrollTop = 0;
     }
   }, [view, collapsed, routeIndex, displayedPhase, flight]);
@@ -433,7 +407,20 @@ function ExpeditionSession({
         return;
       }
       if (pendingFlight.current) {
-        useFlightStore.getState().start(pendingFlight.current);
+        if (
+          flightPilotEnabled &&
+          usePreferencesStore.getState().expeditionTravel !== "instant" &&
+          !document.hidden
+        ) {
+          useFlightStore.getState().start({
+            ...pendingFlight.current,
+            journey: {
+              scope: expeditionRouteScope(pack, owner, saved.record.runId),
+              ordinal: saved.record.journey.checkpoint.attempts.length + 1,
+              total: pack.stops.length,
+            },
+          });
+        }
         pendingFlight.current = null;
       }
       setRecord(saved.record);
@@ -493,12 +480,21 @@ function ExpeditionSession({
       data-expedition-save={busy ? "saving" : dirty ? "error" : "saved"}
     >
       {pack && journey && record && view === "runner" && !identityChanged ? (
-        <ExpeditionLandmarks
-          pack={pack}
-          journey={journey}
-          owner={owner}
-          runId={record.runId}
-        />
+        <>
+          <ExpeditionRoute
+            pack={pack}
+            journey={journey}
+            owner={owner}
+            runId={record.runId}
+            flightId={flight?.id}
+          />
+          <ExpeditionLandmarks
+            pack={pack}
+            journey={journey}
+            owner={owner}
+            runId={record.runId}
+          />
+        </>
       ) : null}
       <div className="expedition-workbench-header learning-dock-header">
         <div className="workbench-title-row">
@@ -653,6 +649,8 @@ function ExpeditionSession({
         ) : view === "preview" && pack ? (
           <ExpeditionPreview
             pack={pack}
+            journey={record?.journey}
+            owner={owner}
             savedStops={record?.journey.checkpoint.attempts.length ?? 0}
             mismatch={mismatch}
             locked={locked}
@@ -669,31 +667,43 @@ function ExpeditionSession({
               onReplay={start}
               onLibrary={exit}
             />
-          ) : flight ? (
-            <ExpeditionFlight />
           ) : (
-            <ExpeditionRunner
-              key={`${record.runId}:${journey.phase === "feedback" ? journey.checkpoint.attempts.length - 1 : journey.checkpoint.attempts.length}`}
-              pack={pack}
-              flightPilotEnabled={flightPilotEnabled}
-              journey={journey}
-              busy={busy || Boolean(dirty) || blocked}
-              onSubmit={(answer) =>
-                void persist(submitJourneyAnswer(pack, journey, answer))
-              }
-              onHint={(index) =>
-                void persist(revealJourneyHint(pack, journey, index))
-              }
-              onContinue={() => {
-                if (busy || dirty || blocked || pending.current) return;
-                pendingFlight.current = !flightPilotEnabled
-                  ? null
-                  : createFlightPilot(pack, routeIndex);
-                void persist(continueJourney(pack, journey));
-              }}
-              onExit={exit}
-              onCandidate={chosen}
-            />
+            <>
+              <ExpeditionFlight
+                scope={expeditionRouteScope(pack, owner, record.runId)}
+                stopId={
+                  pack.stops[
+                    journey.phase === "feedback"
+                      ? journey.checkpoint.attempts.length - 1
+                      : journey.checkpoint.attempts.length
+                  ]?.id ?? ""
+                }
+              />
+              {!flight ? (
+                <ExpeditionRunner
+                  key={`${record.runId}:${journey.phase === "feedback" ? journey.checkpoint.attempts.length - 1 : journey.checkpoint.attempts.length}`}
+                  pack={pack}
+                  flightPilotEnabled={flightPilotEnabled}
+                  journey={journey}
+                  busy={busy || Boolean(dirty) || blocked}
+                  onSubmit={(answer) =>
+                    void persist(submitJourneyAnswer(pack, journey, answer))
+                  }
+                  onHint={(index) =>
+                    void persist(revealJourneyHint(pack, journey, index))
+                  }
+                  onContinue={() => {
+                    if (busy || dirty || blocked || pending.current) return;
+                    pendingFlight.current = !flightPilotEnabled
+                      ? null
+                      : createFlightPilot(pack, routeIndex);
+                    void persist(continueJourney(pack, journey));
+                  }}
+                  onExit={exit}
+                  onCandidate={chosen}
+                />
+              ) : null}
+            </>
           )
         ) : null}
       </div>

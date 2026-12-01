@@ -53,6 +53,17 @@ export function isAccountMetadata(row: unknown): boolean {
   return (
     ("id" in row &&
       typeof row.id === "string" &&
+      row.id.startsWith("custom-journey:account:")) ||
+    ("kind" in row &&
+      row.kind === "custom-journey" &&
+      "payload" in row &&
+      row.payload !== null &&
+      typeof row.payload === "object" &&
+      "owner" in row.payload &&
+      typeof row.payload.owner === "string" &&
+      row.payload.owner.startsWith("account:")) ||
+    ("id" in row &&
+      typeof row.id === "string" &&
       row.id.startsWith("cloud-")) ||
     ("kind" in row &&
       typeof row.kind === "string" &&

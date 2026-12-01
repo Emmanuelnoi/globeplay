@@ -12,6 +12,7 @@ import { useCountryStore } from "@/stores/country-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { GlobeStage } from "./globe-stage";
 import { useFlightStore } from "@/stores/flight-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { createFlightPilot } from "@/lib/expeditions/flight-pilot";
 import wonders from "@/lib/expeditions/content/wonders-of-the-world";
 import { useQuizStore } from "@/stores/quiz-store";
@@ -19,6 +20,11 @@ import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useLandmarkStore } from "@/stores/landmark-store";
 import { useDiscoverySceneStore } from "@/stores/discovery-scene-store";
 import type { LandmarkSceneCommand } from "@/lib/globe/globe-landmark.types";
+import { useGeographyLayerStore } from "@/stores/geography-layer-store";
+import equator from "@/lib/geography/data/equator";
+import { useSceneryStore } from "@/stores/scenery-store";
+import { useCustomJourneySceneStore } from "@/stores/custom-journey-scene-store";
+import { customJourneyRoute, emptyJourney } from "@/lib/custom-journey/model";
 
 const mock = vi.hoisted(() => ({
   options: [] as GlobeEngineOptions[],
@@ -31,6 +37,8 @@ const mock = vi.hoisted(() => ({
   scene: vi.fn(),
   flight: vi.fn(),
   endFlight: vi.fn(),
+  geographyLayers: vi.fn(),
+  scenery: vi.fn(),
 }));
 vi.mock("@/lib/globe/globe-engine", async () => {
   const { WebGLUnavailableError } =
@@ -54,11 +62,25 @@ vi.mock("@/lib/globe/globe-engine", async () => {
       };
       startFlight = mock.flight;
       endFlight = mock.endFlight;
+      setGeographyLayers = mock.geographyLayers;
+      setScenery = mock.scenery;
       focusCountry = mock.focus;
     },
   };
 });
 beforeEach(() => {
+  localStorage.clear();
+  mock.scenery.mockReset();
+  useSceneryStore.setState({
+    preference: "auto",
+    availability: "ready",
+    tier: undefined,
+    storageUnavailable: false,
+  });
+  useCustomJourneySceneStore.setState({ route: null, lease: null });
+  useGeographyLayerStore.setState({ selected: [], layers: {} });
+  mock.geographyLayers.mockReset();
+  usePreferencesStore.setState({ expeditionTravel: "animated" });
   useFlightStore.getState().clear();
   mock.route.mockReset();
   mock.landmarks.mockReset();
@@ -85,6 +107,96 @@ beforeEach(() => {
   useComparisonStore.setState({ countryIds: ["FRA", "JPN"] });
 });
 describe("globe retry isolation", () => {
+  it("suppresses scenery outside Explore and replays current Off during context recovery", async () => {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => mock.options[0].onReady?.());
+    expect(mock.scenery).toHaveBeenLastCalledWith({
+      preference: "auto",
+      visible: true,
+    });
+    act(() => useWorkspaceStore.setState({ activeMode: "quiz" }));
+    expect(mock.scenery).toHaveBeenLastCalledWith({
+      preference: "auto",
+      visible: false,
+    });
+    act(() => mock.options[0].onLifecycleChange?.("context-lost"));
+    act(() => useSceneryStore.getState().setPreference("off"));
+    act(() => mock.options[0].onLifecycleChange?.("ready"));
+    expect(mock.scenery).toHaveBeenLastCalledWith({
+      preference: "off",
+      visible: false,
+    });
+    act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+    expect(mock.scenery).toHaveBeenLastCalledWith({
+      preference: "off",
+      visible: true,
+    });
+    for (const activeMode of ["expeditions", "rankings"] as const) {
+      act(() => useWorkspaceStore.setState({ activeMode }));
+      expect(mock.scenery).toHaveBeenLastCalledWith({
+        preference: "off",
+        visible: false,
+      });
+    }
+  });
+  it("keeps custom routes in Explore and focuses only explicit current-owner requests", async () => {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => mock.options[0].onReady?.());
+    mock.focus.mockClear();
+    const route = customJourneyRoute({
+      ...emptyJourney("device"),
+      countries: ["FRA", "JPN", "BRA"],
+      phase: "active",
+    })!;
+    act(() => useCustomJourneySceneStore.getState().publish(Symbol(), route));
+    expect(mock.route).toHaveBeenLastCalledWith(route);
+    expect(mock.focus).not.toHaveBeenCalled();
+    const focus = (owner: string) =>
+      window.dispatchEvent(
+        new CustomEvent("globeplay:custom-journey-focus", {
+          detail: { owner, id: "JPN" },
+        }),
+      );
+    act(() => focus("wrong-owner"));
+    expect(mock.focus).not.toHaveBeenCalled();
+    act(() => focus("device"));
+    expect(mock.focus).toHaveBeenLastCalledWith("JPN");
+    mock.focus.mockClear();
+    act(() => useWorkspaceStore.setState({ activeMode: "quiz" }));
+    expect(mock.route).toHaveBeenLastCalledWith(null);
+    act(() => focus("device"));
+    expect(mock.focus).not.toHaveBeenCalled();
+    act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+    expect(mock.route).toHaveBeenLastCalledWith(route);
+    expect(mock.focus).not.toHaveBeenCalled();
+    act(() => useCustomJourneySceneStore.setState({ route: null }));
+    expect(mock.route).toHaveBeenLastCalledWith(null);
+  });
+  it("suppresses teaching layers throughout assessments and context recovery while retaining Explore preferences", async () => {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => {
+      useGeographyLayerStore.setState({
+        selected: ["equator"],
+        layers: { equator: { status: "ready", data: equator } },
+      });
+      mock.options[0].onReady?.();
+    });
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([equator]);
+    act(() => mock.options[0].onLifecycleChange?.("context-lost"));
+    act(() => useWorkspaceStore.setState({ activeMode: "expeditions" }));
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([]);
+    act(() => mock.options[0].onLifecycleChange?.("ready"));
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([]);
+    act(() => useWorkspaceStore.setState({ activeMode: "quiz" }));
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([]);
+    expect(useGeographyLayerStore.getState().selected).toEqual(["equator"]);
+    act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+    expect(mock.geographyLayers).toHaveBeenLastCalledWith([equator]);
+    expect(mock.initialize).toHaveBeenCalledOnce();
+  });
   it("reconciles one visibility command and accepts only current-owner Explore model selections", async () => {
     const discovery = {
       scope: "owner-A",
@@ -155,6 +267,40 @@ describe("globe retry isolation", () => {
       useWorkspaceStore.setState({ activeMode: "explore" });
     });
     expect(mock.landmarks).toHaveBeenLastCalledWith(null);
+    expect(mock.initialize).toHaveBeenCalledOnce();
+  });
+  it("clears the latest route during context loss and replays only the current owner on readiness", async () => {
+    const command = {
+      scope: "owner-A:run",
+      stops: [{ id: "petra", latitude: 30.33, longitude: 35.44 }],
+      legs: [],
+      currentStopId: "petra",
+      progress: { current: 1, total: 7 },
+    };
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => {
+      useWorkspaceStore.setState({ activeMode: "expeditions" });
+      useExpeditionRouteStore.setState({ route: command });
+      mock.options[0].onReady?.();
+    });
+    expect(mock.route).toHaveBeenLastCalledWith(command);
+    act(() => mock.options[0].onLifecycleChange?.("context-lost"));
+    act(() => useExpeditionRouteStore.setState({ route: null }));
+    expect(mock.route).toHaveBeenLastCalledWith(null);
+    act(() => mock.options[0].onLifecycleChange?.("ready"));
+    expect(mock.route).toHaveBeenLastCalledWith(null);
+    act(() =>
+      useExpeditionRouteStore.setState({
+        route: { ...command, scope: "owner-B:run" },
+      }),
+    );
+    expect(mock.route).toHaveBeenLastCalledWith({
+      ...command,
+      scope: "owner-B:run",
+    });
+    act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+    expect(mock.route).toHaveBeenLastCalledWith(null);
     expect(mock.initialize).toHaveBeenCalledOnce();
   });
   it("routes competitive quiz candidates through the existing adapter without changing local exploration", async () => {
@@ -285,6 +431,102 @@ describe("globe retry isolation", () => {
   });
 });
 
+it("scopes skip events, bypasses arrival on instant preference and clears natural cues on mode exit", async () => {
+  render(<GlobeStage onAccountOpen={vi.fn()} />);
+  await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+  const command = {
+    ...createFlightPilot(wonders, 0)!,
+    journey: { scope: "run", ordinal: 2, total: 7 },
+  };
+  act(() => {
+    mock.options[0].onReady?.();
+    useWorkspaceStore.setState({ activeMode: "expeditions" });
+    useFlightStore.getState().start(command);
+  });
+  mock.endFlight.mockClear();
+  act(() =>
+    window.dispatchEvent(
+      new CustomEvent("globeplay:skip-flight", {
+        detail: { id: "old-flight" },
+      }),
+    ),
+  );
+  expect(mock.endFlight).not.toHaveBeenCalled();
+  act(() =>
+    window.dispatchEvent(
+      new CustomEvent("globeplay:skip-flight", { detail: { id: command.id } }),
+    ),
+  );
+  expect(mock.endFlight).toHaveBeenCalledWith("skipped");
+  expect(useFlightStore.getState().command).toBeNull();
+  const calls = mock.endFlight.mock.calls.length;
+  act(() =>
+    window.dispatchEvent(
+      new CustomEvent("globeplay:skip-flight", { detail: { id: command.id } }),
+    ),
+  );
+  expect(mock.endFlight).toHaveBeenCalledTimes(calls);
+  act(() => {
+    useFlightStore.getState().start(command);
+    usePreferencesStore.setState({ expeditionTravel: "instant" });
+  });
+  expect(mock.endFlight).toHaveBeenCalledWith("instant");
+  expect(useFlightStore.getState().command).toBeNull();
+  expect(useFlightStore.getState().arrival).toBeNull();
+  act(() => {
+    usePreferencesStore.setState({ expeditionTravel: "animated" });
+    useFlightStore.getState().start(command);
+  });
+  act(() =>
+    mock.options[0].onFlightEnd?.({
+      id: command.id,
+      reason: "arrived",
+    } as Parameters<NonNullable<GlobeEngineOptions["onFlightEnd"]>>[0]),
+  );
+  expect(useFlightStore.getState().arrival?.id).toBe(command.id);
+  act(() => mock.options[0].onLifecycleChange?.("context-lost"));
+  expect(useFlightStore.getState().arrival).toBeNull();
+  act(() => {
+    mock.options[0].onLifecycleChange?.("ready");
+    useFlightStore.getState().start(command);
+  });
+  act(() =>
+    mock.options[0].onFlightEnd?.({
+      id: command.id,
+      reason: "arrived",
+    } as Parameters<NonNullable<GlobeEngineOptions["onFlightEnd"]>>[0]),
+  );
+  expect(useFlightStore.getState().arrival?.id).toBe(command.id);
+  act(() => useWorkspaceStore.setState({ activeMode: "explore" }));
+  expect(useFlightStore.getState().arrival).toBeNull();
+});
+
+it("a reduced-motion change ends an active flight immediately without arrival", async () => {
+  const motion = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => motion),
+  );
+  try {
+    render(<GlobeStage onAccountOpen={vi.fn()} />);
+    await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
+    act(() => {
+      mock.options[0].onReady?.();
+      useWorkspaceStore.setState({ activeMode: "expeditions" });
+      useFlightStore.getState().start(createFlightPilot(wonders, 0)!);
+    });
+    act(() => {
+      motion.matches = true;
+      motion.dispatchEvent(new Event("change"));
+    });
+    expect(mock.endFlight).toHaveBeenCalledWith("reduced-motion");
+    expect(useFlightStore.getState().command).toBeNull();
+    expect(useFlightStore.getState().arrival).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("zooms quiz review to the closest view and refocuses repeat clicks on the same country", async () => {
   render(<GlobeStage onAccountOpen={vi.fn()} />);
   await waitFor(() => expect(mock.initialize).toHaveBeenCalledOnce());
@@ -322,12 +564,25 @@ it("waits for the committed destination route before starting flight", async () 
   act(() => {
     mock.options[0].onReady?.();
     useWorkspaceStore.setState({ activeMode: "expeditions" });
-    useExpeditionRouteStore.getState().setRoute({ stops, activeIndex: 3 });
+    useExpeditionRouteStore.getState().setRoute({
+      scope: "run",
+      stops: stops.slice(0, 4),
+      legs: [],
+      currentStopId: "reef",
+      progress: { current: 4, total: 7 },
+    });
     useFlightStore.getState().start(command);
   });
   expect(mock.flight).not.toHaveBeenCalled();
   act(() =>
-    useExpeditionRouteStore.getState().setRoute({ stops, activeIndex: 4 }),
+    useExpeditionRouteStore.getState().setRoute({
+      scope: "run",
+      stops: stops.slice(0, 4),
+      legs: [],
+      currentStopId: null,
+      progress: { current: 5, total: 7 },
+      flightId: command.id,
+    }),
   );
   expect(mock.flight).toHaveBeenCalledWith(command);
   expect(mock.route.mock.invocationCallOrder.at(-1)).toBeLessThan(

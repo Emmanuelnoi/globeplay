@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { GlobeWorkspace } from "./globe-workspace";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
+import { useGeographyLayerStore } from "@/stores/geography-layer-store";
 vi.mock("./use-local-progress", () => ({ useLocalProgress: () => {} }));
 vi.mock("./use-comparison-url", () => ({ useComparisonUrl: () => {} }));
 vi.mock("./globe-stage", () => ({ GlobeStage: () => <div>Globe</div> }));
@@ -26,6 +27,27 @@ beforeEach(() => {
   );
   useWorkspaceStore.setState({ activeMode: "expeditions", announcement: "" });
   useExpeditionRouteStore.setState({ active: false, unsaved: false });
+  useGeographyLayerStore.setState({ selected: [], expanded: false });
+});
+it("opens relevant teaching layers only after the checkpoint is saved", async () => {
+  render(<GlobeWorkspace initialMode="expeditions" />);
+  act(() => useExpeditionRouteStore.getState().setProgressState(true, true));
+  const open = () =>
+    window.dispatchEvent(
+      new CustomEvent("globeplay:explore-layers", {
+        detail: { ids: ["time", "invalid"] },
+      }),
+    );
+  act(open);
+  expect(useWorkspaceStore.getState().activeMode).toBe("expeditions");
+  expect(useGeographyLayerStore.getState().selected).toEqual([]);
+  act(() => useExpeditionRouteStore.getState().setProgressState(true, false));
+  await act(async () => {
+    open();
+  });
+  expect(useWorkspaceStore.getState().activeMode).toBe("explore");
+  expect(useGeographyLayerStore.getState().selected).toEqual(["time"]);
+  expect(useGeographyLayerStore.getState().expanded).toBe(true);
 });
 it("blocks mode and browser history changes during an unsaved checkpoint, then permits saved exits", () => {
   render(<GlobeWorkspace initialMode="expeditions" />);

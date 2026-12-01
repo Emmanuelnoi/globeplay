@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Route, Clock3, Check, MapPin, ListFilter, Flag } from "lucide-react";
+import { Route, Clock3, ListFilter, Flag } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
 import { DailyEntry } from "@/components/daily/daily-entry";
+import type { Journey } from "@/lib/expeditions/journey";
+import { RouteItinerary } from "./route-itinerary";
 
 export type LibraryEntry = {
   id: string;
@@ -293,6 +295,8 @@ export function ExpeditionLibrary({
 
 export function ExpeditionPreview({
   pack,
+  journey,
+  owner = journey?.checkpoint.owner ?? "device",
   savedStops,
   mismatch,
   locked,
@@ -301,6 +305,8 @@ export function ExpeditionPreview({
   onBack,
 }: {
   pack: Expedition;
+  journey?: Journey;
+  owner?: string;
   savedStops: number;
   mismatch: boolean;
   locked: boolean;
@@ -361,29 +367,7 @@ export function ExpeditionPreview({
           max={pack.stops.length}
         />
       </div>
-      <ol className="expedition-route-preview" aria-label="Route stops">
-        {pack.stops.map((stop, index) => (
-          <li key={stop.id} data-completed={index < savedStops}>
-            <span className="expedition-itinerary-marker" aria-hidden="true">
-              {index < savedStops ? (
-                <Icon icon={Check} size={16} />
-              ) : (
-                <Icon icon={MapPin} size={16} />
-              )}
-            </span>
-            <strong>
-              {stop.title}
-              {index < savedStops ? (
-                <span className="sr-only"> · Saved</span>
-              ) : null}
-            </strong>
-            <span>
-              {stop.locationLabel ??
-                `${stop.camera.latitude}°, ${stop.camera.longitude}°`}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <RouteItinerary pack={pack} journey={journey} owner={owner} preview />
     </div>
   );
 }

@@ -6,9 +6,7 @@ import type {
 } from "./globe-flight.types";
 import {
   ACESFilmicToneMapping,
-  AdditiveBlending,
   AmbientLight,
-  BackSide,
   BufferGeometry,
   Color,
   DirectionalLight,
@@ -23,7 +21,6 @@ import {
   Points,
   PointsMaterial,
   Scene,
-  ShaderMaterial,
   SphereGeometry,
   SRGBColorSpace,
   TextureLoader,
@@ -58,8 +55,17 @@ import type {
 import { GlobeRenderScheduler } from "./globe-render-scheduler";
 import { GlobeInitializationProgress } from "./globe-initialization-progress";
 import { globeView } from "./globe-view";
-import { GlobeRouteLayer, routeArc, routePosition } from "./globe-route-layer";
+import {
+  GlobeRouteLayer,
+  routeArc,
+  routePosition,
+  validRouteCommand,
+} from "./globe-route-layer";
 import { GlobeLandmarkLayer } from "./globe-landmark-layer";
+import { GlobeGeographyLayer } from "./globe-geography-layer";
+import { GlobeEnvironmentLayer } from "./globe-environment-layer";
+import type { SceneryCommand } from "./globe-environment.types";
+import type { GeographyLayerData } from "@/lib/geography/contracts";
 import type {
   GlobeLandmarkCommand,
   DiscoverySceneCommand,
@@ -179,51 +185,6 @@ function createOrbitalGrid(registry: GlobeResourceRegistry, segments: number) {
   return group;
 }
 
-function createAtmosphere(
-  registry: GlobeResourceRegistry,
-  capabilities: GlobeCapabilities,
-) {
-  const geometry = registry.track(
-    new SphereGeometry(
-      ATMOSPHERE_RADIUS,
-      capabilities.sphereSegments,
-      capabilities.sphereRows,
-    ),
-  );
-  const material = registry.track(
-    new ShaderMaterial({
-      transparent: true,
-      side: BackSide,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      uniforms: {
-        glowColor: { value: new Color(0x4b8dff) },
-      },
-      vertexShader: `
-        varying vec3 vNormal;
-        varying vec3 vWorldPosition;
-        void main() {
-          vNormal = normalize(normalMatrix * normal);
-          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-          vWorldPosition = worldPosition.xyz;
-          gl_Position = projectionMatrix * viewMatrix * worldPosition;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 glowColor;
-        varying vec3 vNormal;
-        varying vec3 vWorldPosition;
-        void main() {
-          vec3 viewDirection = normalize(cameraPosition - vWorldPosition);
-          float rim = pow(1.0 - max(dot(vNormal, viewDirection), 0.0), 9.0);
-          gl_FragColor = vec4(glowColor, rim * 0.09);
-        }
-      `,
-    }),
-  );
-  return new Mesh(geometry, material);
-}
-
 function createCountryBoundaries(
   registry: GlobeResourceRegistry,
   boundaryData: GlobeBoundaryData,
@@ -281,10 +242,20 @@ export class GlobeEngine implements GlobeEngineController {
   private qualityTier = "unknown";
   private countryInteraction: GlobeCountryInteraction | null = null;
   private routeLayer: GlobeRouteLayer | null = null;
+  private routeFocusKey: string | null = null;
   private landmarkLayer: GlobeLandmarkLayer | null = null;
+  private teachingLayer: GlobeGeographyLayer | null = null;
+  private environmentLayer: GlobeEnvironmentLayer | null = null;
+  private sceneryCommand: SceneryCommand = {
+    preference: "auto",
+    visible: false,
+  };
+  private sceneryLandmarks: readonly { latitude: number; longitude: number }[] =
+    [];
   private discoveryCommand: DiscoverySceneCommand | null = null;
   private flightLayer: GlobeFlightLayer | null = null;
   private flightPublishedAt = -Infinity;
+  private flightWasHidden = false;
   private readonly flightCameraPosition = new Vector3();
   private routeTween: {
     points: Vector3[];
@@ -484,7 +455,6 @@ export class GlobeEngine implements GlobeEngineController {
     this.scene.add(
       earthGroup,
       createOrbitalGrid(this.resources, capabilities.sphereSegments),
-      createAtmosphere(this.resources, capabilities),
     );
 
     // Uniform fill keeps geography readable on the side facing away from the sun.
@@ -498,6 +468,7 @@ export class GlobeEngine implements GlobeEngineController {
 
     this.observeContainer();
     this.resize();
+    this.setScenery(this.sceneryCommand);
     this.initializationProgress.ready();
     this.options.onReady?.();
     this.publishView();
@@ -571,28 +542,53 @@ export class GlobeEngine implements GlobeEngineController {
   }
 
   setRoute(command: GlobeRouteCommand | null) {
-    this.endFlight("cancelled");
     if (!this.earthGroup || !this.controls || this.disposed) return;
-    this.cancelRouteAnimation();
+    if (command && !validRouteCommand(command)) command = null;
+    if (this.flightLayer && this.flightLayer.command.id !== command?.flightId)
+      this.endFlight("cancelled");
     if (!this.routeLayer) {
-      this.routeLayer = new GlobeRouteLayer();
+      this.routeLayer = new GlobeRouteLayer(this.capabilities?.tier);
       this.earthGroup.add(this.routeLayer.group);
     }
     this.routeLayer.setRoute(command);
-    const stop =
-      command &&
-      (command.revealedCount === undefined ||
-        command.activeIndex < command.revealedCount)
-        ? command.stops[command.activeIndex]
-        : undefined;
-    if (!stop || !this.routeLayer.group.children.length) {
-      this.requestRender();
-      return;
+    this.routeLayer.setFlight(
+      this.flightLayer?.command.from ?? null,
+      this.flightLayer?.command.to,
+    );
+    this.publishRouteMetrics();
+    const stop = command?.stops.find(
+      (stop) => stop.id === command.currentStopId,
+    );
+    const focusKey =
+      stop && command ? JSON.stringify([command.scope, stop.id]) : null;
+    if (!focusKey || command?.focusOnChange === false)
+      this.cancelRouteAnimation();
+    else if (focusKey !== this.routeFocusKey && stop) {
+      const fresh =
+        command?.focusAt !== undefined &&
+        performance.now() - command.focusAt >= 0 &&
+        performance.now() - command.focusAt < 900;
+      this.focusSurface(
+        stop.latitude,
+        stop.longitude,
+        fresh && !this.contextLost && !this.documentHidden,
+      );
     }
-    this.focusSurface(stop.latitude, stop.longitude);
+    this.routeFocusKey = focusKey;
+    this.requestRender();
   }
 
-  private focusSurface(latitude: number, longitude: number) {
+  private publishRouteMetrics() {
+    if (!this.renderer) return;
+    this.renderer.domElement.dataset.routeStopCount = String(
+      this.routeLayer?.stopCount ?? 0,
+    );
+    this.renderer.domElement.dataset.routeLegCount = String(
+      this.routeLayer?.legCount ?? 0,
+    );
+  }
+
+  private focusSurface(latitude: number, longitude: number, animate = true) {
     if (!this.controls || !this.earthGroup) return;
     this.cancelRouteAnimation();
     this.controls.autoRotate = false;
@@ -606,7 +602,8 @@ export class GlobeEngine implements GlobeEngineController {
       .localToWorld(routePosition(latitude, longitude))
       .normalize()
       .multiplyScalar(Math.max(this.controls.minDistance, 6.5));
-    if (this.options.reducedMotion) this.camera.position.copy(target);
+    if (this.options.reducedMotion || !animate)
+      this.camera.position.copy(target);
     else
       this.routeTween = {
         points: routeArc(this.camera.position, target, 100),
@@ -619,6 +616,8 @@ export class GlobeEngine implements GlobeEngineController {
   }
 
   setLandmarks(command: GlobeLandmarkCommand | null) {
+    this.sceneryLandmarks = command?.landmarks ?? [];
+    this.environmentLayer?.setLandmarkClearSpace(this.sceneryLandmarks);
     if (!this.earthGroup || !this.capabilities || this.disposed) return;
     if (!this.landmarkLayer && command?.landmarks.length) {
       this.landmarkLayer = new GlobeLandmarkLayer(
@@ -699,6 +698,9 @@ export class GlobeEngine implements GlobeEngineController {
     )
       return;
     this.flightLayer = new GlobeFlightLayer(command, this.flightResources());
+    this.flightWasHidden = this.documentHidden;
+    this.routeLayer?.setFlight(command.from, command.to);
+    this.publishRouteMetrics();
     this.earthGroup.add(this.flightLayer.group);
     this.flightPublishedAt = -Infinity;
     this.controls.autoRotate = false;
@@ -723,7 +725,14 @@ export class GlobeEngine implements GlobeEngineController {
     const flight = this.flightLayer;
     if (!flight) return;
     this.flightLayer = null;
-    if (reason !== "cancelled" && this.earthGroup && this.controls) {
+    this.routeLayer?.setFlight(null);
+    this.publishRouteMetrics();
+    if (
+      reason !== "cancelled" &&
+      flight.following &&
+      this.earthGroup &&
+      this.controls
+    ) {
       // Clear residual drag momentum before settling at the destination.
       const damping = this.controls.enableDamping;
       this.controls.enableDamping = false;
@@ -798,6 +807,74 @@ export class GlobeEngine implements GlobeEngineController {
     this.requestRender();
   }
 
+  setGeographyLayers(layers: readonly GeographyLayerData[]) {
+    if (this.disposed || !this.earthGroup || !this.capabilities) return;
+    if (!this.teachingLayer && layers.length) {
+      this.teachingLayer = new GlobeGeographyLayer(
+        this.capabilities.tier,
+        this.container,
+      );
+      this.earthGroup.add(this.teachingLayer.group);
+    }
+    this.teachingLayer?.setLayers(layers);
+    if (this.renderer)
+      this.renderer.domElement.dataset.geographyLayers =
+        this.teachingLayer?.enabledIds.join(",") ?? "";
+    this.requestRender();
+  }
+
+  setScenery(command: SceneryCommand) {
+    this.sceneryCommand = {
+      preference: command.preference === "off" ? "off" : "auto",
+      visible: command.visible === true,
+    };
+    if (this.disposed || !this.earthGroup || !this.capabilities) return;
+    try {
+      if (
+        this.sceneryCommand.preference === "off" ||
+        !this.sceneryCommand.visible ||
+        this.capabilities.tier === "low"
+      ) {
+        this.environmentLayer?.dispose();
+        this.environmentLayer = null;
+      } else if (!this.environmentLayer) {
+        this.environmentLayer = new GlobeEnvironmentLayer(
+          this.capabilities.tier,
+        );
+        this.environmentLayer.setLandmarkClearSpace(this.sceneryLandmarks);
+        this.environmentLayer.initialize();
+        this.earthGroup.add(this.environmentLayer.group);
+      }
+      this.options.onSceneryStatus?.("ready", this.capabilities.tier);
+    } catch {
+      this.environmentLayer?.dispose();
+      this.environmentLayer = null;
+      this.options.onSceneryStatus?.("unavailable", this.capabilities.tier);
+    }
+    this.updateSceneryZoom();
+    this.publishSceneryMetrics();
+    this.requestRender();
+  }
+  private updateSceneryZoom() {
+    if (!this.environmentLayer) return;
+    this.environmentLayer.updateZoom(
+      this.camera.position.length() /
+        Math.max(4.5, (this.controls?.minDistance ?? 4.5) * 1.01),
+    );
+  }
+  private publishSceneryMetrics() {
+    if (!this.renderer) return;
+    const data = this.renderer.domElement.dataset;
+    data.sceneryAtmosphere = String(
+      this.environmentLayer?.atmosphereCount ?? 0,
+    );
+    data.sceneryClouds = String(this.environmentLayer?.cloudCount ?? 0);
+    data.sceneryTerrain = String(
+      this.environmentLayer?.visibleTerrainCount ?? 0,
+    );
+    data.sceneryLayers = this.environmentLayer ? "1" : "0";
+  }
+
   async retryGeography() {
     if (
       this.disposed ||
@@ -828,8 +905,14 @@ export class GlobeEngine implements GlobeEngineController {
     this.routeTween = null;
     this.routeLayer?.dispose();
     this.routeLayer = null;
+    this.routeFocusKey = null;
     this.landmarkLayer?.dispose();
     this.landmarkLayer = null;
+    this.teachingLayer?.dispose();
+    this.teachingLayer = null;
+    this.environmentLayer?.dispose();
+    this.environmentLayer = null;
+    this.sceneryLandmarks = [];
     this.discoveryCommand = null;
     this.scene.clear();
     this.resources.dispose();
@@ -897,7 +980,14 @@ export class GlobeEngine implements GlobeEngineController {
     }
     const cameraChanged = this.controls.update();
     if (this.needsRender || cameraChanged || this.controls.autoRotate) {
+      this.updateSceneryZoom();
+      this.publishSceneryMetrics();
       this.countryInteraction?.updateMarkerScale();
+      this.teachingLayer?.updateLabels(
+        this.camera,
+        this.container.clientWidth,
+        this.container.clientHeight,
+      );
       this.renderer.render(this.scene, this.camera);
       this.renderCount += 1;
       this.renderer.domElement.dataset.renderCount = String(this.renderCount);
@@ -909,6 +999,14 @@ export class GlobeEngine implements GlobeEngineController {
       );
       this.needsRender = false;
       this.lastFrameTimeMs = performance.now() - frameStartedAt;
+      this.renderer.domElement.dataset.frameTimeMs =
+        this.lastFrameTimeMs.toFixed(3);
+      this.renderer.domElement.dataset.drawCalls = String(
+        this.renderer.info.render.calls,
+      );
+      this.renderer.domElement.dataset.renderTriangles = String(
+        this.renderer.info.render.triangles,
+      );
       this.sampleFrames += 1;
       if (this.recoveringContext) {
         this.recoveringContext = false;
@@ -1002,6 +1100,8 @@ export class GlobeEngine implements GlobeEngineController {
     event.preventDefault();
     if (this.disposed) return;
     this.contextLost = true;
+    if (this.routeTween) this.camera.position.copy(this.routeTween.to);
+    this.cancelRouteAnimation();
     this.landmarkLayer?.finishReveal();
     this.endFlight("context-lost");
     this.countryInteraction?.setEnabled(false);
@@ -1027,6 +1127,15 @@ export class GlobeEngine implements GlobeEngineController {
 
   private readonly handleVisibilityChange = () => {
     this.documentHidden = document.hidden;
+    if (this.documentHidden && this.flightLayer) this.flightWasHidden = true;
+    if (!this.documentHidden && this.flightWasHidden) {
+      this.flightWasHidden = false;
+      this.endFlight("interrupted");
+    }
+    if (this.documentHidden && this.routeTween) {
+      this.camera.position.copy(this.routeTween.to);
+      this.cancelRouteAnimation();
+    }
     if (this.documentHidden) this.landmarkLayer?.finishReveal();
     this.updateSchedulerSuspension();
     if (!this.documentHidden) this.requestRender();

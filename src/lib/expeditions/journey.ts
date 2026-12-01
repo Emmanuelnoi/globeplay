@@ -29,6 +29,23 @@ export type RestoreResult =
   | { status: "ready"; journey: Journey }
   | { status: "incompatible" | "invalid" };
 
+export function validatedJourneyAttemptCount(
+  pack: Expedition,
+  journey: Journey,
+  owner: string,
+): number | null {
+  const restored = restoreJourney(pack, owner, journey.checkpoint);
+  if (restored.status !== "ready") return null;
+  const count = restored.journey.checkpoint.attempts.length;
+  if (
+    (journey.phase === "feedback" && count === 0) ||
+    (journey.phase === "complete" && count !== pack.stops.length) ||
+    (journey.phase === "answering" && count === pack.stops.length)
+  )
+    return null;
+  return count;
+}
+
 export function startJourney(pack: Expedition, owner: string): Journey {
   const checkpoint = checkpointSchema.parse({
     schemaVersion: 1,

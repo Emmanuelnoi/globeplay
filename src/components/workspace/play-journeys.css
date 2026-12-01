@@ -1546,6 +1546,39 @@
 .expedition-flight-title-compact {
   display: none;
 }
+.expedition-arrival {
+  display: flex;
+  transform-origin: left center;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--gp-accent-hover);
+  animation: expedition-arrival-confirm 180ms ease-out both;
+}
+@keyframes expedition-arrival-confirm {
+  0% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  25%,
+  75% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .expedition-arrival {
+    display: none;
+    animation: none;
+  }
+}
 .expedition-workbench[data-flight-active="true"] .expedition-owner {
   display: none;
 }
@@ -1570,6 +1603,7 @@
 @media (min-width: 640px) {
   .expedition-runner-chrome {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 24px;
     margin-bottom: 8px;
@@ -1577,8 +1611,8 @@
   .expedition-runner-chrome .expedition-stop-bar {
     flex: 1;
   }
-  .expedition-runner-chrome .expedition-stop-progress {
-    order: -1;
+  .expedition-runner-chrome .route-itinerary {
+    flex: 0 0 100%;
   }
 }
 @media (max-width: 639px) {
@@ -1719,4 +1753,90 @@
   margin: 0;
   font-size: 12px;
   color: var(--gp-text-muted);
+}
+.route-itinerary {
+  border-top: 1px solid var(--gp-border);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.route-itinerary > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: list-item;
+  align-content: center;
+  font-weight: 650;
+  padding-block: 10px;
+}
+.route-itinerary ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.route-itinerary li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--gp-border);
+  padding-block: 8px;
+}
+.route-itinerary button {
+  min-height: 44px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.route-itinerary-marker {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--gp-border-strong);
+  font: 12px/18px var(--font-mono);
+}
+.route-itinerary li[data-revealed="true"] .route-itinerary-marker {
+  border-radius: 50%;
+  border-color: var(--gp-accent);
+}
+.route-itinerary li[data-route-state="Current"] .route-itinerary-marker {
+  outline: 1px solid var(--gp-accent);
+  outline-offset: 3px;
+}
+.route-itinerary-state {
+  color: var(--gp-text-muted);
+  margin-left: auto;
+  font-size: 12px;
+}
+.route-itinerary-description {
+  color: var(--gp-text-muted);
+  margin-block: 8px;
+}
+.route-itinerary summary:focus-visible,
+.route-itinerary button:focus-visible {
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 639px), (pointer: coarse) {
+  .route-itinerary {
+    font-size: 15px;
+  }
+  .route-itinerary summary,
+  .route-itinerary button {
+    min-height: 48px;
+  }
+}
+@media (max-width: 639px) {
+  .expedition-runner .expedition-runner-chrome {
+    flex-wrap: wrap;
+  }
+  .expedition-runner-chrome .expedition-stop-bar {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .expedition-runner-chrome .route-itinerary {
+    flex: 0 0 100%;
+    min-width: 0;
+    order: 2;
+  }
 }

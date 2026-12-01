@@ -1,0 +1,101 @@
+{
+  "observed": [
+    {
+      "id": "64f28545-f005-4597-96bb-3274550a459d",
+      "text": "Ready for the next stop",
+      "taskPresent": true,
+      "hidden": "true",
+      "duration": "0.18s",
+      "stops": "1",
+      "models": "1"
+    }
+  ],
+  "report": {
+    "id": "64f28545-f005-4597-96bb-3274550a459d",
+    "reason": "arrived",
+    "following": true,
+    "elapsedMs": 4000,
+    "frameSamples": 26,
+    "frameIntervalMs": {
+      "median": 149.89999999999964,
+      "p95": 216.60000000000036,
+      "worst": 233.29999999999927
+    },
+    "cpuFrameMs": {
+      "median": 0.8999999985098839,
+      "p95": 3.0999999940395355,
+      "worst": 21.200000002980232
+    },
+    "before": {
+      "geometries": 23,
+      "textures": 3,
+      "drawCalls": 23
+    },
+    "during": {
+      "geometries": 27,
+      "textures": 3,
+      "drawCalls": 27
+    },
+    "after": {
+      "geometries": 23,
+      "textures": 3,
+      "drawCalls": 27
+    }
+  },
+  "checkpointBefore": {
+    "schemaVersion": 1,
+    "owner": "device",
+    "packId": "wonders-of-the-world",
+    "contentVersion": 2,
+    "scoringVersion": 1,
+    "revision": 3,
+    "runId": "a898180f-8a80-421c-b3d8-2b4211cb20cf",
+    "checkpoint": {
+      "schemaVersion": 1,
+      "owner": "device",
+      "packId": "wonders-of-the-world",
+      "contentVersion": 2,
+      "scoringVersion": 1,
+      "attempts": [
+        {
+          "stopId": "petra",
+          "answer": "JOR",
+          "hintIndices": []
+        }
+      ]
+    },
+    "phase": "answering",
+    "currentHints": [],
+    "activeMilliseconds": 790,
+    "completedStops": 1,
+    "totalStops": 7
+  },
+  "checkpointAfter": {
+    "schemaVersion": 1,
+    "owner": "device",
+    "packId": "wonders-of-the-world",
+    "contentVersion": 2,
+    "scoringVersion": 1,
+    "revision": 3,
+    "runId": "a898180f-8a80-421c-b3d8-2b4211cb20cf",
+    "checkpoint": {
+      "schemaVersion": 1,
+      "owner": "device",
+      "packId": "wonders-of-the-world",
+      "contentVersion": 2,
+      "scoringVersion": 1,
+      "attempts": [
+        {
+          "stopId": "petra",
+          "answer": "JOR",
+          "hintIndices": []
+        }
+      ]
+    },
+    "phase": "answering",
+    "currentHints": [],
+    "activeMilliseconds": 790,
+    "completedStops": 1,
+    "totalStops": 7
+  }
+}
