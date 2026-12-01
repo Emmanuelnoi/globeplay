@@ -90,7 +90,7 @@ export function ScenerySettings({
         }
       }}
     >
-      <summary aria-controls={panelId}>Scenery</summary>
+      <summary aria-controls={open ? panelId : undefined}>Scenery</summary>
       {open
         ? createPortal(
             <div ref={panel} id={panelId} className="scenery-settings-panel">

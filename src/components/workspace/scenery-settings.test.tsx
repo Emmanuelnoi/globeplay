@@ -11,10 +11,15 @@ beforeEach(() =>
 );
 it("exposes one labeled Auto/Off setting and reports errors only inside the open disclosure", async () => {
   const view = render(<ScenerySettings suppressed />);
+  const summary = view.container.querySelector("summary")!;
+  expect(summary).not.toHaveAttribute("aria-controls");
   expect(screen.queryByText("Scenery unavailable.")).toBeNull();
   view.container.querySelector("details")!.open = true;
   fireEvent(view.container.querySelector("details")!, new Event("toggle"));
   expect(await screen.findByText("Scenery unavailable.")).toBeVisible();
+  expect(
+    document.getElementById(summary.getAttribute("aria-controls")!),
+  ).toContainElement(screen.getByText("Scenery unavailable."));
   expect(screen.getByText(/hidden outside Explore/)).toBeVisible();
   fireEvent.click(screen.getByRole("radio", { name: "Off" }));
   expect(screen.getByRole("radio", { name: "Off" })).toBeChecked();
@@ -23,5 +28,6 @@ it("exposes one labeled Auto/Off setting and reports errors only inside the open
     key: "Escape",
   });
   expect(view.container.querySelector("details")!.open).toBe(false);
-  expect(view.container.querySelector("summary")).toHaveFocus();
+  expect(summary).toHaveFocus();
+  expect(summary).not.toHaveAttribute("aria-controls");
 });
