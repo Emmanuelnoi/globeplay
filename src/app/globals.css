@@ -3,6 +3,8 @@
 @import "../components/workspace/play-journeys.css";
 @import "../components/discoveries/discoveries.css";
 @import "../components/geography/geography-layers.css";
+@import "../components/custom-journey/custom-journey.css";
+@import "../components/workspace/scenery-settings.css";
 
 .local-progress-status {
   display: flex;

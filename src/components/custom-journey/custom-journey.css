@@ -1,0 +1,99 @@
+.custom-journey {
+  border-top: 1px solid var(--border);
+  margin-block: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.custom-journey summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+}
+.custom-journey h3 {
+  font-size: 16px;
+  font-weight: 650;
+  margin-block: 12px;
+}
+.custom-journey-note {
+  color: var(--muted);
+  font-size: 12px;
+  margin-block: 8px;
+}
+.custom-journey label {
+  display: block;
+  margin-top: 12px;
+}
+.custom-journey input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--foreground);
+}
+.custom-journey button {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.custom-journey-search {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.custom-journey-itinerary {
+  list-style: none;
+  padding: 0;
+  margin-block: 12px;
+}
+.custom-journey-itinerary li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  padding-block: 10px;
+}
+.custom-journey-itinerary li > span > span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.custom-journey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px;
+}
+.custom-journey-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.custom-journey table {
+  width: 100%;
+  min-width: 360px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.custom-journey :is(th, td) {
+  border-bottom: 1px solid var(--border);
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+.custom-journey :is(button, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 639px), (pointer: coarse) {
+  .custom-journey :is(button, input, summary) {
+    min-height: 48px;
+  }
+}

@@ -1,6 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useCustomJourneySceneStore } from "@/stores/custom-journey-scene-store";
+import { ScenerySettings } from "./scenery-settings";
+import {
+  connectSceneryPreferences,
+  SCENERY_KEY,
+  useSceneryStore,
+} from "@/stores/scenery-store";
 import {
   CircleUserRound,
   Crosshair,
@@ -90,6 +103,8 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     (state) => state.expeditionTravel === "instant",
   );
   const expeditionRoute = useExpeditionRouteStore((state) => state.route);
+  const customRoute = useCustomJourneySceneStore((state) => state.route);
+  const scenery = useSceneryStore((state) => state.preference);
   const landmarks = useLandmarkStore((state) => state.command);
   const discoveries = useDiscoverySceneStore((state) => state.command);
   const selectedLayers = useGeographyLayerStore((state) => state.selected);
@@ -122,6 +137,30 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const quizFocusedRef = useRef<string | null>(null);
   const focusedVersionRef = useRef(0);
   const hoveredCountry = hoveredId ? getCountryById(hoveredId) : undefined;
+
+  useEffect(() => {
+    let connection: ReturnType<typeof connectSceneryPreferences> | undefined;
+    try {
+      connection = connectSceneryPreferences(window.localStorage);
+    } catch {
+      useSceneryStore.setState({ storageUnavailable: true });
+    }
+    const refresh = (event: StorageEvent) => {
+      if (event.key === SCENERY_KEY || event.key === null)
+        connection?.refresh();
+    };
+    window.addEventListener("storage", refresh);
+    return () => {
+      connection?.dispose();
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    engineRef.current?.setScenery?.({
+      preference: scenery,
+      visible: activeMode === "explore",
+    });
+  }, [scenery, activeMode, status]);
 
   useEffect(() => {
     let connection: ReturnType<typeof connectGeographyPreferences> | undefined;
@@ -175,6 +214,9 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
         if (!active) return;
         const engine = new GlobeEngine(host, {
           reducedMotion,
+          onSceneryStatus: (availability, tier) => {
+            if (active) useSceneryStore.setState({ availability, tier });
+          },
           onFlightUpdate: (snapshot) => {
             if (active) useFlightStore.getState().update(snapshot);
           },
@@ -394,11 +436,32 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
     competitiveQuiz,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     engineRef.current?.setRoute?.(
-      activeMode === "expeditions" ? expeditionRoute : null,
+      activeMode === "expeditions"
+        ? expeditionRoute
+        : activeMode === "explore"
+          ? customRoute
+          : null,
     );
-  }, [activeMode, status, expeditionRoute]);
+  }, [activeMode, status, expeditionRoute, customRoute]);
+  useEffect(() => {
+    const focus = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const route = useCustomJourneySceneStore.getState().route;
+      if (
+        useWorkspaceStore.getState().activeMode !== "explore" ||
+        !route ||
+        route.scope !== `custom-journey:${detail?.owner}` ||
+        !route.stops.some((stop) => stop.id === detail?.id)
+      )
+        return;
+      engineRef.current?.focusCountry(detail.id);
+    };
+    window.addEventListener("globeplay:custom-journey-focus", focus);
+    return () =>
+      window.removeEventListener("globeplay:custom-journey-focus", focus);
+  }, []);
   useEffect(() => {
     // Clear even during context recovery, before any scene can be redrawn.
     const engine = engineRef.current;
@@ -626,6 +689,10 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
       </div>
 
       <div className="globe-controls" role="group" aria-label="Globe controls">
+        <ScenerySettings
+          unavailable={status === "unavailable" || status === "error"}
+          suppressed={activeMode !== "explore"}
+        />
         <button
           type="button"
           disabled={!isInteractive || !motionAllowed}

@@ -2,11 +2,13 @@ import { useLocalProgressStore } from "@/stores/local-progress-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useDiscoveryStore } from "@/stores/discovery-store";
 import { hasUnsavedQuiz, useQuizStore } from "@/stores/quiz-store";
+import { hasUnsavedCustomJourneys } from "@/stores/custom-journey-store";
 
 export function hasUnsavedLocalChanges() {
   const progress = useLocalProgressStore.getState();
   return (
     hasUnsavedQuiz() ||
+    hasUnsavedCustomJourneys() ||
     progress.unsaved > 0 ||
     progress.status === "saving" ||
     (progress.status === "loading" &&
@@ -34,12 +36,14 @@ export function startLeaveProtection() {
   const unsubscribePreferences = usePreferencesStore.subscribe(update);
   const unsubscribeDiscovery = useDiscoveryStore.subscribe(update);
   const unsubscribeQuiz = useQuizStore.subscribe(update);
+  window.addEventListener("globeplay:custom-journey-changed", update);
   update();
   return () => {
     unsubscribeProgress();
     unsubscribePreferences();
     unsubscribeDiscovery();
     unsubscribeQuiz();
+    window.removeEventListener("globeplay:custom-journey-changed", update);
     window.removeEventListener("beforeunload", warn);
   };
 }
