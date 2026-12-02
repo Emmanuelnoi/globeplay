@@ -1,137 +1,70 @@
 # GlobePlay
 
-GlobePlay is a local-first geography learning product built with Next.js and
-React, with a persistent Three.js globe, accessible country search, and
-shareable country comparisons. The workspace follows the locked dark-blue
-Nocturne design system.
+GlobePlay is a local-first geography learning app. Explore a 3D globe, compare countries, practice with quizzes, and follow expeditions through real places. Guest play works without an account, and progress saves in this browser.
 
-## Requirements
+[Open GlobePlay](https://globeplay.vercel.app/) · [Run locally](#run-locally) · [Release checklist](docs/testing/SPRINT9_RELEASE_ACCEPTANCE.md)
 
-- Node.js 22
-- pnpm 10
+![GlobePlay Explore workspace with a 3D globe, country search, and geography layers](docs/geography-layers/desktop-all-layers.png)
+
+## What you can do
+
+| Activity        | How it works                                                                                                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Explore**     | Search by country or capital, compare up to five countries, turn on geography layers, and build a custom itinerary. Country facts and comparisons also work without WebGL. |
+| **Quiz Arcade** | Play four quiz formats, read the explanations, and practice missed questions. Saved quiz sessions can resume after a reload.                                               |
+| **Journeys**    | Follow guided World Expeditions, unlock Wonders on the globe, or try the three-stage Daily World Challenge.                                                                |
+| **Passport**    | See discoveries, quiz history, and expedition stamps from this device.                                                                                                     |
+
+Country facts show when a value is unavailable. Guided expeditions link to sources for their stops. [Expedition content review](docs/testing/EXPEDITION_CONTENT_REVIEW.md)
+
+### World Missions prototype
+
+**Disaster Response** is being prototyped locally. You have five turns to supply three communities after a storm. Use the map and forecast to choose among trucks, boats, and helicopters. Terrain, weather, and cargo capacity shape each delivery, and your attempt resumes from the same browser.
 
 ## Run locally
 
+Use **Node.js 22** and **pnpm 10.28.2**, as pinned in [package.json](package.json).
+
 ```bash
-pnpm install
+git clone https://github.com/Emmanuelnoi/globeplay.git
+cd globeplay
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open <http://localhost:3000>.
+Open <http://localhost:3000>. Guest play works with the default configuration.
 
-## Verify the environment
+For optional Supabase accounts, copy [`.env.example`](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Configure the auth callback for your app origin. Keep populated environment files out of Git. Account progress is separate from device progress, and future cloud sync requires explicit consent. Ranked services and shared-account deletion are off by default. [Account setup](docs/testing/ACCOUNTS_PASSPORT.md) · [Cloud progress](docs/testing/CLOUD_PROGRESS.md)
+
+## Run checks
 
 ```bash
+pnpm format:check
 pnpm typecheck
 pnpm lint
 pnpm test:run
+pnpm expeditions:validate --release --catalog
 pnpm build
+pnpm exec playwright install chromium firefox webkit
 pnpm e2e
 ```
 
-## Delivery workflow
+Playwright starts the production build on port **3100**. On Linux, add `--with-deps` to the browser install command if system dependencies are missing. Set `GLOBEPLAY_RELEASE_MATRIX=1` for the expanded browser suite. [Release acceptance](docs/testing/SPRINT9_RELEASE_ACCEPTANCE.md)
 
-- `main` is the protected production branch.
-- Work happens on short-lived `feat/`, `fix/`, `chore/`, or `docs/` branches.
-- Pull requests must pass the GitHub Actions quality and browser smoke jobs
-  before merge.
-- GitHub Actions deploys pull requests to Vercel Preview and `main` to Vercel
-  Production after CI succeeds. Vercel Git auto-deployments are disabled to
-  prevent duplicate deployments.
+## Project map
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for the complete workflow.
-Deployment operations are documented in the
-[Vercel CI/CD runbook](./docs/deployment/VERCEL_CI_CD.md).
+GlobePlay uses Next.js App Router, React, TypeScript, and Three.js. React drives the workspace, and the globe engine handles rendering, picking, and context recovery. IndexedDB stores supported learning progress and offline data.
 
-## What was carried forward
+| Path                                                       | What lives there                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [`src/app/`](src/app), [`src/components/`](src/components) | Routes, workspace, and activity UI                                             |
+| [`src/lib/globe/`](src/lib/globe), [`src/data/`](src/data) | Globe engine and country catalog                                               |
+| [`supabase/`](supabase)                                    | Database migrations, service proposals, and deployment checks                  |
+| [`.ulpi/design/`](.ulpi/design)                            | Nocturne design system and feature specs                                       |
+| [`docs/`](docs), [`legacy-reference/`](legacy-reference)   | Project status, testing and operations guides, and the archived Angular source |
 
-- Reusable runtime assets are in `public/`.
-- Framework-neutral country data is in `src/data/`.
-- The approved design specification is in `.ulpi/design/`.
-- Product and rebuild planning documents are in `docs/`.
-- The Angular source is preserved for reference in `legacy-reference/` and is
-  excluded from the Next.js build and lint checks.
-- Legacy Supabase scripts are preserved in `supabase/legacy/`.
+## Contributing and releases
 
-## Sprint 1 foundation
+`main` is the protected production branch. GitHub Actions runs the required quality and browser checks on pull requests. With deployments enabled, Actions sends passing pull requests to Vercel Preview and passing `main` builds to Vercel Production. [Contributing](CONTRIBUTING.md) · [Deployment runbook](docs/deployment/VERCEL_CI_CD.md)
 
-- Server-rendered App Router shell with a persistent React workspace.
-- Responsive desktop navigation rail and mobile bottom navigation.
-- URL-backed mode state with browser back/forward restoration.
-- Locked Nocturne Orbital Console tokens, self-hosted fonts, Radix primitives, and
-  Lucide icons.
-- Accessible live regions, skip navigation, error/offline/not-found states, and
-  current-behavior privacy/terms notices that still require legal approval.
-- Security headers and a CSP baseline; privacy-safe observability adapters are
-  disabled until separately opted in; no analytics provider is installed.
-- Vitest component contracts plus Playwright desktop/mobile and axe smoke tests.
-
-## Globe and country interaction
-
-- Imperative `GlobeEngine` owns rendering, demand scheduling, geography loading,
-  context recovery, and disposal; React owns serializable UI intent.
-- Country search, facts, and comparisons work without WebGL. A shared canonical
-  catalog normalizes geography identities and search aliases.
-- Compare up to five countries, sort nullable indicators, and share URL state:
-  `/?compare=FR,JP&country=FR&sort=population&direction=desc`.
-- Comparison changes reuse outline buffers and pooled markers, not the canvas.
-  Discovery hooks deduplicate canonical IDs; IndexedDB atomically persists first
-  discoveries and their local outbox. Dock tools provide offline downloads,
-  read-only progress export, and storage diagnostics. Cloud delivery requires
-  separate account consent.
-- Packaged country indicators are not live data. Missing values display
-  “Not available,” never zero.
-
-The picking benchmark and decision are documented in
-[ADR 0002](./docs/decisions/adr-0002-country-picking.md).
-
-## Quiz Arcade
-
-- Four quiz formats with explicit answers, globe selection, explanations and
-  missed-only practice. The globe stays mounted across modes and questions.
-- IndexedDB journals support paused reload recovery; completion atomically saves
-  history, statistics and a stable local outbox operation. Practice does not
-  inflate normal game statistics. Cloud delivery requires explicit account consent.
-- See [quiz review and recovery](./docs/testing/QUIZ_REVIEW_RECOVERY.md) for the
-  checkpoint policy and reliability tests.
-
-## Accounts and cloud progress (Sprint 6)
-
-Optional Supabase SSR auth and account controls support sign-in, sign-up,
-Google handoff, password recovery and browser-scoped sign-out. Device Passport
-summarizes committed local progress; Account Passport keeps cloud history separate.
-Signing in never uploads device history: review individual quizzes and explicitly
-enable future progress sync. Pausing retains pending records. Accounts require
-development configuration. The independent modern database model and optional
-Angular compatibility bridge are deployed and hosted API tests passed.
-Shared-account deletion scope is approved for both apps; the implementation stays
-disabled pending reviewed deployment and acceptance. Live Google/recovery setup
-remains an operator acceptance gate. See
-[cloud progress and deployment gates](./docs/testing/CLOUD_PROGRESS.md) and
-[setup and remaining security gates](./docs/testing/ACCOUNTS_PASSPORT.md).
-
-## Daily Challenge and Rankings (Sprint 8)
-
-- Daily World Challenge reuses the expedition dock: three deterministic stages
-  per UTC date, versioned content, refresh-safe hints/feedback, personal bests and
-  non-punitive history. Local/offline learning remains the default.
-- Result text and image-card downloads are explicit, aggregate-only and
-  spoiler-safe. Achievement notices stay queued until explicitly dismissed.
-- Optional ranked Daily and medium/ten-question quizzes are server-issued, with
-  database timing, revision checks and idempotent request receipts. Local,
-  imported and legacy histories never become ranked proof.
-- Rankings provide mode/UTC-period filters, shared ties, your own rank and a
-  dated public-only offline cache. Public names are generated Explorer aliases,
-  not emails or profile names.
-- Competitive APIs are **disabled by default**. Additive SQL proposals are
-  prepared, not deployed; do not enable flags before approving the deployment
-  and hosted security checks. See [Sprint 8 acceptance](./docs/testing/SPRINT8_ACCEPTANCE.md)
-  and the [diagnostics event map](./docs/testing/SPRINT8_EVENT_MAP.md).
-
-## Release status (Sprint 9)
-
-The release browser matrix, accessibility, security, performance, service-worker
-upgrade and rollback checks are tracked in
-[Sprint 9 acceptance](./docs/testing/SPRINT9_RELEASE_ACCEPTANCE.md). A passing
-build or pull request is not production sign-off; hosted and human review gates
-remain explicit.
+GlobePlay is available under the [MIT License](LICENSE).
