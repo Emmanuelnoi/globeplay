@@ -6,26 +6,50 @@ import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 
 let registration: ServiceWorkerRegistration | undefined;
 let runtimeGeneration = 0;
+const REPLY_TIMEOUT = 30_000;
+/** Downloads reply only when finished, so time out on a stall, not total duration. */
+const DOWNLOAD_STALL_TIMEOUT = 120_000;
+const DOWNLOAD_REQUESTS = new Set(["DOWNLOAD_MAPS", "PREPARE_OFFLINE"]);
 export function workerRequest(
   worker: ServiceWorker,
   type: string,
 ): Promise<{ ok: boolean; ready?: boolean; reason?: string }> {
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
-    const timer = setTimeout(() => {
-      channel.port1.close();
-      reject(new Error("Worker timeout"));
-    }, 30_000);
-    channel.port1.onmessage = (event) => {
+    const downloading = DOWNLOAD_REQUESTS.has(type);
+    let timer: ReturnType<typeof setTimeout>;
+    const finish = () => {
       clearTimeout(timer);
       channel.port1.close();
+      if (downloading)
+        navigator.serviceWorker.removeEventListener("message", progressed);
+    };
+    const startTimer = () => {
+      timer = setTimeout(
+        () => {
+          finish();
+          reject(new Error("Worker timeout"));
+        },
+        downloading ? DOWNLOAD_STALL_TIMEOUT : REPLY_TIMEOUT,
+      );
+    };
+    const progressed = (event: MessageEvent) => {
+      if (event.source !== worker || event.data?.type !== "OFFLINE_DOWNLOAD")
+        return;
+      clearTimeout(timer);
+      startTimer();
+    };
+    startTimer();
+    if (downloading)
+      navigator.serviceWorker.addEventListener("message", progressed);
+    channel.port1.onmessage = (event) => {
+      finish();
       resolve(event.data);
     };
     try {
       worker.postMessage({ type }, [channel.port2]);
     } catch (error) {
-      clearTimeout(timer);
-      channel.port1.close();
+      finish();
       reject(error);
     }
   });
