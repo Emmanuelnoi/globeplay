@@ -147,6 +147,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
       url.searchParams.set("mode", "expeditions");
       url.searchParams.set("daily", new Date().toISOString().slice(0, 10));
       url.searchParams.delete("expedition");
+      url.searchParams.delete("game");
       window.history.pushState({ mode: "expeditions" }, "", url);
       setActiveMode("expeditions");
       window.dispatchEvent(new PopStateEvent("popstate"));

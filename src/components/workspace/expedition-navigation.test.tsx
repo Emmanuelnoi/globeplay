@@ -77,3 +77,13 @@ it("blocks mode and browser history changes during an unsaved checkpoint, then p
   fireEvent.click(screen.getByRole("button", { name: "Change mode" }));
   expect(useWorkspaceStore.getState().activeMode).toBe("quiz");
 });
+it("opens Daily instead of a game left in the URL", () => {
+  window.history.replaceState(null, "", "/?mode=quiz&game=disaster");
+  render(<GlobeWorkspace initialMode="quiz" />);
+  act(() => {
+    window.dispatchEvent(new CustomEvent("globeplay:open-daily"));
+  });
+  const query = new URL(window.location.href).searchParams;
+  expect(query.get("daily")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(query.has("game")).toBe(false);
+});
