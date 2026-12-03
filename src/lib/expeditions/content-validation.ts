@@ -5,6 +5,22 @@ export function releaseContentIssues(pack: Expedition): string[] {
   const issues: string[] = [];
   if (pack.review.status !== "reviewed" || !pack.review.reviewedOn)
     issues.push("Editorial review is incomplete");
+  if (
+    !pack.review.reviewerRole ||
+    !pack.review.evidence ||
+    !pack.review.contentDigest ||
+    pack.review.contentVersion !== pack.contentVersion
+  )
+    issues.push(
+      "Editorial review must name its role, evidence and exact content revision",
+    );
+  if (
+    pack.review.evidence &&
+    !/^docs\/[a-zA-Z0-9/_-]+\.md$/.test(pack.review.evidence)
+  )
+    issues.push(
+      "Editorial evidence must reference a repository docs Markdown record",
+    );
   if (!pack.stamp.description || !pack.stamp.mark)
     issues.push("Stamp needs an accessible description and geometric mark");
   for (const source of pack.sources) {

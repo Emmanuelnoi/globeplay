@@ -145,7 +145,7 @@ test("short landscape and reduced motion retain keyboard feedback without contin
     path: info.outputPath("landscape-reduced-feedback.png"),
   });
   await page
-    .getByRole("button", { name: "Fly to Taj Mahal", exact: true })
+    .getByRole("button", { name: "Continue to next stop", exact: true })
     .focus();
   await page.screenshot({
     path: info.outputPath("landscape-keyboard-continue.png"),

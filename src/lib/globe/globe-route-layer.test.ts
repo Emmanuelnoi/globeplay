@@ -38,6 +38,21 @@ function resources(group: Group) {
   return [...found];
 }
 
+it("renders complete one- and two-place game scenes without invented progress", () => {
+  const layer = new GlobeRouteLayer();
+  for (const count of [1, 2]) {
+    layer.setRoute({
+      ...route(count),
+      progress: { current: count, total: count },
+    });
+    expect(layer.stopCount).toBe(count);
+    expect(layer.legCount).toBe(count - 1);
+  }
+  layer.setRoute({ ...route(1), progress: { current: 0, total: 0 } });
+  expect(layer.stopCount).toBe(0);
+  layer.dispose();
+});
+
 it("keeps short date-line, identical, antipodal and nearly antipodal arcs finite and above Earth", () => {
   expect(routePosition(0, 0).x).toBeCloseTo(2.035);
   expect(routePosition(90, 0).y).toBeCloseTo(2.035);

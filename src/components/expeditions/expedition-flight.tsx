@@ -63,7 +63,7 @@ export function ExpeditionFlight({
         aria-hidden="true"
         data-arrival-id={arrivalId}
       >
-        <Icon icon={Crosshair} size={16} /> Ready for the next stop
+        <Icon icon={Crosshair} size={16} /> Location revealed
       </p>
     ) : null;
   const progress = snapshot?.progress ?? 0;
@@ -82,7 +82,9 @@ export function ExpeditionFlight({
       <div className="expedition-flight-heading">
         <Icon icon={Plane} size={22} />
         <div>
-          <p className="expedition-flight-caption">Next wonder</p>
+          <p className="expedition-flight-caption">
+            Answer saved · location reveal
+          </p>
           <h3>
             <span className="expedition-flight-title-wide">
               {flightStopLabel(command.from.title)} →{" "}
@@ -108,8 +110,8 @@ export function ExpeditionFlight({
       <p role="status" className="sr-only">
         {command.journey
           ? `Travelling to stop ${command.journey.ordinal} of ${command.journey.total}.`
-          : "Travelling to the next stop."}{" "}
-        Your next stop is saved. You can skip travel.
+          : "Travelling to the answered location."}{" "}
+        Your answer is saved. You can skip travel to see feedback.
       </p>
       <dl className="expedition-flight-measurements">
         <div>
@@ -133,7 +135,7 @@ export function ExpeditionFlight({
           {phase === "departing"
             ? "Departing"
             : phase === "arriving"
-              ? "Preparing next question"
+              ? "Revealing location"
               : "In flight"}{" "}
           · {command.durationMs / 1000}-second animation
           {snapshot?.following === false ? " · Camera released" : ""}

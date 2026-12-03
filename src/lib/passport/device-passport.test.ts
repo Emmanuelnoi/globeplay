@@ -101,6 +101,11 @@ it("deduplicates canonical sessions/countries and excludes practice and unfinish
 it("provides meaningful zero-state goals without inventing mastery", () => {
   const result = deriveDevicePassport([], [], []);
   expect(result.nextGoal).toBe("Explore your first country.");
+  expect(result.nextAction).toBe("explore");
+  expect(deriveDevicePassport([], [discovery], []).nextAction).toBe("quiz");
+  expect(
+    deriveDevicePassport([session("normal")], [discovery], []).nextAction,
+  ).toBe("explore");
   expect(result.modes.every((mode) => mode.accuracy === null)).toBe(true);
   expect(deriveDevicePassport([], [discovery], []).nextGoal).toBe(
     "Complete your first quiz.",

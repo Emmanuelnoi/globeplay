@@ -27,7 +27,7 @@ async function observe(page: Page) {
       target.arrivalEvidence.push({
         id,
         text: cue.textContent?.trim(),
-        taskPresent: Boolean(document.querySelector(".expedition-runner h4")),
+        taskPresent: Boolean(document.querySelector(".expedition-feedback h3")),
         hidden: cue.getAttribute("aria-hidden"),
         duration: getComputedStyle(cue).animationDuration,
         stops: canvas?.dataset.routeStopCount,
@@ -57,6 +57,7 @@ async function prepare(page: Page, controlled = false) {
   await expect(page.locator(".globe-stage")).toHaveAttribute(
     "data-status",
     "ready",
+    { timeout: 15000 },
   );
   await page
     .getByRole("button", { name: "Start expedition", exact: true })
@@ -68,6 +69,10 @@ async function prepare(page: Page, controlled = false) {
     .getByRole("button", { name: "Confirm answer", exact: true })
     .click();
   await saved(page);
+  await page
+    .getByRole("button", { name: "Continue to next stop", exact: true })
+    .click();
+  await page.getByRole("radio", { name: "Mausoleum", exact: true }).check();
   if (controlled) await page.clock.pauseAt(new Date("2026-10-21T12:01:00Z"));
 }
 async function checkpoint(page: Page) {
@@ -95,7 +100,7 @@ async function checkpoint(page: Page) {
 }
 async function depart(page: Page) {
   await page
-    .getByRole("button", { name: "Fly to Taj Mahal", exact: true })
+    .getByRole("button", { name: "Confirm answer", exact: true })
     .click();
   const flight = page.locator(".expedition-flight");
   await expect(flight).toBeVisible();
@@ -105,17 +110,17 @@ async function question(page: Page) {
   await expect(page.locator(".expedition-flight")).toHaveCount(0, {
     timeout: 15000,
   });
-  await expect(page.locator(".expedition-runner h4")).toBeFocused();
+  await expect(page.locator(".expedition-feedback h3")).toBeFocused();
   await expect(
-    page.getByRole("radio", { name: "Mausoleum", exact: true }),
+    page.getByRole("button", { name: "Continue to next stop", exact: true }),
   ).toBeVisible();
   await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
     "data-route-stop-count",
-    "1",
+    "2",
   );
   await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(
     "data-landmark-count",
-    "1",
+    "2",
   );
 }
 
@@ -157,9 +162,9 @@ for (const releaseCamera of [false, true]) {
       await page.clock.fastForward(3500);
       await page.clock.runFor(32);
       await expect(page.locator(".expedition-arrival")).toBeAttached();
-      await expect(page.locator(".expedition-runner h4")).toBeFocused();
+      await expect(page.locator(".expedition-feedback h3")).toBeFocused();
       // Hold the existing animation at its midpoint for visual inspection only.
-      // The next question is already mounted and focused while time is paused.
+      // The answered stop feedback is already mounted and focused while time is paused.
       await page.locator(".expedition-arrival").evaluate((element) => {
         for (const animation of element.getAnimations()) {
           animation.pause();
@@ -175,12 +180,12 @@ for (const releaseCamera of [false, true]) {
     await expect.poll(async () => (await evidence(page)).length).toBe(1);
     expect((await evidence(page))[0]).toMatchObject({
       id,
-      text: "Ready for the next stop",
+      text: "Location revealed",
       taskPresent: true,
       hidden: "true",
       duration: "0.18s",
-      stops: "1",
-      models: "1",
+      stops: "2",
+      models: "2",
     });
     const report = JSON.parse(
       (await page

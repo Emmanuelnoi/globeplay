@@ -9,6 +9,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
+import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
+import { useDiscoveryStore } from "@/stores/discovery-store";
+import { useQuizStore } from "@/stores/quiz-store";
 
 import { GlobeWorkspace } from "./globe-workspace";
 
@@ -22,6 +25,9 @@ describe("GlobeWorkspace", () => {
       status: "loading",
     });
     useWorkspaceStore.setState({ activeMode: "explore", announcement: "" });
+    useExpeditionRouteStore.setState({ active: false, unsaved: false });
+    useDiscoveryStore.setState({ records: {} });
+    useQuizStore.setState({ session: null, recoveries: [], history: [] });
   });
 
   it("changes modes without replacing the globe stage", async () => {
@@ -49,6 +55,26 @@ describe("GlobeWorkspace", () => {
       globe,
     );
     expect(window.location.search).toBe("");
+  });
+
+  it("guards new learning entries until the expedition checkpoint is saved", async () => {
+    render(<GlobeWorkspace initialMode="explore" />);
+    act(() => useExpeditionRouteStore.getState().setProgressState(true, true));
+    fireEvent.click(screen.getByRole("button", { name: "Your learning" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Preview journey" }));
+    expect(window.location.search).toBe("");
+    expect(
+      screen.getByText(
+        /Save your expedition checkpoint before opening another/,
+      ),
+    ).toBeInTheDocument();
+    act(() => useExpeditionRouteStore.getState().setProgressState(true, false));
+    fireEvent.click(screen.getByRole("button", { name: "Quick quiz" }));
+    expect(
+      await screen.findByRole("heading", { name: "Quiz Arcade" }),
+    ).toBeVisible();
+    expect(window.location.search).toBe("?mode=quiz");
   });
 
   it("restores the URL mode even when the offline shell defaults to explore", async () => {

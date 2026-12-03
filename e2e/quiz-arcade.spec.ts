@@ -36,15 +36,22 @@ async function setup(page: Page, mode: string, difficulty = "easy") {
     "flag-id": "Flag identification",
     "facts-guess": "Country facts",
   };
-  await page
-    .getByRole("radio", { name: formatLabels[mode], exact: true })
-    .check();
-  await page
-    .getByRole("radio", {
-      name: difficulty[0].toUpperCase() + difficulty.slice(1),
-      exact: true,
-    })
-    .check();
+  if (await page.getByLabel("Quiz format", { exact: true }).isVisible()) {
+    await page.getByLabel("Quiz format", { exact: true }).selectOption(mode);
+    await page
+      .getByLabel("Quiz difficulty", { exact: true })
+      .selectOption(difficulty);
+  } else {
+    await page
+      .getByRole("radio", { name: formatLabels[mode], exact: true })
+      .check();
+    await page
+      .getByRole("radio", {
+        name: difficulty[0].toUpperCase() + difficulty.slice(1),
+        exact: true,
+      })
+      .check();
+  }
   await page
     .getByRole("slider", { name: "Question count", exact: true })
     .fill("5");
@@ -216,13 +223,16 @@ test("no-WebGL fallback, deadline feedback and stop confirmation work at 320px",
   await page.clock.fastForward(45_000);
   await expect(page.getByText("Time’s up", { exact: true })).toBeVisible();
   await page.clock.fastForward(5_000);
-  await expect(page.locator(".quiz-header-progress")).toHaveText("1/5");
+  await expect(
+    page.locator(".quiz-workbench .workbench-header-status"),
+  ).toHaveText("1/5");
   await noBlockingAxe(page);
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.locator(".quiz-workbench")).toHaveAttribute(
     "data-quiz-status",
     "question",
   );
+  await page.getByText("More actions", { exact: true }).click();
   await page.getByRole("button", { name: "Stop quiz", exact: true }).click();
   await expect(
     page.getByRole("group", { name: "Confirm stopping quiz" }),
@@ -291,6 +301,13 @@ test("packaged flag quizzes start offline after the anonymous shell is prepared"
     await page.getByRole("button", { name: "Quiz Arcade" }).click();
   } else {
     await page.reload();
+    if (
+      await page
+        .getByRole("button", { name: "Options", exact: true })
+        .isVisible()
+    )
+      await page.getByRole("button", { name: "Options", exact: true }).click();
+    await page.locator(".quiz-recovery-disclosure > summary").click();
     await page.getByRole("button", { name: "Recover saved quiz" }).click();
   }
   await expect(page.locator(".quiz-workbench")).toHaveAttribute(

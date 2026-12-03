@@ -38,9 +38,14 @@ async function readState(page: Page): Promise<QuizState> {
   });
 }
 async function start(page: Page) {
-  await page
-    .getByRole("radio", { name: "Flag identification", exact: true })
-    .check();
+  if (await page.getByLabel("Quiz format", { exact: true }).isVisible())
+    await page
+      .getByLabel("Quiz format", { exact: true })
+      .selectOption("flag-id");
+  else
+    await page
+      .getByRole("radio", { name: "Flag identification", exact: true })
+      .check();
   await page
     .getByRole("slider", { name: "Question count", exact: true })
     .fill("5");
@@ -96,6 +101,11 @@ test("selected country answers focus the globe; paused recovery, review, practic
     path: testInfo.outputPath("quiz-selected-country.png"),
   });
   await page.reload();
+  if (
+    await page.getByRole("button", { name: "Options", exact: true }).isVisible()
+  )
+    await page.getByRole("button", { name: "Options", exact: true }).click();
+  await page.locator(".quiz-recovery-disclosure > summary").click();
   await page.getByRole("button", { name: "Recover saved quiz" }).click();
   await expect(page.locator(".quiz-workbench")).toHaveAttribute(
     "data-quiz-status",
@@ -213,9 +223,14 @@ test("denied quiz storage keeps answers usable and never claims they are saved",
   await expect(
     page.getByRole("heading", { name: "Quiz Arcade", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("radio", { name: "Flag identification", exact: true })
-    .check();
+  if (await page.getByLabel("Quiz format", { exact: true }).isVisible())
+    await page
+      .getByLabel("Quiz format", { exact: true })
+      .selectOption("flag-id");
+  else
+    await page
+      .getByRole("radio", { name: "Flag identification", exact: true })
+      .check();
   await page
     .getByRole("checkbox", { name: "Auto-next", exact: true })
     .uncheck();

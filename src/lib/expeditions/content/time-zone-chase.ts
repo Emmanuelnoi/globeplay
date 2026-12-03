@@ -1,4 +1,5 @@
 import { choice, order, pack, source, stops } from "./authoring";
+import { EDITORIAL_RECORDS } from "./editorial-records";
 const sources = [
   source(
     "longitude",
@@ -16,6 +17,7 @@ const sources = [
 export default pack(
   {
     id: "time-zone-chase",
+    review: EDITORIAL_RECORDS["time-zone-chase"],
     title: "Time Zone Chase",
     learningObjective:
       "Calculate clock differences from explicitly supplied UTC offsets and distinguish the exercise from live civil time.",

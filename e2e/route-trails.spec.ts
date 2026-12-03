@@ -191,7 +191,7 @@ test("reduced motion in short landscape retains keyboard itinerary and an idle s
   await saved(page);
   await answer(page, "Jordan", true);
   await page
-    .getByRole("button", { name: "Fly to Taj Mahal", exact: true })
+    .getByRole("button", { name: "Continue to next stop", exact: true })
     .click();
   await saved(page);
   await answer(page, "Mausoleum");

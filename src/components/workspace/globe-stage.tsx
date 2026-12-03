@@ -37,7 +37,10 @@ import { getCountryById } from "@/lib/countries/country-catalog";
 import { useCountryStore } from "@/stores/country-store";
 import { CountryPreview } from "./country-facts";
 import { WorkspaceNotifications } from "./workspace-notifications";
-import { useWorkspaceStore } from "@/stores/workspace-store";
+import {
+  useWorkspaceStore,
+  type WorkspaceMode,
+} from "@/stores/workspace-store";
 import { useComparisonStore } from "@/stores/comparison-store";
 import { selectQuizCountry, useQuizStore } from "@/stores/quiz-store";
 import { answerCountry } from "@/lib/quiz/answer-country";
@@ -59,6 +62,7 @@ import {
 
 interface GlobeStageProps {
   onAccountOpen: () => void;
+  mode?: WorkspaceMode;
 }
 
 const initialView: GlobeViewSnapshot = {
@@ -76,7 +80,7 @@ function formatCoordinate(
   return `${Math.abs(value).toFixed(2)}° ${direction}`;
 }
 
-export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
+export function GlobeStage({ onAccountOpen, mode }: GlobeStageProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GlobeEngineController | null>(null);
   const geographyStateRef = useRef<GlobeGeographyState>("loading");
@@ -97,7 +101,8 @@ export function GlobeStage({ onAccountOpen }: GlobeStageProps) {
   const selectedId = useCountryStore((state) => state.selectedCountryId);
   const comparedIds = useComparisonStore((state) => state.countryIds);
   const focusVersion = useCountryStore((state) => state.focusVersion);
-  const activeMode = useWorkspaceStore((state) => state.activeMode);
+  const storedMode = useWorkspaceStore((state) => state.activeMode);
+  const activeMode = mode ?? storedMode;
   const flight = useFlightStore((state) => state.command);
   const instantTravel = usePreferencesStore(
     (state) => state.expeditionTravel === "instant",

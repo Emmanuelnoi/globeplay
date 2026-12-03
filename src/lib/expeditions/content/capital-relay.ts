@@ -1,4 +1,5 @@
 import { choice, locate, order, pack, source, stops } from "./authoring";
+import { EDITORIAL_RECORDS } from "./editorial-records";
 const sources = [
   source(
     "ottawa",
@@ -40,6 +41,7 @@ const sources = [
 export default pack(
   {
     id: "capital-relay",
+    review: EDITORIAL_RECORDS["capital-relay"],
     title: "Capital Relay",
     learningObjective:
       "Match six capitals to their countries while remembering a cross-regional route.",

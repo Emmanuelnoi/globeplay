@@ -1,10 +1,19 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+// API fixtures must intercept requests directly; service-worker lifecycle and
+// upgrade behavior are exercised in the dedicated offline/recovery suites.
+test.use({ serviceWorkers: "block" });
+
 async function publicRankings(
   page: Page,
   failing: () => boolean = () => false,
 ) {
+  await page.route("**/api/competitive-status", (route) =>
+    route.fulfill({
+      json: { daily: false, quiz: false, rankings: true, signedIn: false },
+    }),
+  );
   await page.route("**/api/rankings?*", async (route) => {
     if (failing()) {
       await route.fulfill({ status: 500, json: { status: "error" } });
@@ -77,12 +86,16 @@ test("rankings expose real aggregate units, UTC filters and a public-only offlin
     ).toBe(true);
   }
   await expect(page.getByRole("table")).toBeVisible();
-  await page.getByRole("radio", { name: "Monthly" }).check();
+  await page.getByText("Monthly", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Monthly" })).toBeChecked();
   await expect(
     page.getByText("No accepted results in this period yet."),
   ).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
-  await page.getByRole("radio", { name: "Daily", exact: true }).check();
+  await page.getByText("Daily", { exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: "Daily", exact: true }),
+  ).toBeChecked();
   await expect(page.getByRole("table")).toBeVisible();
   await page.getByRole("button", { name: "About GlobePlay" }).click();
   await page.getByRole("tab", { name: "Rankings", exact: true }).click();
@@ -149,6 +162,7 @@ test("disabled rankings report deployment unavailable rather than fabricated sco
 test("all four modes remain usable without WebGL in short landscape and 200 percent layout", async ({
   page,
 }, info) => {
+  await publicRankings(page);
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (
@@ -252,6 +266,14 @@ test("all four modes remain usable without WebGL in short landscape and 200 perc
   if (await rankingsExpand.isVisible()) await rankingsExpand.click();
   await page.locator(".rankings-workbench").scrollIntoViewIfNeeded();
   await expect(page.getByRole("combobox").nth(0)).toBeVisible();
-  await page.getByRole("radio", { name: "Weekly" }).check();
+  await page.getByText("Weekly", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Weekly" })).toBeChecked();
+  expect(
+    await page
+      .locator(".rankings-periods")
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+  const dockBox = await page.locator(".rankings-workbench").boundingBox();
+  expect(dockBox!.width).toBeLessThanOrEqual(195);
   await page.screenshot({ path: info.outputPath("rankings-200percent.png") });
 });

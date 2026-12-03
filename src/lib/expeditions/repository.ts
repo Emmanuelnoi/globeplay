@@ -1,4 +1,5 @@
 import { expeditionSchema, MAX_PACK_BYTES, type Expedition } from "./contracts";
+import { editorialRevisionIssues } from "./editorial";
 
 export type PackDescriptor = {
   id: string;
@@ -67,6 +68,13 @@ export function createExpeditionRepository(
           )
             return { status: "unavailable", reason: "version-mismatch" };
           if (result.data.review.status !== "reviewed")
+            return { status: "unavailable", reason: "unreviewed" };
+          if (
+            result.data.contentVersion >= 2 &&
+            (!result.data.review.reviewerRole ||
+              !result.data.review.evidence ||
+              (await editorialRevisionIssues(result.data)).length)
+          )
             return { status: "unavailable", reason: "unreviewed" };
           ready.set(id, result.data);
           return { status: "ready", pack: result.data };

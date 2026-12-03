@@ -35,6 +35,7 @@ it("only new feedback requests a one-shot focus; restore, replay and stale clean
   const command = useExpeditionRouteStore.getState().route;
   expect(command?.focusAt).toBeUndefined();
   expect(command?.flightId).toBe("separate-flight");
+  expect(command?.focusOnChange).toBe(false);
   expect(command?.stops.map((stop) => stop.id)).toEqual(["petra"]);
   old.rerender(<ExpeditionRoute {...props} journey={feedback} />);
   old.unmount();

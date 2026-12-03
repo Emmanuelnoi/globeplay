@@ -3,6 +3,7 @@
 import { formatDate, formatCountdown } from "@/lib/format-date-time";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { WorkbenchActions } from "@/components/workspace/workbench-actions";
 import { useAccount } from "@/components/account/use-account";
 import {
   getCountryById,
@@ -258,7 +259,10 @@ export function CompetitivePlay({
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
       {hasPending && !busy ? (
-        <div className="expedition-result-actions">
+        <WorkbenchActions
+          className="expedition-result-actions"
+          label="Ranked play actions"
+        >
           <Button
             disabled={changed || !currentActor}
             onClick={() =>
@@ -284,7 +288,7 @@ export function CompetitivePlay({
           <Button onClick={exit}>
             Discard pending request and exit to local practice
           </Button>
-        </div>
+        </WorkbenchActions>
       ) : null}
       {!visibleRun && !changed && !hasPending ? (
         <>
@@ -317,7 +321,10 @@ export function CompetitivePlay({
                 I agree to server storage of this ranked run and public
                 pseudonymous results.
               </label>
-              <div className="expedition-result-actions">
+              <WorkbenchActions
+                className="expedition-result-actions"
+                label="Ranked play actions"
+              >
                 <Button
                   variant="primary"
                   disabled={!consent || busy}
@@ -347,7 +354,7 @@ export function CompetitivePlay({
                     Resume server-issued run
                   </Button>
                 ) : null}
-              </div>
+              </WorkbenchActions>
             </>
           )}
         </>
@@ -358,6 +365,7 @@ export function CompetitivePlay({
           kind={kind}
           run={visibleRun}
           disabled={busy || hasPending}
+          actionsHidden={hasPending}
           onAction={action}
         />
       ) : null}
@@ -374,11 +382,13 @@ function CompetitiveTask({
   kind,
   run,
   disabled,
+  actionsHidden,
   onAction,
 }: {
   kind: CompetitiveKind;
   run: CompetitiveView;
   disabled: boolean;
+  actionsHidden: boolean;
   onAction: (action: Record<string, unknown>) => void;
 }) {
   const daily = kind === "daily" ? (run as DailyView) : null;
@@ -488,13 +498,17 @@ function CompetitiveTask({
         </p>
         <p>{feedback?.explanation ?? quiz?.feedback?.explanation}</p>
         <p>{feedback?.earnedPoints ?? quiz?.feedback?.pointsEarned} points</p>
-        <Button
-          variant="primary"
-          disabled={disabled}
-          onClick={() => onAction({ type: "continue" })}
-        >
-          Continue ranked run
-        </Button>
+        {!actionsHidden ? (
+          <WorkbenchActions label="Ranked continuation actions">
+            <Button
+              variant="primary"
+              disabled={disabled}
+              onClick={() => onAction({ type: "continue" })}
+            >
+              Continue ranked run
+            </Button>
+          </WorkbenchActions>
+        ) : null}
       </div>
     );
   const options =
@@ -504,6 +518,7 @@ function CompetitiveTask({
   const results = query.trim() ? searchCountries(query, 6) : [];
   return (
     <form
+      id={`${id}-answer`}
       onSubmit={(event) => {
         event.preventDefault();
         if (answer && !disabled)
@@ -617,20 +632,30 @@ function CompetitiveTask({
           </Button>
         )
       ) : null}
-      <div className="expedition-result-actions">
-        <Button type="submit" variant="primary" disabled={disabled || !answer}>
-          Confirm ranked answer
-        </Button>
-        {quiz ? (
+      {!actionsHidden ? (
+        <WorkbenchActions
+          className="expedition-result-actions"
+          label="Ranked answer actions"
+        >
           <Button
-            type="button"
-            disabled={disabled}
-            onClick={() => onAction({ type: "skip" })}
+            type="submit"
+            form={`${id}-answer`}
+            variant="primary"
+            disabled={disabled || !answer}
           >
-            Skip ranked question
+            Confirm ranked answer
           </Button>
-        ) : null}
-      </div>
+          {quiz ? (
+            <Button
+              type="button"
+              disabled={disabled}
+              onClick={() => onAction({ type: "skip" })}
+            >
+              Skip ranked question
+            </Button>
+          ) : null}
+        </WorkbenchActions>
+      ) : null}
       {daily ? (
         <details>
           <summary>View ranked Daily sources</summary>

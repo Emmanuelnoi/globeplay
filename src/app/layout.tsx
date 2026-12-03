@@ -6,6 +6,8 @@ import "@fontsource/ibm-plex-mono/500.css";
 
 import { getPublicEnvironment } from "@/lib/env";
 import "./globals.css";
+import "@/components/workspace/compact-workbenches.css";
+import "@/components/world-missions/world-missions.css";
 
 const { appUrl } = getPublicEnvironment();
 

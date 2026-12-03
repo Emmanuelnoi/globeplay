@@ -402,19 +402,41 @@ export function QuizSavedProgress({
   if (!open)
     return (
       <div className="quiz-saved-progress">
-        {(showRecoveries ? recoveries.slice(0, 3) : []).map((journal) => (
-          <div className="quiz-recovery" key={journal.state.sessionId}>
-            <p>
-              Unfinished {journal.state.configuration.mode.replaceAll("-", " ")}{" "}
-              quiz · question {journal.state.index + 1}/
-              {journal.state.questions.length}. Recovery pauses the timer.
-              Resuming here takes over this saved run from any other tab.
-            </p>
-            <Button disabled={starting} onClick={() => void recover(journal)}>
-              Recover saved quiz
-            </Button>
-          </div>
-        ))}
+        {showRecoveries && recoveries.length ? (
+          <details className="quiz-recovery-disclosure">
+            <summary>
+              <Icon icon={Clock3} size={16} />
+              Saved quiz
+            </summary>
+            {recoveries.slice(0, 3).map((journal) => (
+              <div className="quiz-recovery" key={journal.state.sessionId}>
+                <p>
+                  Unfinished{" "}
+                  {journal.state.configuration.mode.replaceAll("-", " ")} quiz ·{" "}
+                  {journal.state.index + 1}/{journal.state.questions.length}
+                  <span className="quiz-recovery-cue">
+                    {" "}
+                    · Takes over other tabs.
+                  </span>
+                  <span
+                    className="sr-only"
+                    id={`recovery-${journal.state.sessionId}`}
+                  >
+                    . Recovery pauses the timer. Resuming here takes over this
+                    saved run from any other tab.
+                  </span>
+                </p>
+                <Button
+                  aria-describedby={`recovery-${journal.state.sessionId}`}
+                  disabled={starting}
+                  onClick={() => void recover(journal)}
+                >
+                  Recover saved quiz
+                </Button>
+              </div>
+            ))}
+          </details>
+        ) : null}
         {showRibbon ? (
           <>
             <dl

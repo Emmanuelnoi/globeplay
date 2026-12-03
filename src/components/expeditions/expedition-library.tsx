@@ -1,12 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { Route, Clock3, ListFilter, Flag } from "lucide-react";
+import { useId, useState } from "react";
+import {
+  Route,
+  Clock3,
+  ListFilter,
+  Flag,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import type { Expedition } from "@/lib/expeditions/contracts";
 import { DailyEntry } from "@/components/daily/daily-entry";
 import type { Journey } from "@/lib/expeditions/journey";
+import { WorkbenchActions } from "@/components/workspace/workbench-actions";
 import { RouteItinerary } from "./route-itinerary";
 
 export type LibraryEntry = {
@@ -39,6 +47,8 @@ export function ExpeditionLibrary({
   loading: boolean;
 }) {
   const [topic, setTopic] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const manifestId = useId();
   const [difficulty, setDifficulty] = useState("");
   const [duration, setDuration] = useState("");
   const filtered = entries.filter(
@@ -70,6 +80,17 @@ export function ExpeditionLibrary({
       >
         <th scope="row">
           <span className="expedition-manifest-title">{entry.title}</span>
+          {entry.pack ? (
+            <span className="expedition-mobile-metadata">
+              {entry.pack.stops.length} stops · {entry.pack.durationMinutes} min
+              ·{" "}
+              {progressLoading
+                ? "Progress loading"
+                : saved?.completed
+                  ? "Completed"
+                  : `${saved?.completedStops ?? 0}/${entry.pack.stops.length} saved`}
+            </span>
+          ) : null}
           {entry.pack ? (
             <span className="expedition-manifest-difficulty">
               {entry.pack.difficulty}
@@ -145,8 +166,23 @@ export function ExpeditionLibrary({
     (entry) => currentProgress(entry)?.completed,
   );
   const newEntries = filtered.filter(
-    (entry) => !continues.includes(entry) && !completed.includes(entry),
+    (entry) =>
+      entry.pack && !continues.includes(entry) && !completed.includes(entry),
   );
+  const groups = [
+    { label: "Continue", rows: continues },
+    { label: "New expeditions", rows: newEntries },
+    { label: "Completed", rows: completed },
+    { label: "Unavailable", rows: filtered.filter((entry) => !entry.pack) },
+  ];
+  const ordered = groups.flatMap((group) => group.rows);
+  const visibleIds = new Set(
+    (showAll ? ordered : ordered.slice(0, 3)).map((entry) => entry.id),
+  );
+  const visibleGroups = groups.map((group) => ({
+    ...group,
+    rows: group.rows.filter((entry) => visibleIds.has(entry.id)),
+  }));
   return (
     <div className="expedition-library">
       <div className="expedition-library-intro">
@@ -157,14 +193,60 @@ export function ExpeditionLibrary({
         </div>
         <dl className="expedition-library-totals">
           <div>
-            <dt>Available routes</dt>
+            <dt>
+              <span className="expedition-total-label-wide">
+                Available routes
+              </span>
+              <span className="expedition-total-label-compact">Routes</span>
+            </dt>
             <dd>{loading ? "…" : available.length}</dd>
           </div>
           <div>
-            <dt>Routes completed</dt>
+            <dt>
+              <span className="expedition-total-label-wide">
+                Routes completed
+              </span>
+              <span className="expedition-total-label-compact">Completed</span>
+            </dt>
             <dd>{loading || progressLoading ? "…" : completedCount}</dd>
           </div>
         </dl>
+        {filtered.length > 3 ? (
+          <Button
+            variant="ghost"
+            className="expedition-library-toggle"
+            type="button"
+            aria-label={
+              showAll
+                ? "Show fewer routes"
+                : `View all routes (${filtered.length})`
+            }
+            aria-expanded={showAll}
+            aria-controls={manifestId}
+            onClick={(event) => {
+              const toggle = event.currentTarget;
+              setShowAll(!showAll);
+              if (showAll)
+                requestAnimationFrame(() => {
+                  toggle.focus();
+                  toggle.scrollIntoView?.({ block: "nearest" });
+                });
+            }}
+          >
+            <Icon icon={showAll ? ChevronUp : ChevronDown} size={16} />
+            <span className="expedition-toggle-label-wide">
+              {showAll
+                ? "Show fewer routes"
+                : `View all routes (${filtered.length})`}
+            </span>
+            <span
+              className="expedition-toggle-label-compact"
+              aria-hidden="true"
+            >
+              {showAll ? "Show fewer" : `View all (${filtered.length})`}
+            </span>
+          </Button>
+        ) : null}
       </div>
       <details className="expedition-filter-details">
         <summary>
@@ -176,7 +258,10 @@ export function ExpeditionLibrary({
             Topic
             <select
               value={topic}
-              onChange={(event) => setTopic(event.target.value)}
+              onChange={(event) => {
+                setTopic(event.target.value);
+                setShowAll(false);
+              }}
             >
               <option value="">All topics</option>
               {topics.map((value) => (
@@ -188,7 +273,10 @@ export function ExpeditionLibrary({
             Difficulty
             <select
               value={difficulty}
-              onChange={(event) => setDifficulty(event.target.value)}
+              onChange={(event) => {
+                setDifficulty(event.target.value);
+                setShowAll(false);
+              }}
             >
               <option value="">All difficulties</option>
               {["introductory", "intermediate", "advanced"].map((value) => (
@@ -200,7 +288,10 @@ export function ExpeditionLibrary({
             Duration
             <select
               value={duration}
-              onChange={(event) => setDuration(event.target.value)}
+              onChange={(event) => {
+                setDuration(event.target.value);
+                setShowAll(false);
+              }}
             >
               <option value="">Any duration</option>
               <option value="10">Up to 10 minutes</option>
@@ -223,6 +314,7 @@ export function ExpeditionLibrary({
               setTopic("");
               setDifficulty("");
               setDuration("");
+              setShowAll(false);
             }}
           >
             Clear filters
@@ -232,6 +324,7 @@ export function ExpeditionLibrary({
       {filtered.length ? (
         <div
           className="expedition-manifest-wrap"
+          id={manifestId}
           role="region"
           aria-label="Expedition route manifest"
           tabIndex={0}
@@ -258,11 +351,7 @@ export function ExpeditionLibrary({
                 </th>
               </tr>
             </thead>
-            {[
-              { label: "Continue", rows: continues },
-              { label: "New expeditions", rows: newEntries },
-              { label: "Completed", rows: completed },
-            ]
+            {visibleGroups
               .filter((group) => group.rows.length)
               .map((group) => (
                 <tbody key={group.label}>
@@ -344,7 +433,10 @@ export function ExpeditionPreview({
           {pack.prerequisiteIds.join(", ")}.
         </p>
       ) : null}
-      <div className="expedition-preview-launch">
+      <WorkbenchActions
+        className="expedition-preview-launch"
+        label="Expedition actions"
+      >
         <Button
           variant="primary"
           disabled={locked || disabled}
@@ -366,7 +458,7 @@ export function ExpeditionPreview({
           value={savedStops}
           max={pack.stops.length}
         />
-      </div>
+      </WorkbenchActions>
       <RouteItinerary pack={pack} journey={journey} owner={owner} preview />
     </div>
   );

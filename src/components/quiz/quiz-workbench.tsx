@@ -3,8 +3,6 @@
 import { formatCountdown } from "@/lib/format-date-time";
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  ChevronDown,
-  ChevronUp,
   Gamepad2,
   Crosshair,
   Landmark,
@@ -14,8 +12,11 @@ import {
   Eraser,
   Trophy,
   Flame,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WorkbenchActions } from "@/components/workspace/workbench-actions";
+import { WorkbenchHeader } from "@/components/workspace/workbench-header";
 import { Icon } from "@/components/ui/icon";
 import { getCountryById } from "@/lib/countries/country-catalog";
 import {
@@ -37,6 +38,17 @@ import { LocalProgressStatus } from "@/components/workspace/local-progress-statu
 import { QuizResults, QuizSavedProgress } from "./quiz-review";
 import { DailyEntry } from "@/components/daily/daily-entry";
 import dynamic from "next/dynamic";
+const ReviewWorkbench = dynamic(
+  () => import("./review-workbench").then((m) => m.ReviewWorkbench),
+  {
+    loading: () => (
+      <section className="mode-workbench learning-dock compact-workbench">
+        <h2>Review later</h2>
+        <p role="status">Loading review…</p>
+      </section>
+    ),
+  },
+);
 const CompetitivePlay = dynamic(
   () =>
     import("@/components/competitive/competitive-play").then(
@@ -64,7 +76,7 @@ const modeDescriptions = {
   "facts-guess": "Follow clues in country data",
 };
 
-export function QuizWorkbench() {
+export function QuizWorkbench({ visible = true }: { visible?: boolean }) {
   const formatId = useId();
   const progressNeedsAttention = useLocalProgressStore(
     (state) =>
@@ -96,6 +108,21 @@ export function QuizWorkbench() {
   const [count, setCount] = useState<(typeof QUESTION_COUNTS)[number]>(10);
   const [stopping, setStopping] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [dueReview, setDueReview] = useState(false);
+  useEffect(() => {
+    const openReview = () => {
+      const view = new URL(window.location.href).searchParams.get("quizView");
+      setDueReview(view === "due");
+      setStatsOpen(view === "review");
+      if (view === "review" || view === "due") {
+        usePreferencesStore.getState().setCollapsed("quiz", false);
+      }
+    };
+    openReview();
+    window.addEventListener("popstate", openReview);
+    return () => window.removeEventListener("popstate", openReview);
+  }, []);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   useEffect(() => {
     if (statsOpen) {
       const body = document.getElementById("quiz-workbench-details");
@@ -124,8 +151,17 @@ export function QuizWorkbench() {
   const questionRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const setupRef = useRef<HTMLInputElement>(null);
-  useQuizRuntime(!collapsed);
-  const { autoNext, setAutoNext } = useQuizFeedback(!collapsed && !stopping);
+  useQuizRuntime(
+    visible && !collapsed && !statsOpen && !competitive && !dueReview,
+  );
+  const { autoNext, setAutoNext } = useQuizFeedback(
+    visible &&
+      !collapsed &&
+      !statsOpen &&
+      !competitive &&
+      !stopping &&
+      !dueReview,
+  );
   const status = session?.status;
   const question = session?.questions[session.index];
   const id = question?.id;
@@ -149,7 +185,13 @@ export function QuizWorkbench() {
   const resetQuiz = () => {
     reset();
     setStopping(false);
-    requestAnimationFrame(() => setupRef.current?.focus());
+    requestAnimationFrame(() => {
+      const mobileSelect = document.querySelector<HTMLSelectElement>(
+        ".quiz-mobile-format select",
+      );
+      if (mobileSelect?.getClientRects().length) mobileSelect.focus();
+      else setupRef.current?.focus();
+    });
   };
   const time = session
     ? remainingQuestionTime(session, session.lastEventAt)
@@ -161,40 +203,75 @@ export function QuizWorkbench() {
       ? getCountryById(session.selected)?.name
       : session?.selected;
 
+  const stopButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      className="quiz-stop"
+      onClick={() => {
+        setAutoNext(false);
+        dispatch({ type: "pause", now: Date.now() });
+        setStopping(true);
+      }}
+    >
+      Stop quiz
+    </Button>
+  );
+
+  if (dueReview)
+    return (
+      <ReviewWorkbench
+        onExit={() => {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("quizView");
+          window.history.replaceState(null, "", url);
+          setDueReview(false);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+          requestAnimationFrame(() =>
+            document.getElementById("workspace-content")?.focus(),
+          );
+        }}
+      />
+    );
+
   return (
     <section
-      className={`mode-workbench learning-dock quiz-workbench${collapsed ? " mode-workbench--collapsed" : ""}`}
+      className={`mode-workbench learning-dock compact-workbench quiz-workbench${collapsed ? " mode-workbench--collapsed" : ""}`}
       aria-labelledby="workbench-title"
       data-mode="quiz"
       data-collapsed={collapsed}
       data-quiz-status={status ?? "setup"}
       data-competitive={competitive}
     >
-      <div className="quiz-workbench-header learning-dock-header">
-        <div className="workbench-title-row">
-          <Icon icon={Gamepad2} size={22} />
-          <h2 id="workbench-title">Quiz Arcade</h2>
-        </div>
-        {session ? (
-          <span className="quiz-header-progress">
-            {terminal
+      <WorkbenchHeader
+        icon={Gamepad2}
+        title="Quiz Arcade"
+        className="quiz-workbench-header"
+        collapsed={collapsed}
+        detailsId="quiz-workbench-details"
+        onToggle={() =>
+          usePreferencesStore.getState().setCollapsed("quiz", !collapsed)
+        }
+        status={
+          session
+            ? terminal
               ? "Finished"
-              : `${session.index + 1}/${session.questions.length}`}
-          </span>
-        ) : null}
-        <button
-          type="button"
-          className="workbench-toggle"
-          aria-expanded={!collapsed}
-          aria-controls="quiz-workbench-details"
-          aria-label={`${collapsed ? "Expand" : "Collapse"} Quiz Arcade workbench`}
-          onClick={() =>
-            usePreferencesStore.getState().setCollapsed("quiz", !collapsed)
-          }
-        >
-          <Icon icon={collapsed ? ChevronUp : ChevronDown} size={18} />
-        </button>
-      </div>
+              : `${session.index + 1}/${session.questions.length}`
+            : null
+        }
+        actions={
+          !collapsed && !session && !statsOpen && !competitive ? (
+            <Button
+              className="quiz-options-toggle"
+              aria-expanded={optionsOpen}
+              aria-controls="quiz-setup-options"
+              onClick={() => setOptionsOpen((open) => !open)}
+            >
+              <Icon icon={SlidersHorizontal} size={16} /> Options
+            </Button>
+          ) : null
+        }
+      />
       <div
         id="quiz-workbench-details"
         className="quiz-workbench-body learning-dock-body"
@@ -207,6 +284,11 @@ export function QuizWorkbench() {
             showRibbon={false}
             onCloseStats={() => {
               setStatsOpen(false);
+              const url = new URL(window.location.href);
+              if (url.searchParams.has("quizView")) {
+                url.searchParams.delete("quizView");
+                window.history.replaceState(null, "", url);
+              }
               requestAnimationFrame(() =>
                 document
                   .querySelector<HTMLButtonElement>(".quiz-view-stats")
@@ -222,8 +304,8 @@ export function QuizWorkbench() {
           />
         ) : !session ? (
           <div className="quiz-learning-setup">
-            <QuizSavedProgress onOpenStats={() => setStatsOpen(true)} />
             <form
+              id={`${formatId}-setup`}
               className="quiz-session-builder"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -235,6 +317,21 @@ export function QuizWorkbench() {
                 });
               }}
             >
+              <label className="quiz-mobile-select quiz-mobile-format">
+                Format
+                <select
+                  aria-label="Quiz format"
+                  value={mode}
+                  disabled={starting}
+                  onChange={(event) => setMode(event.target.value as QuizMode)}
+                >
+                  {QUIZ_MODES.map((value) => (
+                    <option key={value} value={value}>
+                      {quizModeLabels[value]}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <div className="quiz-skill-picker">
                 <fieldset className="quiz-format-picker" disabled={starting}>
                   <legend>Choose a geography skill</legend>
@@ -275,6 +372,24 @@ export function QuizWorkbench() {
               </div>
               <div className="quiz-session-summary">
                 <div className="quiz-setup-fields">
+                  <label className="quiz-mobile-select quiz-mobile-difficulty">
+                    Difficulty
+                    <select
+                      aria-label="Quiz difficulty"
+                      value={difficulty}
+                      disabled={starting}
+                      onChange={(event) =>
+                        setDifficulty(event.target.value as Difficulty)
+                      }
+                    >
+                      {DIFFICULTIES.map((value) => (
+                        <option key={value} value={value}>
+                          {value[0].toUpperCase() + value.slice(1)} ·{" "}
+                          {QUESTION_TIME_LIMITS[value] / 1000}s
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <fieldset
                     className="quiz-difficulty-picker"
                     disabled={starting}
@@ -325,22 +440,37 @@ export function QuizWorkbench() {
                     </div>
                   </div>
                 </div>
-                <label className="quiz-auto-next">
-                  <input
-                    type="checkbox"
-                    checked={autoNext}
-                    onChange={(event) => setAutoNext(event.target.checked)}
-                  />
-                  Auto-next
-                </label>
                 {error ? <p role="alert">{error}</p> : null}
-                <Button type="submit" variant="primary" disabled={starting}>
-                  {starting ? "Preparing quiz…" : "Start quiz"}
-                </Button>
+                <WorkbenchActions label="Quiz setup actions">
+                  <label className="quiz-auto-next">
+                    <input
+                      type="checkbox"
+                      checked={autoNext}
+                      onChange={(event) => setAutoNext(event.target.checked)}
+                    />
+                    Auto-next
+                  </label>
+                  <Button
+                    type="submit"
+                    form={`${formatId}-setup`}
+                    variant="primary"
+                    disabled={starting}
+                  >
+                    {starting ? "Preparing quiz…" : "Start quiz"}
+                  </Button>
+                </WorkbenchActions>
               </div>
             </form>
-            <div className="quiz-secondary-entry">
-              <DailyEntry />
+            <div
+              className="quiz-setup-toolbar"
+              id="quiz-setup-options"
+              data-expanded={optionsOpen}
+            >
+              <QuizSavedProgress
+                showRibbon={false}
+                onOpenStats={() => setStatsOpen(true)}
+              />
+              <DailyEntry compact />
             </div>
           </div>
         ) : terminal ? (
@@ -440,12 +570,19 @@ export function QuizWorkbench() {
             {status === "paused" ? (
               <div className="quiz-paused">
                 <p>Quiz paused. Your answer is kept; the timer is stopped.</p>
-                <Button
-                  variant="primary"
-                  onClick={() => dispatch({ type: "resume", now: Date.now() })}
-                >
-                  Resume quiz
-                </Button>
+                {!stopping ? (
+                  <WorkbenchActions label="Paused quiz actions">
+                    <Button
+                      variant="primary"
+                      onClick={() =>
+                        dispatch({ type: "resume", now: Date.now() })
+                      }
+                    >
+                      Resume quiz
+                    </Button>
+                    {stopButton}
+                  </WorkbenchActions>
+                ) : null}
               </div>
             ) : status === "feedback" && result ? (
               <div
@@ -475,11 +612,16 @@ export function QuizWorkbench() {
                   </p>
                 ) : null}
                 <p>{question.explanation}</p>
-                <Button variant="primary" onClick={() => send("next")}>
-                  {session.index === session.questions.length - 1
-                    ? "Finish quiz"
-                    : "Next question"}
-                </Button>
+                {!stopping ? (
+                  <WorkbenchActions label="Quiz feedback actions">
+                    <Button variant="primary" onClick={() => send("next")}>
+                      {session.index === session.questions.length - 1
+                        ? "Finish quiz"
+                        : "Next question"}
+                    </Button>
+                    {stopButton}
+                  </WorkbenchActions>
+                ) : null}
               </div>
             ) : (
               <>
@@ -527,7 +669,10 @@ export function QuizWorkbench() {
                     ? `Selected: ${selectedLabel}`
                     : "Choose an answer, then confirm."}
                 </p>
-                <div className="quiz-actions">
+                <WorkbenchActions
+                  className="quiz-actions"
+                  label="Quiz answer actions"
+                >
                   <Button
                     variant="primary"
                     disabled={!session.selected}
@@ -535,22 +680,32 @@ export function QuizWorkbench() {
                   >
                     Confirm answer
                   </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={!session.selected || status !== "question"}
-                    onClick={() => send("clear")}
-                  >
-                    <Icon icon={Eraser} size={16} />
-                    Clear answer
-                  </Button>
-                  <Button onClick={() => send("skip")}>Skip question</Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() => dispatch({ type: "pause", now: Date.now() })}
-                  >
-                    Pause quiz
-                  </Button>
-                </div>
+                  <details className="workbench-secondary-actions">
+                    <summary>More actions</summary>
+                    <div className="workbench-secondary-actions-panel">
+                      <Button
+                        variant="ghost"
+                        disabled={!session.selected || status !== "question"}
+                        onClick={() => send("clear")}
+                      >
+                        <Icon icon={Eraser} size={16} />
+                        Clear answer
+                      </Button>
+                      <Button onClick={() => send("skip")}>
+                        Skip question
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        onClick={() =>
+                          dispatch({ type: "pause", now: Date.now() })
+                        }
+                      >
+                        Pause quiz
+                      </Button>
+                      {stopButton}
+                    </div>
+                  </details>
+                </WorkbenchActions>
               </>
             )}
             <label className="quiz-auto-next">
@@ -562,10 +717,9 @@ export function QuizWorkbench() {
               Auto-next
             </label>
             {stopping ? (
-              <div
+              <WorkbenchActions
                 className="quiz-stop-confirm"
-                role="group"
-                aria-label="Confirm stopping quiz"
+                label="Confirm stopping quiz"
               >
                 <p>Stop this quiz? This session will not count as completed.</p>
                 <Button
@@ -584,20 +738,8 @@ export function QuizWorkbench() {
                 >
                   Keep playing
                 </Button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="quiz-stop"
-                onClick={() => {
-                  setAutoNext(false);
-                  dispatch({ type: "pause", now: Date.now() });
-                  setStopping(true);
-                }}
-              >
-                Stop quiz
-              </button>
-            )}
+              </WorkbenchActions>
+            ) : null}
           </>
         ) : null}
         <div

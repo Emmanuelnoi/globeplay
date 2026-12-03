@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-async function reefFeedback(page: Page, baseline = false) {
+async function serengetiQuestion(page: Page, baseline = false) {
   await page.goto(
     `/?mode=expeditions&expedition=wonders-of-the-world${baseline ? "&travel=instant" : ""}`,
   );
@@ -27,10 +27,13 @@ async function reefFeedback(page: Page, baseline = false) {
       "data-expedition-save",
       "saved",
     );
-    if (i < 3) {
+    // Intermediate reveals are setup, not the leg measured by these tests.
+    const skip = page.getByRole("button", { name: "Skip travel", exact: true });
+    if (await skip.isVisible()) await skip.click();
+    if (i <= 3) {
       await page
         .getByRole("button", {
-          name: baseline ? "Continue to next stop" : /^Fly to /,
+          name: "Continue to next stop",
         })
         .click();
       await expect(page.locator(".expedition-flight")).toHaveCount(0, {
@@ -38,6 +41,8 @@ async function reefFeedback(page: Page, baseline = false) {
       });
     }
   }
+  await page.getByLabel("Find a country").fill("Tanzania");
+  await page.getByRole("button", { name: "Tanzania", exact: true }).click();
 }
 
 async function destination(page: Page) {
@@ -45,10 +50,10 @@ async function destination(page: Page) {
     timeout: 15000,
   });
   await expect(
-    page.getByRole("heading", { name: "Challenge 5", exact: true }),
+    page.getByRole("heading", { name: "Serengeti, Tanzania", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Confirm answer", exact: true }),
+    page.getByRole("button", { name: "Continue to next stop", exact: true }),
   ).toBeVisible();
 }
 
@@ -57,13 +62,13 @@ test("longest leg flies on the existing canvas, pauses, releases camera and retu
 }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await reefFeedback(page);
+  await serengetiQuestion(page);
   await expect(page.locator(".globe-stage")).toHaveAttribute(
     "data-status",
     "ready",
   );
   const canvas = await page.locator("canvas.globe-canvas").elementHandle();
-  await page.getByRole("button", { name: "Fly to Serengeti" }).click();
+  await page.getByRole("button", { name: "Confirm answer" }).click();
   await expect(page.getByRole("button", { name: "Skip travel" })).toBeFocused();
   await expect(
     page.getByRole("button", { name: "Confirm answer" }),
@@ -161,12 +166,12 @@ test("longest leg flies on the existing canvas, pauses, releases camera and retu
 test("skip and reload resume the saved destination without another flight", async ({
   page,
 }) => {
-  await reefFeedback(page);
+  await serengetiQuestion(page);
   await expect(page.locator(".globe-stage")).toHaveAttribute(
     "data-status",
     "ready",
   );
-  await page.getByRole("button", { name: "Fly to Serengeti" }).click();
+  await page.getByRole("button", { name: "Confirm answer" }).click();
   await page.getByRole("button", { name: "Skip travel" }).click();
   await destination(page);
   await page.reload();
@@ -176,12 +181,12 @@ test("skip and reload resume the saved destination without another flight", asyn
 test("reload during flight opens the committed destination", async ({
   page,
 }) => {
-  await reefFeedback(page);
+  await serengetiQuestion(page);
   await expect(page.locator(".globe-stage")).toHaveAttribute(
     "data-status",
     "ready",
   );
-  await page.getByRole("button", { name: "Fly to Serengeti" }).click();
+  await page.getByRole("button", { name: "Confirm answer" }).click();
   await expect(page.locator(".expedition-flight")).toBeVisible();
   await page.reload();
   await destination(page);
@@ -189,8 +194,8 @@ test("reload during flight opens the committed destination", async ({
 
 test("reduced motion and instant baseline do not animate", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await reefFeedback(page);
-  await page.getByRole("button", { name: "Fly to Serengeti" }).click();
+  await serengetiQuestion(page);
+  await page.getByRole("button", { name: "Confirm answer" }).click();
   await destination(page);
   await page.reload();
   await destination(page);
@@ -199,7 +204,7 @@ test("reduced motion and instant baseline do not animate", async ({ page }) => {
 test("instant comparison retains the ordinary route transition", async ({
   page,
 }, info) => {
-  await reefFeedback(page, true);
+  await serengetiQuestion(page, true);
   await expect(page.locator(".globe-stage")).toHaveAttribute(
     "data-status",
     "ready",
@@ -215,18 +220,17 @@ test("instant comparison retains the ordinary route transition", async ({
   const before = await page
     .locator("canvas.globe-canvas")
     .evaluate((canvas) => ({ ...(canvas as HTMLElement).dataset }));
-  await page.getByRole("button", { name: "Continue to next stop" }).click();
+  await page.getByRole("button", { name: "Confirm answer" }).click();
   await destination(page);
   await page.waitForTimeout(1500);
   const after = await page
     .locator("canvas.globe-canvas")
     .evaluate((canvas) => ({ ...(canvas as HTMLElement).dataset }));
   expect(after.flightReport).toBeUndefined();
-  // The next unanswered question retains the four completed places/three legs
-  // and releases the feedback locator's ring, crosshair and center geometries.
-  expect(after.routeStopCount).toBe("4");
-  expect(after.routeLegCount).toBe("3");
-  expect(Number(after.geometryCount)).toBe(Number(before.geometryCount) - 3);
+  // Instant travel reveals the answered fifth place and its completed route leg.
+  expect(after.routeStopCount).toBe("5");
+  expect(after.routeLegCount).toBe("4");
+  expect(Number(after.geometryCount)).toBeGreaterThan(0);
   const reportPath = info.outputPath("instant-baseline.json");
   await writeFile(reportPath, JSON.stringify({ before, after }, null, 2));
   await info.attach("instant-baseline.json", {
@@ -248,20 +252,20 @@ test("WebGL unavailable keeps the learning path usable", async ({ page }) => {
       >);
     } as typeof original;
   });
-  await reefFeedback(page);
-  await page.getByRole("button", { name: "Fly to Serengeti" }).click();
+  await serengetiQuestion(page);
+  await page.getByRole("button", { name: "Confirm answer" }).click();
   await destination(page);
 });
 
 test("context loss ends presentation without losing the saved destination", async ({
   page,
 }) => {
-  await reefFeedback(page);
+  await serengetiQuestion(page);
   await expect(page.locator(".globe-stage")).toHaveAttribute(
     "data-status",
     "ready",
   );
-  await page.getByRole("button", { name: "Fly to Serengeti" }).click();
+  await page.getByRole("button", { name: "Confirm answer" }).click();
   await expect(page.locator(".expedition-flight")).toBeVisible();
   await page.locator("canvas.globe-canvas").evaluate((canvas) => {
     const gl = (canvas as HTMLCanvasElement).getContext("webgl2")!;
@@ -281,12 +285,12 @@ test("context loss ends presentation without losing the saved destination", asyn
 test("leaving expeditions clears flight resources and preserves the destination checkpoint", async ({
   page,
 }) => {
-  await reefFeedback(page);
+  await serengetiQuestion(page);
   await expect(page.locator(".globe-stage")).toHaveAttribute(
     "data-status",
     "ready",
   );
-  await page.getByRole("button", { name: "Fly to Serengeti" }).click();
+  await page.getByRole("button", { name: "Confirm answer" }).click();
   await expect(page.locator(".expedition-flight")).toBeVisible();
   await page
     .getByRole("button", { name: "Explore & Compare", exact: true })

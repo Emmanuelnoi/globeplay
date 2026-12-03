@@ -6,6 +6,9 @@ not learner evidence. No participant responses or learning results are inferred.
 
 ## Run plan
 
+Use [the proposed measurement definitions](MEASURES.md) to distinguish activity,
+feedback comprehension and later recall. They do not replace actual sessions.
+
 Recruit 5–8 people with varied geography familiarity. Include at least two people
 on physical phones and one keyboard user. Let participants use their own preferred
 accessibility settings. Use anonymous IDs P01–P08, not names in the repository.

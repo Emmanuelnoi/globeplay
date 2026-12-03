@@ -1,17 +1,11 @@
 "use client";
 
 import { formatDate, formatDuration } from "@/lib/format-date-time";
-import { useEffect, useRef, useState } from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  Maximize2,
-  CalendarDays,
-  Check,
-  Clock3,
-  Download,
-} from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Maximize2, CalendarDays, Check, Clock3, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WorkbenchHeader } from "@/components/workspace/workbench-header";
+import { WorkbenchActions } from "@/components/workspace/workbench-actions";
 import { Icon } from "@/components/ui/icon";
 import {
   TaskControls,
@@ -66,7 +60,7 @@ export function DailyWorkbench(props: DailyProps) {
   const valid = dailyDateSchema.safeParse(props.date);
   if (!valid.success || props.date > today)
     return (
-      <section className="mode-workbench learning-dock expedition-workbench daily-workbench">
+      <section className="mode-workbench learning-dock compact-workbench expedition-workbench daily-workbench">
         <div className="expedition-workbench-body daily-link-error">
           <h2>Daily World Challenge</h2>
           <p role="alert">
@@ -435,7 +429,7 @@ function DailySession({
   );
   return (
     <section
-      className={`mode-workbench learning-dock expedition-workbench daily-workbench${collapsed ? " mode-workbench--collapsed" : ""}${full ? " expedition-workbench--full" : ""}`}
+      className={`mode-workbench learning-dock compact-workbench expedition-workbench daily-workbench${collapsed ? " mode-workbench--collapsed" : ""}${full ? " expedition-workbench--full" : ""}`}
       aria-labelledby="workbench-title"
       data-mode="expeditions"
       data-daily-phase={running ? phase : "preview"}
@@ -446,52 +440,39 @@ function DailySession({
       data-collapsed={collapsed}
       data-competitive={competitive}
     >
-      <div className="expedition-workbench-header learning-dock-header">
-        <div className="workbench-title-row">
-          <Icon icon={CalendarDays} size={22} />
-          <h2 id="workbench-title" aria-label="Daily World Challenge">
-            <span className="expedition-label-wide">Daily World Challenge</span>
-            <span className="expedition-label-compact" aria-hidden="true">
-              Daily challenge
-            </span>
-          </h2>
-        </div>
-        <span>
-          {running
+      <WorkbenchHeader
+        icon={CalendarDays}
+        title="Daily World Challenge"
+        className="expedition-workbench-header"
+        collapsed={collapsed}
+        detailsId="daily-workbench-details"
+        onToggle={() =>
+          usePreferencesStore.getState().setCollapsed("expeditions", !collapsed)
+        }
+        status={
+          running
             ? phase === "complete"
               ? "Complete"
               : `${index + 1}/3`
-            : formatDate(date)}
-        </span>
-        <Button
-          className="expedition-height-toggle"
-          size="icon"
-          aria-pressed={full}
-          aria-label={
-            full ? "Use half-height daily dock" : "Use full-height daily dock"
-          }
-          onClick={() => {
-            setFull(!full);
-            usePreferencesStore.getState().setCollapsed("expeditions", false);
-          }}
-        >
-          <Icon icon={Maximize2} size={16} />
-        </Button>
-        <button
-          type="button"
-          className="workbench-toggle"
-          aria-expanded={!collapsed}
-          aria-controls="daily-workbench-details"
-          aria-label={`${collapsed ? "Expand" : "Collapse"} Daily World Challenge workbench`}
-          onClick={() =>
-            usePreferencesStore
-              .getState()
-              .setCollapsed("expeditions", !collapsed)
-          }
-        >
-          <Icon icon={collapsed ? ChevronUp : ChevronDown} size={18} />
-        </button>
-      </div>
+            : formatDate(date)
+        }
+        actions={
+          <Button
+            className="expedition-height-toggle"
+            size="icon"
+            aria-pressed={full}
+            aria-label={
+              full ? "Use half-height daily dock" : "Use full-height daily dock"
+            }
+            onClick={() => {
+              setFull(!full);
+              usePreferencesStore.getState().setCollapsed("expeditions", false);
+            }}
+          >
+            <Icon icon={Maximize2} size={16} />
+          </Button>
+        }
+      />
       <div
         ref={body}
         id="daily-workbench-details"
@@ -627,7 +608,10 @@ function DailySession({
               </p>
             ) : null}
             <DailySources challenge={challenge} />
-            <div className="expedition-result-actions">
+            <WorkbenchActions
+              className="expedition-result-actions"
+              label="Daily challenge actions"
+            >
               <Button
                 variant="primary"
                 disabled={blocked || busy || Boolean(dirty)}
@@ -640,7 +624,7 @@ function DailySession({
               <Button onClick={exit} disabled={busy}>
                 Back to expeditions
               </Button>
-            </div>
+            </WorkbenchActions>
           </div>
         ) : record && journey ? (
           phase === "complete" ? (
@@ -671,7 +655,10 @@ function DailySession({
                 Personal best for this date and version:{" "}
                 {record.best?.score ?? journey.result.score} points.
               </p>
-              <div className="expedition-result-actions">
+              <WorkbenchActions
+                className="expedition-result-actions"
+                label="Daily challenge actions"
+              >
                 <Button
                   variant="primary"
                   disabled={busy || Boolean(dirty)}
@@ -694,7 +681,7 @@ function DailySession({
                 >
                   Download result card
                 </Button>
-              </div>
+              </WorkbenchActions>
               {downloadError ? <p role="alert">{downloadError}</p> : null}
               <DailyReview challenge={challenge} journey={journey} />
             </div>
@@ -868,6 +855,7 @@ function DailyStage({
   const stage = challenge.stages[index],
     task = stage.task,
     evaluation = journey.result.evaluations[index];
+  const formId = useId();
   const [answer, setAnswer] = useState<string | string[]>("");
   const heading = useRef<HTMLHeadingElement>(null);
   const feedback = journey.checkpoint.phase === "feedback";
@@ -909,9 +897,6 @@ function DailyStage({
         <p>
           Stage {index + 1} of 3 · {stage.id}
         </p>
-        <Button disabled={busy} variant="ghost" onClick={onExit}>
-          Save & exit
-        </Button>
       </div>
       {feedback && evaluation ? (
         <div className="expedition-feedback">
@@ -923,12 +908,23 @@ function DailyStage({
           <p>Correct answer: {answerLabel(task, evaluation.correctAnswer)}</p>
           <p>{task.explanation}</p>
           <DailySources challenge={challenge} sourceIds={task.sourceIds} />
-          <Button variant="primary" disabled={busy} onClick={onContinue}>
-            {index === 2 ? "See daily results" : "Continue to next stage"}
-          </Button>
+          <WorkbenchActions label="Daily continuation actions">
+            <Button variant="primary" disabled={busy} onClick={onContinue}>
+              {index === 2 ? "See daily results" : "Continue to next stage"}
+            </Button>
+            <Button
+              type="button"
+              disabled={busy}
+              variant="ghost"
+              onClick={onExit}
+            >
+              Save & exit
+            </Button>
+          </WorkbenchActions>
         </div>
       ) : (
         <form
+          id={`${formId}-answer`}
           onSubmit={(event) => {
             event.preventDefault();
             if (!busy) onSubmit(answer);
@@ -954,9 +950,24 @@ function DailyStage({
             </Button>
           )}
           <DailySources challenge={challenge} sourceIds={task.sourceIds} />
-          <Button type="submit" variant="primary" disabled={busy || !answer}>
-            Confirm daily answer
-          </Button>
+          <WorkbenchActions label="Daily answer actions">
+            <Button
+              type="submit"
+              form={`${formId}-answer`}
+              variant="primary"
+              disabled={busy || !answer}
+            >
+              Confirm daily answer
+            </Button>
+            <Button
+              type="button"
+              disabled={busy}
+              variant="ghost"
+              onClick={onExit}
+            >
+              Save & exit
+            </Button>
+          </WorkbenchActions>
         </form>
       )}
       {index > 0 ? (

@@ -1,6 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  learningDestination,
+  type LearningIntent,
+} from "@/lib/workspace/navigation";
+import { useRankingsAvailability } from "./use-rankings-availability";
+import { useQuizStore } from "@/stores/quiz-store";
 
 import { captureProductEvent } from "@/lib/observability";
 import {
@@ -26,14 +38,31 @@ interface GlobeWorkspaceProps {
 }
 
 export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
-  const activeMode = useWorkspaceStore((state) => state.activeMode);
+  // The server snapshot belongs to this request. Do not mutate the shared client
+  // store during SSR; hydration uses the same validated initial mode.
+  const activeMode = useSyncExternalStore(
+    useWorkspaceStore.subscribe,
+    () => useWorkspaceStore.getState().activeMode,
+    () => initialMode,
+  );
+  const rankingsAvailable = useRankingsAvailability();
   const announcement = useWorkspaceStore((state) => state.announcement);
   const setActiveMode = useWorkspaceStore((state) => state.setActiveMode);
   const setAnnouncement = useWorkspaceStore((state) => state.setAnnouncement);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [accountView, setAccountView] = useState<"account" | "passport">(
-    "account",
-  );
+  const [reviewing, setReviewing] = useState(false);
+  useEffect(() => {
+    const update = () =>
+      setReviewing(
+        new URL(window.location.href).searchParams.get("quizView") === "due",
+      );
+    update();
+    window.addEventListener("popstate", update);
+    return () => window.removeEventListener("popstate", update);
+  }, []);
+  const [accountView, setAccountView] = useState<
+    "account" | "passport" | "learning"
+  >("account");
   const [passportSource, setPassportSource] = useState<"device" | "account">(
     "device",
   );
@@ -129,6 +158,42 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
   const handleHeaderAccountOpen = useCallback(() => {
     handleAccountOpen("workspace_header");
   }, [handleAccountOpen]);
+  const handleLearningIntent = useCallback(
+    (intent: LearningIntent) => {
+      if (useExpeditionRouteStore.getState().unsaved) {
+        setAnnouncement(
+          "Save your expedition checkpoint before opening another learning activity.",
+        );
+        return;
+      }
+      if (intent.kind === "learning") {
+        useQuizStore.getState().dispatch({ type: "pause", now: Date.now() });
+        accountReturnFocus.current =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+        setAccountView("learning");
+        setPassportSource("device");
+        setAccountOpen(true);
+        return;
+      }
+      const { url, mode } = learningDestination(
+        new URL(window.location.href),
+        intent,
+      );
+      usePreferencesStore.getState().setCollapsed(mode, false);
+      // A closed dialog must not restore focus into a removed/hidden trigger.
+      accountReturnFocus.current = document.getElementById("workspace-content");
+      setAccountOpen(false);
+      window.history.pushState({ mode }, "", url);
+      setActiveMode(mode);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      document
+        .getElementById("workspace-content")
+        ?.focus({ preventScroll: true });
+    },
+    [setActiveMode, setAnnouncement],
+  );
   useEffect(() => {
     const openQuiz = () => handleModeChange("quiz");
     const openLayers = (event: Event) => {
@@ -189,12 +254,21 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
       <PrimaryNavigation
         activeMode={activeMode}
         onModeChange={handleModeChange}
+        rankingsAvailable={rankingsAvailable}
+        onOpenLearning={() => handleLearningIntent({ kind: "learning" })}
       />
 
       <main id="workspace-content" className="workspace-content" tabIndex={-1}>
-        <GlobeStage onAccountOpen={handleHeaderAccountOpen} />
-        <ModeWorkbench mode={activeMode} onAction={setAnnouncement} />
-        <AccountPrompt onOpenAccount={handleHeaderAccountOpen} />
+        <GlobeStage onAccountOpen={handleHeaderAccountOpen} mode={activeMode} />
+        <ModeWorkbench
+          mode={activeMode}
+          onAction={setAnnouncement}
+          onNavigate={handleLearningIntent}
+          obscured={accountOpen}
+        />
+        {activeMode !== "quiz" || !reviewing ? (
+          <AccountPrompt onOpenAccount={handleHeaderAccountOpen} />
+        ) : null}
       </main>
 
       <p
@@ -213,6 +287,7 @@ export function GlobeWorkspace({ initialMode }: GlobeWorkspaceProps) {
         view={accountView}
         onViewChange={setAccountView}
         passportSource={passportSource}
+        onNavigate={handleLearningIntent}
       />
     </div>
   );

@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  parseReviewMetadata,
+  assertReviewHistory,
+  type ReviewMetadata,
+} from "../learning/review";
 import { dailyMetadataScope } from "../daily/progress-backup";
 import type { DailyMetadata } from "../daily/progress-repository";
 import {
@@ -45,6 +50,7 @@ export interface RestorePreview {
   excludedAccountEntries: number;
   expeditions: RestoreCount;
   daily: RestoreCount;
+  reviews: RestoreCount;
 }
 const emptyRows = (): Rows => ({
   sessions: [],
@@ -145,7 +151,18 @@ function ownershipFromMetadata(
   let excludedAccountEntries = 0;
   const expeditions: ExpeditionMetadata[] = [];
   const daily: DailyMetadata[] = [];
+  const reviews: ReviewMetadata[] = [];
   for (const entry of entries) {
+    const review = parseReviewMetadata(entry.value);
+    if (review) {
+      if (
+        entry.key !== review.id ||
+        reviews.some((row) => row.id === review.id)
+      )
+        throw new Error("Duplicate or mismatched review metadata");
+      reviews.push(review);
+      continue;
+    }
     const dailyScope = dailyMetadataScope(entry.value);
     if (dailyScope) {
       const row = entry.value as DailyMetadata;
@@ -190,7 +207,8 @@ function ownershipFromMetadata(
     )
       excludedAccountEntries++;
   }
-  return { ownership, excludedAccountEntries, expeditions, daily };
+  assertReviewHistory(reviews);
+  return { ownership, excludedAccountEntries, expeditions, daily, reviews };
 }
 function parseBackup(text: string) {
   if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES)
@@ -308,13 +326,13 @@ function fingerprint(
   ownership: GuestOwnershipMarker[],
   expeditions: ExpeditionMetadata[],
   daily: DailyMetadata[],
+  reviews: ReviewMetadata[],
 ) {
-  return encodeStoredValue({ rows, ownership, expeditions, daily });
+  return encodeStoredValue({ rows, ownership, expeditions, daily, reviews });
 }
-function mergeMetadata<T extends ExpeditionMetadata | DailyMetadata>(
-  current: T[],
-  incoming: T[],
-) {
+function mergeMetadata<
+  T extends ExpeditionMetadata | DailyMetadata | ReviewMetadata,
+>(current: T[], incoming: T[]) {
   const byId = new Map(current.map((value) => [value.id, value]));
   const counts: RestoreCount = { added: 0, duplicates: 0, conflicts: 0 };
   const additions: T[] = [];
@@ -328,6 +346,13 @@ function mergeMetadata<T extends ExpeditionMetadata | DailyMetadata>(
     else counts.conflicts++;
   }
   return { counts, additions };
+}
+function mergeReviews(current: ReviewMetadata[], incoming: ReviewMetadata[]) {
+  const result = mergeMetadata(current, incoming);
+  if (result.counts.conflicts)
+    throw new Error("Conflicting review records; restore refused");
+  assertReviewHistory([...current, ...result.additions]);
+  return result;
 }
 function mergeOwnership(
   current: GuestOwnershipMarker[],
@@ -479,6 +504,7 @@ export async function previewLocalRestore(
       account.ownership,
       account.expeditions,
       account.daily,
+      account.reviews,
     ),
     counts: merge(current, source.rows).counts,
     retained: source.retained,
@@ -491,6 +517,7 @@ export async function previewLocalRestore(
     excludedAccountEntries: source.excludedAccountEntries,
     expeditions: mergeMetadata(account.expeditions, source.expeditions).counts,
     daily: mergeMetadata(account.daily, source.daily).counts,
+    reviews: mergeReviews(account.reviews, source.reviews).counts,
   };
 }
 /** One transaction for all supported progress and eligible queue additions. */
@@ -523,6 +550,7 @@ export async function restoreLocalProgress(
         account.ownership,
         account.expeditions,
         account.daily,
+        account.reviews,
       ) !== expectedFingerprint
     )
       throw new Error(
@@ -547,6 +575,9 @@ export async function restoreLocalProgress(
       await tx.objectStore("metadata").add(record);
     const daily = mergeMetadata(account.daily, source.daily);
     for (const record of daily.additions)
+      await tx.objectStore("metadata").add(record);
+    for (const record of mergeReviews(account.reviews, source.reviews)
+      .additions)
       await tx.objectStore("metadata").add(record);
     await tx.done;
     return result.counts;
