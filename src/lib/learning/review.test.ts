@@ -222,3 +222,20 @@ it("retains unknown future review formats and fails closed", async () => {
     (await db.get("metadata", "learning-review-seed:future"))?.schemaVersion,
   ).toBe(2);
 });
+it("keeps the queue readable when the device clock moves back after a review", async () => {
+  await complete();
+  const [item] = await loadReviewQueue(db, REVIEW_DAY * 2);
+  await recordReview(
+    db,
+    {
+      id: item.id,
+      revision: item.revision,
+      answer: item.question.correctAnswer,
+      requestId: crypto.randomUUID(),
+    },
+    REVIEW_DAY * 2,
+  );
+  expect(await loadReviewQueue(db, REVIEW_DAY * 2 - 60_000)).toMatchObject([
+    { attempts: 1, dueAt: REVIEW_DAY * 5 },
+  ]);
+});

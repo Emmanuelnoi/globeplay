@@ -1,4 +1,5 @@
 import { COUNTRY_CATALOG, type Country } from "@/lib/countries/country-catalog";
+import { hasEstimatedFact } from "./fact-quality";
 import {
   type QuizConfiguration,
   type QuizQuestion,
@@ -140,7 +141,12 @@ export function generateQuiz(
       const direction = highest ? "highest" : "lowest";
       const valid = countries.filter((country) => {
         const value = fact.value(country);
-        return value !== null && Number.isFinite(value) && value > 0;
+        return (
+          value !== null &&
+          Number.isFinite(value) &&
+          value > 0 &&
+          !hasEstimatedFact(country, fact.key)
+        );
       });
       const ordered = [...valid].sort(
         (a, b) => (fact.value(b)! - fact.value(a)!) * (highest ? 1 : -1),

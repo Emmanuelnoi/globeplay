@@ -5,6 +5,7 @@ import { sessionSchema, type Session } from "../storage/schemas";
 import { encodeStoredValue } from "../storage/checksum";
 import { parseQuizJournal, quizQuestionSchema } from "../quiz/journal";
 import { completedSession } from "../quiz/quiz-reducer";
+import { questionUsesEstimate } from "../quiz/fact-quality";
 import type { QuizState } from "../quiz/quiz-reducer";
 import type { QuizQuestion } from "../quiz/contracts";
 import type { IDBPTransaction } from "idb";
@@ -160,7 +161,8 @@ function eligible(
     Date.parse(session.data.endTime) !== seed.payload.completedAt ||
     session.data.configuration.practice ||
     metadata.has(`cloud-quiz-origin:${seed.payload.sessionId}`) ||
-    metadata.has(`cloud-guest-quiz:${seed.payload.sessionId}`)
+    metadata.has(`cloud-guest-quiz:${seed.payload.sessionId}`) ||
+    questionUsesEstimate(seed.payload.question)
   )
     return false;
   const question = session.data.questions.find(
@@ -214,12 +216,10 @@ function derive(
             a.payload.answeredAt - b.payload.answeredAt ||
             a.id.localeCompare(b.id),
         );
+      // A receipt may be later than now after a device clock correction. The
+      // chain is still valid; the item simply is not due yet.
       for (const row of receipts) {
-        if (
-          row.payload.previous !== revision ||
-          row.payload.answeredAt < dueAt ||
-          row.payload.answeredAt > now
-        )
+        if (row.payload.previous !== revision || row.payload.answeredAt < dueAt)
           throw new Error("Conflicting review schedule; history retained");
         const correct =
           row.payload.answer === seed.payload.question.correctAnswer;
