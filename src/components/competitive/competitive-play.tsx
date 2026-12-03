@@ -656,7 +656,7 @@ function CompetitiveTask({
           ) : null}
         </WorkbenchActions>
       ) : null}
-      {daily ? (
+      {daily?.sources.length ? (
         <details>
           <summary>View ranked Daily sources</summary>
           <ul>

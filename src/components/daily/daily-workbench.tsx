@@ -607,7 +607,6 @@ function DailySession({
                 version separately; it will not overwrite that record.
               </p>
             ) : null}
-            <DailySources challenge={challenge} />
             <WorkbenchActions
               className="expedition-result-actions"
               label="Daily challenge actions"
@@ -762,19 +761,20 @@ function DailySession({
   );
 }
 
+/** Source titles can name the answer, so show them only after a stage is answered. */
 function DailySources({
   challenge,
   sourceIds,
 }: {
   challenge: DailyChallenge;
-  sourceIds?: readonly string[];
+  sourceIds: readonly string[];
 }) {
   return (
     <details className="expedition-sources">
       <summary>View daily sources</summary>
       <ul>
         {challenge.sources
-          .filter((source) => !sourceIds || sourceIds.includes(source.id))
+          .filter((source) => sourceIds.includes(source.id))
           .map((source) => (
             <li key={source.id}>
               <a href={source.url} target="_blank" rel="noreferrer">
@@ -949,7 +949,6 @@ function DailyStage({
               Show hint (−20 points)
             </Button>
           )}
-          <DailySources challenge={challenge} sourceIds={task.sourceIds} />
           <WorkbenchActions label="Daily answer actions">
             <Button
               type="submit"
