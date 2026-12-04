@@ -29,7 +29,10 @@ async function serengetiQuestion(page: Page, baseline = false) {
     );
     // Intermediate reveals are setup, not the leg measured by these tests.
     const skip = page.getByRole("button", { name: "Skip travel", exact: true });
-    if (await skip.isVisible()) await skip.click();
+    // The flight may land on its own while it is being skipped. The steps below
+    // still fail if it never ends.
+    if (await skip.isVisible())
+      await skip.click({ timeout: 5_000 }).catch(() => undefined);
     if (i <= 3) {
       await page
         .getByRole("button", {

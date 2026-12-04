@@ -239,6 +239,12 @@ test("assessment modes hide all scenery and restore Auto in Explore", async ({
   page,
 }) => {
   await hardware(page, 8, 8);
+  // Rankings is offered only when the server reports the capability.
+  await page.route("**/api/competitive-status", (route) =>
+    route.fulfill({
+      json: { daily: false, quiz: false, rankings: true, signedIn: false },
+    }),
+  );
   await page.goto("/");
   await ready(page);
   await expect(page.locator("canvas.globe-canvas")).toHaveAttribute(

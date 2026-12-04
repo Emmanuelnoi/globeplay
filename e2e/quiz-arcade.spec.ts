@@ -36,6 +36,11 @@ async function setup(page: Page, mode: string, difficulty = "easy") {
     "flag-id": "Flag identification",
     "facts-guess": "Country facts",
   };
+  // The lazy dock and streamed markup must settle before choosing a control.
+  await expect(
+    page.getByRole("button", { name: "Start quiz", exact: true }),
+  ).toHaveCount(1);
+  await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(1);
   if (await page.getByLabel("Quiz format", { exact: true }).isVisible()) {
     await page.getByLabel("Quiz format", { exact: true }).selectOption(mode);
     await page
@@ -301,6 +306,10 @@ test("packaged flag quizzes start offline after the anonymous shell is prepared"
     await page.getByRole("button", { name: "Quiz Arcade" }).click();
   } else {
     await page.reload();
+    // Wait for the lazy dock before asking whether this width uses Options.
+    await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(
+      1,
+    );
     if (
       await page
         .getByRole("button", { name: "Options", exact: true })
