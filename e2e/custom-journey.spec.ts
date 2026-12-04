@@ -123,6 +123,11 @@ test("three-country keyboard journey reorders, restores each phase, preserves ot
   await expect(canvas).toHaveAttribute("data-route-stop-count", "3");
   await page.getByRole("button", { name: "Next stop", exact: true }).focus();
   await page.keyboard.press("Enter");
+  // Each step moves focus to its heading on the next frame; wait for that so the
+  // key press below reaches the button.
+  await expect(
+    panel.getByRole("heading", { name: /Stop 3 of 3/ }),
+  ).toBeFocused();
   await page
     .getByRole("button", { name: "Finish journey", exact: true })
     .focus();
