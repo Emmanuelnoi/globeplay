@@ -110,7 +110,7 @@ export function pack(
     | "difficulty"
     | "durationMinutes"
     | "stamp"
-  >,
+  > & { review?: Expedition["review"] },
   sources: Expedition["sources"],
   route: Expedition["stops"],
 ): Expedition {
@@ -119,7 +119,7 @@ export function pack(
     schemaVersion: 1,
     contentVersion: 2,
     locale: "en",
-    review: { status: "reviewed", reviewedOn: "2026-10-13" },
+    review: metadata.review ?? { status: "draft" },
     sources,
     prerequisiteIds: [],
     scoringVersion: 1,

@@ -17,6 +17,7 @@ import {
 import { guestOwnershipMarkerSchema } from "@/lib/storage/account-ownership";
 import { readProgressPermission } from "@/lib/sync/progress-permission";
 import { z } from "zod";
+import { reviewSeeds } from "../learning/review";
 
 export class QuizConflictError extends Error {
   override name = "QuizConflictError";
@@ -245,6 +246,15 @@ export function createQuizRepository(db: ProgressConnection) {
             data: payload,
           });
           await tx.objectStore("sessions").add(session);
+          if (
+            !origin &&
+            !rawOriginNow &&
+            !(await tx
+              .objectStore("metadata")
+              .get(`cloud-guest-quiz:${session.id}`))
+          )
+            for (const seed of reviewSeeds(journal.state))
+              await tx.objectStore("metadata").add(seed);
           if (!journal.state.configuration.practice) {
             const raw = await tx.objectStore("stats").get("user_stats_v1");
             await tx

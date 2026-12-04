@@ -2,14 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import {
-  ChevronDown,
-  ChevronUp,
-  Maximize2,
-  Route,
-  HardDrive,
-} from "lucide-react";
+import { Maximize2, Route, HardDrive } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WorkbenchHeader } from "@/components/workspace/workbench-header";
 import { Icon } from "@/components/ui/icon";
 import { useAccount } from "@/components/account/use-account";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -46,6 +41,7 @@ import { ExpeditionRunner } from "./expedition-runner";
 import { ExpeditionResults } from "./expedition-results";
 import { ExpeditionLandmarks } from "./expedition-landmarks";
 import { ExpeditionRoute } from "./expedition-route";
+import { prototypesEnabled } from "@/lib/prototypes";
 import { expeditionRouteScope } from "@/lib/expeditions/route-presentation";
 
 const DailyWorkbench = dynamic(
@@ -53,13 +49,45 @@ const DailyWorkbench = dynamic(
     import("../daily/daily-workbench").then((module) => module.DailyWorkbench),
   {
     loading: () => (
-      <section className="mode-workbench learning-dock expedition-workbench">
+      <section className="mode-workbench learning-dock compact-workbench expedition-workbench">
         <h2>Daily World Challenge</h2>
         <p role="status">Loading daily controls…</p>
       </section>
     ),
   },
 );
+
+const EarthGamesWorkbench = dynamic(
+  () =>
+    import("../earth-games/earth-games-workbench").then(
+      (module) => module.EarthGamesWorkbench,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <section className="mode-workbench learning-dock">
+        <p role="status">Loading globe games…</p>
+      </section>
+    ),
+  },
+);
+
+const DisasterResponseWorkbench = dynamic(
+  () =>
+    import("../world-missions/disaster-response-workbench").then(
+      (module) => module.DisasterResponseWorkbench,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <section className="mode-workbench learning-dock">
+        <p role="status">Loading Disaster Response…</p>
+      </section>
+    ),
+  },
+);
+
+type ExpeditionGame = "mystery" | "borders" | "disaster";
 
 export function ExpeditionWorkbench() {
   const account = useAccount();
@@ -80,14 +108,14 @@ export function ExpeditionWorkbench() {
     setPinnedOwner(resolvedOwner);
   if (account.status === "loading" && !unsaved)
     return (
-      <section className="mode-workbench learning-dock expedition-workbench">
+      <section className="mode-workbench learning-dock compact-workbench expedition-workbench">
         <h2>World Expeditions</h2>
         <p role="status">Checking progress identity…</p>
       </section>
     );
   if (account.status === "error" && !deviceOnly && !unsaved)
     return (
-      <section className="mode-workbench learning-dock expedition-workbench">
+      <section className="mode-workbench learning-dock compact-workbench expedition-workbench">
         <h2>World Expeditions</h2>
         <p>
           Account verification is unavailable. Your saved account progress is
@@ -99,7 +127,7 @@ export function ExpeditionWorkbench() {
     );
   if (!pinnedOwner)
     return (
-      <section className="mode-workbench learning-dock expedition-workbench">
+      <section className="mode-workbench learning-dock compact-workbench expedition-workbench">
         <h2>World Expeditions</h2>
         <p role="status">Preparing progress identity…</p>
       </section>
@@ -120,6 +148,11 @@ function ExpeditionRoutes({
   owner: string;
   identityChanged: boolean;
 }) {
+  const [requestedGame, setGame] = useState<string | null>(() =>
+    typeof window === "undefined"
+      ? null
+      : new URL(window.location.href).searchParams.get("game"),
+  );
   const [date, setDate] = useState<string | null>(() =>
     typeof window === "undefined"
       ? null
@@ -127,12 +160,25 @@ function ExpeditionRoutes({
   );
   useEffect(() => {
     const navigate = () => {
-      if (!useExpeditionRouteStore.getState().unsaved)
+      if (!useExpeditionRouteStore.getState().unsaved) {
         setDate(new URL(window.location.href).searchParams.get("daily"));
+        setGame(new URL(window.location.href).searchParams.get("game"));
+      }
     };
     window.addEventListener("popstate", navigate);
     return () => window.removeEventListener("popstate", navigate);
   }, []);
+  const openGame = (next: ExpeditionGame | null) => {
+    if (useExpeditionRouteStore.getState().unsaved) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("expedition");
+    url.searchParams.delete("daily");
+    if (next) url.searchParams.set("game", next);
+    else url.searchParams.delete("game");
+    window.history.pushState(null, "", url);
+    setDate(null);
+    setGame(next);
+  };
   const open = (next: string | null) => {
     if (useExpeditionRouteStore.getState().unsaved) return;
     const url = new URL(window.location.href);
@@ -142,7 +188,18 @@ function ExpeditionRoutes({
     window.history.pushState(null, "", url);
     setDate(next);
   };
-  return date !== null ? (
+  // A shared or bookmarked game link must not open a hidden prototype.
+  const game = prototypesEnabled() ? requestedGame : null;
+  return game === "disaster" ? (
+    <DisasterResponseWorkbench owner={owner} onBack={() => openGame(null)} />
+  ) : game === "mystery" || game === "borders" ? (
+    <EarthGamesWorkbench
+      key={`${owner}:${game}`}
+      owner={owner}
+      game={game}
+      onBack={() => openGame(null)}
+    />
+  ) : date !== null ? (
     <DailyWorkbench
       key={`${owner}:${date}`}
       owner={owner}
@@ -152,16 +209,22 @@ function ExpeditionRoutes({
       onOpenDate={(next) => open(next)}
     />
   ) : (
-    <ExpeditionSession owner={owner} identityChanged={identityChanged} />
+    <ExpeditionSession
+      owner={owner}
+      identityChanged={identityChanged}
+      onOpenGame={openGame}
+    />
   );
 }
 
 function ExpeditionSession({
   owner,
   identityChanged = false,
+  onOpenGame,
 }: {
   owner: string;
   identityChanged?: boolean;
+  onOpenGame: (game: ExpeditionGame) => void;
 }) {
   const flight = useFlightStore((state) => state.command);
   const pendingFlight = useRef<GlobeFlightCommand | null>(null);
@@ -306,7 +369,18 @@ function ExpeditionSession({
       );
       if (target && document.activeElement !== target)
         target.focus({ preventScroll: true });
-      if (panel.current) panel.current.scrollTop = 0;
+      if (panel.current) {
+        panel.current.scrollTop = 0;
+        // The compact dock is shorter than the route summary plus a challenge.
+        // Start at the question or feedback; the summary stays one scroll up.
+        if (view === "runner" && target)
+          panel.current.scrollTop = Math.max(
+            0,
+            target.getBoundingClientRect().top -
+              panel.current.getBoundingClientRect().top -
+              8,
+          );
+      }
     }
   }, [view, collapsed, routeIndex, displayedPhase, flight]);
   const preview = useCallback(
@@ -410,13 +484,15 @@ function ExpeditionSession({
         if (
           flightPilotEnabled &&
           usePreferencesStore.getState().expeditionTravel !== "instant" &&
-          !document.hidden
+          !document.hidden &&
+          !identityChanged &&
+          !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
         ) {
           useFlightStore.getState().start({
             ...pendingFlight.current,
             journey: {
               scope: expeditionRouteScope(pack, owner, saved.record.runId),
-              ordinal: saved.record.journey.checkpoint.attempts.length + 1,
+              ordinal: saved.record.journey.checkpoint.attempts.length,
               total: pack.stops.length,
             },
           });
@@ -471,7 +547,7 @@ function ExpeditionSession({
   );
   return (
     <section
-      className={`mode-workbench learning-dock expedition-workbench${collapsed ? " mode-workbench--collapsed" : ""}${full ? " expedition-workbench--full" : ""}`}
+      className={`mode-workbench learning-dock compact-workbench expedition-workbench${collapsed ? " mode-workbench--collapsed" : ""}${full ? " expedition-workbench--full" : ""}`}
       aria-labelledby="workbench-title"
       data-mode="expeditions"
       data-flight-active={Boolean(flight)}
@@ -483,68 +559,55 @@ function ExpeditionSession({
         <>
           <ExpeditionRoute
             pack={pack}
-            journey={journey}
+            journey={dirty?.phase === "answering" ? dirty : record.journey}
             owner={owner}
             runId={record.runId}
             flightId={flight?.id}
           />
           <ExpeditionLandmarks
             pack={pack}
-            journey={journey}
+            journey={dirty?.phase === "answering" ? dirty : record.journey}
             owner={owner}
             runId={record.runId}
           />
         </>
       ) : null}
-      <div className="expedition-workbench-header learning-dock-header">
-        <div className="workbench-title-row">
-          <Icon icon={Route} size={22} />
-          <h2 id="workbench-title" aria-label="World Expeditions">
-            <span className="expedition-label-wide">World Expeditions</span>
-            <span className="expedition-label-compact" aria-hidden="true">
-              Expeditions
-            </span>
-          </h2>
-        </div>
-        {pack && journey ? (
-          <span>
-            {journey.phase === "complete"
+      <WorkbenchHeader
+        icon={Route}
+        title="World Expeditions"
+        className="expedition-workbench-header"
+        collapsed={collapsed}
+        detailsId="expedition-workbench-details"
+        onToggle={() =>
+          usePreferencesStore.getState().setCollapsed("expeditions", !collapsed)
+        }
+        disabled={Boolean(flight)}
+        status={
+          pack && journey
+            ? journey.phase === "complete"
               ? "Complete"
-              : `Stop ${Math.min(routeIndex + 1, pack.stops.length)} of ${pack.stops.length}`}
-          </span>
-        ) : null}
-        <Button
-          className="expedition-height-toggle"
-          size="icon"
-          aria-label={
-            full
-              ? "Use half-height expedition dock"
-              : "Use full-height expedition dock"
-          }
-          aria-pressed={full}
-          onClick={() => {
-            setFull(!full);
-            usePreferencesStore.getState().setCollapsed("expeditions", false);
-          }}
-        >
-          <Icon icon={Maximize2} size={16} />
-        </Button>
-        <button
-          className="workbench-toggle"
-          type="button"
-          disabled={Boolean(flight)}
-          aria-expanded={!collapsed}
-          aria-controls="expedition-workbench-details"
-          aria-label={`${collapsed ? "Expand" : "Collapse"} World Expeditions workbench`}
-          onClick={() =>
-            usePreferencesStore
-              .getState()
-              .setCollapsed("expeditions", !collapsed)
-          }
-        >
-          <Icon icon={collapsed ? ChevronUp : ChevronDown} size={18} />
-        </button>
-      </div>
+              : `Stop ${Math.min(routeIndex + 1, pack.stops.length)} of ${pack.stops.length}`
+            : null
+        }
+        actions={
+          <Button
+            className="expedition-height-toggle"
+            size="icon"
+            aria-label={
+              full
+                ? "Use half-height expedition dock"
+                : "Use full-height expedition dock"
+            }
+            aria-pressed={full}
+            onClick={() => {
+              setFull(!full);
+              usePreferencesStore.getState().setCollapsed("expeditions", false);
+            }}
+          >
+            <Icon icon={Maximize2} size={16} />
+          </Button>
+        }
+      />
       <div
         ref={panel}
         id="expedition-workbench-details"
@@ -552,49 +615,58 @@ function ExpeditionSession({
         hidden={collapsed}
         aria-busy={busy}
       >
-        <p
-          className="expedition-owner"
-          title="Journeys are saved on this device; cloud expedition sync is not connected."
-        >
-          <Icon icon={HardDrive} size={14} />
-          {owner === "device"
-            ? "Device progress"
-            : "Account progress · this device"}
-        </p>
-        {(view === "library" || view === "preview") && (
-          <div className="expedition-travel-preference">
-            <label htmlFor="expedition-travel">Wonders travel</label>
-            <select
-              id="expedition-travel"
-              value={flightPilotEnabled ? "animated" : "instant"}
-              aria-describedby="expedition-travel-help"
-              onChange={(event) => {
-                const value =
-                  event.target.value === "instant" ? "instant" : "animated";
-                usePreferencesStore.getState().setExpeditionTravel(value);
-                setInstantOverride(false);
-                const url = new URL(window.location.href);
-                url.searchParams.delete("travel");
-                window.history.replaceState(null, "", url);
-              }}
-            >
-              <option value="animated">Animated travel</option>
-              <option value="instant">Instant travel</option>
-            </select>
-            <p id="expedition-travel-help">
-              Reduced motion always skips flights.
-            </p>
-            <p role="status">
-              {preferenceStatus === "error"
-                ? "This choice works for this visit, but could not be saved on this device."
-                : instantOverride
-                  ? "Instant travel is enabled for this visit. Choose an option to save your preference."
-                  : preferenceStatus === "loading"
-                    ? "Loading device preference…"
-                    : "Saved on this device."}
-            </p>
-          </div>
-        )}
+        <div className="expedition-utility-row">
+          <p
+            className="expedition-owner"
+            title="Journeys are saved on this device; cloud expedition sync is not connected."
+          >
+            <Icon icon={HardDrive} size={14} />
+            {owner === "device"
+              ? "Device progress"
+              : "Account progress · this device"}
+          </p>
+          {(view === "library" || view === "preview") && (
+            <div className="expedition-travel-preference">
+              <label htmlFor="expedition-travel">Wonders travel</label>
+              <select
+                id="expedition-travel"
+                value={flightPilotEnabled ? "animated" : "instant"}
+                aria-describedby="expedition-travel-help"
+                onChange={(event) => {
+                  const value =
+                    event.target.value === "instant" ? "instant" : "animated";
+                  usePreferencesStore.getState().setExpeditionTravel(value);
+                  setInstantOverride(false);
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete("travel");
+                  window.history.replaceState(null, "", url);
+                }}
+              >
+                <option value="animated">Animated travel</option>
+                <option value="instant">Instant travel</option>
+              </select>
+              <p className="sr-only" id="expedition-travel-help">
+                Reduced motion always skips flights.
+              </p>
+              <p
+                className={
+                  preferenceStatus === "ready" && !instantOverride
+                    ? "sr-only"
+                    : ""
+                }
+                role="status"
+              >
+                {preferenceStatus === "error"
+                  ? "This choice works for this visit, but could not be saved on this device."
+                  : instantOverride
+                    ? "Instant travel is enabled for this visit. Choose an option to save your preference."
+                    : preferenceStatus === "loading"
+                      ? "Loading device preference…"
+                      : "Saved on this device."}
+              </p>
+            </div>
+          )}
+        </div>
         {identityChanged ? (
           <p role="status">
             Your account changed. Save or explicitly discard this pending
@@ -632,20 +704,58 @@ function ExpeditionSession({
           </div>
         ) : null}
         {view === "library" ? (
-          <ExpeditionLibrary
-            entries={entries}
-            progress={progress}
-            progressLoading={!progressReady}
-            onPreview={(selected) => {
-              if (pending.current || busy) return;
-              const url = new URL(window.location.href);
-              url.searchParams.set("expedition", selected.id);
-              window.history.pushState(null, "", url);
-              void preview(selected);
-            }}
-            onRetry={(id) => void loadPack(id)}
-            loading={loading}
-          />
+          <>
+            {prototypesEnabled() ? (
+              <>
+                <section
+                  className="earth-games-entry"
+                  aria-labelledby="world-missions-entry-title"
+                >
+                  <h3 id="world-missions-entry-title">World Missions</h3>
+                  <p>
+                    Plan emergency deliveries around changing weather and
+                    terrain.
+                  </p>
+                  <Button
+                    variant="primary"
+                    onClick={() => onOpenGame("disaster")}
+                  >
+                    Try Disaster Response
+                  </Button>
+                </section>
+                <section
+                  className="earth-games-entry"
+                  aria-label="Try the new games"
+                >
+                  <h3>Try the new games</h3>
+                  <p>
+                    Follow clues to find countries or connect them by their land
+                    borders.
+                  </p>
+                  <Button onClick={() => onOpenGame("mystery")}>
+                    Find Me on Earth
+                  </Button>{" "}
+                  <Button onClick={() => onOpenGame("borders")}>
+                    Border Dash
+                  </Button>
+                </section>
+              </>
+            ) : null}
+            <ExpeditionLibrary
+              entries={entries}
+              progress={progress}
+              progressLoading={!progressReady}
+              onPreview={(selected) => {
+                if (pending.current || busy) return;
+                const url = new URL(window.location.href);
+                url.searchParams.set("expedition", selected.id);
+                window.history.pushState(null, "", url);
+                void preview(selected);
+              }}
+              onRetry={(id) => void loadPack(id)}
+              loading={loading}
+            />
+          </>
         ) : view === "preview" && pack ? (
           <ExpeditionPreview
             pack={pack}
@@ -683,20 +793,32 @@ function ExpeditionSession({
                 <ExpeditionRunner
                   key={`${record.runId}:${journey.phase === "feedback" ? journey.checkpoint.attempts.length - 1 : journey.checkpoint.attempts.length}`}
                   pack={pack}
-                  flightPilotEnabled={flightPilotEnabled}
                   journey={journey}
                   busy={busy || Boolean(dirty) || blocked}
-                  onSubmit={(answer) =>
-                    void persist(submitJourneyAnswer(pack, journey, answer))
-                  }
+                  onSubmit={(answer) => {
+                    if (
+                      busy ||
+                      dirty ||
+                      blocked ||
+                      pending.current ||
+                      journey.phase !== "answering"
+                    )
+                      return;
+                    const answered = submitJourneyAnswer(pack, journey, answer);
+                    if (answered === journey || answered.phase !== "feedback")
+                      return;
+                    // Travel reveals the location just answered, never the next
+                    // unanswered stop. The checkpoint must commit before departure.
+                    pendingFlight.current = flightPilotEnabled
+                      ? createFlightPilot(pack, routeIndex - 1)
+                      : null;
+                    void persist(answered);
+                  }}
                   onHint={(index) =>
                     void persist(revealJourneyHint(pack, journey, index))
                   }
                   onContinue={() => {
                     if (busy || dirty || blocked || pending.current) return;
-                    pendingFlight.current = !flightPilotEnabled
-                      ? null
-                      : createFlightPilot(pack, routeIndex);
                     void persist(continueJourney(pack, journey));
                   }}
                   onExit={exit}

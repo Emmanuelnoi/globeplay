@@ -33,14 +33,21 @@ test("visible travel preference persists and controls subsequent Wonders legs", 
   await page.reload();
   await expect(preference).toHaveValue("animated");
   await page.goto("/?mode=expeditions&expedition=wonders-of-the-world");
+  // Travel is animated only once the globe can render it.
+  await expect(page.locator(".globe-stage")).toHaveAttribute(
+    "data-status",
+    "ready",
+    { timeout: 30_000 },
+  );
   await page.getByRole("radio", { name: "Mausoleum", exact: true }).check();
   await page
     .getByRole("button", { name: "Confirm answer", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Fly to Great Wall", exact: true })
-    .click();
   await page.getByRole("button", { name: "Skip travel", exact: true }).click();
+  await expect(page.locator(".expedition-feedback")).toContainText("Taj Mahal");
+  await page
+    .getByRole("button", { name: "Continue to next stop", exact: true })
+    .click();
   await expect(page.locator(".expedition-runner h4")).toContainText(
     "Great Wall",
   );

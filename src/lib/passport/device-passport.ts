@@ -103,6 +103,10 @@ export function deriveDevicePassport(
       )
       .map((achievement) => achievement.data),
     nextGoal,
+    nextAction: (!countries.length ||
+    (completed.length > 0 && countries.length < 10)
+      ? "explore"
+      : "quiz") as "explore" | "quiz",
   };
 }
 

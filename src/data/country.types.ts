@@ -1,5 +1,21 @@
 /** Framework-neutral country data contracts shared by the globe and game modes. */
+export type IndicatorKey =
+  | "population"
+  | "area"
+  | "gdpPerCapita"
+  | "lifeExpectancy"
+  | "hdi"
+  | "happiness";
+export interface IndicatorEvidence {
+  readonly referenceYear: number | null;
+  readonly sourceTitle: string | null;
+  readonly sourceUrl: string | null;
+  readonly quality: "verified" | "estimated" | "unknown";
+}
 export interface CountryDataRecord {
+  readonly indicatorEvidence?: Readonly<
+    Partial<Record<IndicatorKey, IndicatorEvidence>>
+  >;
   readonly id: string;
   readonly name: string;
   readonly code: string;

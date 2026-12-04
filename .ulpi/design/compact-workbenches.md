@@ -1,0 +1,71 @@
+# Compact workbenches
+
+> Every screen must read as the same product if placed side by side.
+
+Bind to [DESIGN.md](DESIGN.md), Nocturne Orbital Console. Register: product; system: existing Radix primitives/shadcn structure. Design read: a quiet field console gives the globe back its space; a task fits in a glance. Direction: technical, with restrained density (7) and existing motion (4). This extends the existing identity, not a new theme. No gradients, glass grids, nested cards, oversized metrics, decorative badges or icon-only primary actions.
+
+## Evidence and problem
+Browser inspection at 1423×823: all four docks consume roughly 340–362px, about 42–44% of the screen. Rankings uses six stacked rows even when unavailable. Explore stacks three separate tool disclosures after a large search/coverage ribbon; comparison is below the fold. Quiz stacks recovery, statistics, View stats, format choices and setup; Start is below the fold. Expeditions stacks identity, a large travel preference box, manifest heading, filters, and route rows. Height caps conceal controls rather than simplifying composition.
+
+## Layout contract
+Content-driven dock, no fixed empty minimum height. Shared header 48–56px including collapse, 12–16px horizontal padding, one title line. Desktop resting Explore/Quiz/Rankings aim 180–240px total; expedition manifest up to 280px. Use width deliberately: aligned related controls in a row or two columns, not a full-width row per label or status. Expanded/active content may grow to min(36dvh, 320px) desktop, min(40dvh, 360px) narrow. Keep explicit user-requested full expedition view. Short landscape cap 40dvh, >=45% viewport for globe. Collapsed 56px desktop/64px touch as existing. Internal scroll only for genuinely long details/results. Do not shrink type or targets to hit a number.
+
+### Explore
+Search remains primary and visibly labelled. Compact coverage inline, no large standalone ring needed; preserve accessible explored count and Discover next. Place Geography layers, Build your journey, Discoveries together in one tools row. Each opens its existing content in a full-width area below the row; controls remain individually named and keyboard operable. Do not collapse interactive content into clipped inline columns. Comparison empty state is one short inline invitation with example actions; avoid repeating comparison title/count already in header. Selected comparison table retains semantic labels and horizontal scrolling.
+
+### Quiz
+Setup is a compact two-column layout on desktop: four formats in a compact 2×2 or single row, followed alongside by difficulty, question count, Auto-next and Start quiz. Keep current radio inputs and selected feedback. Descriptions may be sr-only or secondary help. Stats counts and View stats share one toolbar row; secondary Daily action fits here or one compact footer row. Recovery stays visible but place summary and Recover on one wrapping row; takeover warning must stay accessible before activation. Save errors/ownership warnings stay visible; routine local save status is one quiet footer, no repeated successful status rows. In play retain prompt, timer, answers and confirm/clear; group HUD and progress, remove redundant vertical margins. Do not alter timers, scoring, storage or recovery behavior.
+
+### Expeditions
+Identity and Wonders travel preference share a compact wrapping utility row. Travel is a labelled select with reduced-motion explanation available as supporting accessible help/disclosure; retain actual saved/error state. Remove its surrounding nested card. Manifest heading, totals and Filter share one toolbar; route table starts immediately below. Shorten row spacing while retaining 44px controls. Active route/preview/run/results retain all teaching, answer secrecy and flight controls; compact redundant wrappers/spacing only. No data or behavior changes.
+
+### Rankings
+Period controls and Mode form one compact filter bar with Refresh. Use a compact horizontal status/empty row and Practice action, not a large trophy placeholder. Date and version/range information become one quiet expandable "Ranking details" disclosure; keep cached/offline freshness and verified ownership explicit when relevant. Loaded results table retains caption, column headers, time units, own-rank visibility and semantic rows.
+
+## States, flow and access
+Mode navigation preserves one globe/canvas and restores per-mode collapse preference. Loading: brief named status, no empty reserved panel. Empty: one next action. Partial/cached: visible truthful status, retain usable data. Error: visible message + Retry, preserve progress. Success: compact task controls/results. Offline/refresh/session expiry/back: existing data/owner safeguards unchanged; do not label local data synced. Disclosure expansion exposes content in document order with aria-expanded/aria-controls or native details. Closing never leaves focus hidden. Existing app dialogs retain Escape/focus restoration. No new persistence or network calls.
+
+AX means both accessibility and agent experience here: real labelled inputs/buttons/fieldsets, named sections, unique names, selected/expanded/disabled/busy state, semantic tables, DOM text for canvas data, errors in live regions. Never convey meaning through tooltips/color/coordinates alone. Hidden content leaves the focus and accessibility tree. Maintain 44px desktop and 48px touch targets, existing visible focus rings, >=14px body/15px touch and existing contrast. At 390px width controls wrap into at most useful logical groups; no page horizontal overflow. At 200% zoom use internal scrolling and fully visible focus. Reduced motion adds no animations.
+
+## Components and engineering handoff
+Use existing workbench section/header/body components and stores; no replacement framework. Optional shared CompactWorkbenchHeader takes title, icon, collapsed, onToggle, controlsId and optional actions; state remains in existing preferences store. Optional Explore tools component owns only disclosure state, renders existing tools without remounting owner-scoped state needlessly. Keep dynamic imports for substantial mode features. Avoid dependencies.
+
+Target: nextjs-senior-engineer. Implement exactly this spec. Theme the design system with our locked tokens; do NOT redesign or re-implement its components. Read installed Next docs and React best-practice skill. Preserve currently uncommitted custom-journey work; use dedicated compact-workbenches.css imported after existing styles to isolate styling where useful, and make minimal structural JSX changes for rows/disclosures. Do not touch globe engine, sync or security work.
+
+Acceptance: all four sections visibly shorter in resting state, task controls visible at desktop; all functions reachable on touch/keyboard; no globe remount; comparison/search, quiz start/recovery/play, expedition filter/preview, ranking filters/retry still operate. Validate browser desktop + 390×844 + short landscape, useful component tests, types/lint/format and production build. Capture after screenshots and actual dock measurements. No deployment or git push requested.
+
+## Design preflight
+Existing token families/type pair/radii retained; no new palette or component library. One primary task per state; simple ruled rows, no nested cards. Full loading/empty/partial/error/success plus offline/owner/refresh states specified. Accessibility and responsive constraints explicit. Counts: 0 new fonts, 0 new colors, 0 decorative badges, 0 new primary modes. Scores /4: identity 4, hierarchy 4, consistency 4, accessibility 4, state coverage 4, copy 3, restraint 4, motivated motion 4 = 31/32. Revision: replaced universal height clipping with mode-specific horizontal composition and progressive disclosure so primary actions remain reachable.
+
+## Browser revision: narrow Quiz
+
+The first browser pass showed that saved recovery and radio choices still push Start below the fold at 390px. On narrow screens, put setup first with labelled Format and Difficulty selects (desktop radios may remain; expose exactly one control per setting at each breakpoint). Question count, Auto-next and Start form compact logical groups. Saved quiz recovery belongs in a labelled disclosure with the takeover warning visible before Recover is activated. View stats and Daily World Challenge are secondary actions after setup or in the secondary disclosure; keep their names discoverable. Aim for Start visible in the resting bounded dock without scrolling. Do not merely hide it below the cap. This revision supersedes keeping expanded recovery always visible on narrow screens.
+
+
+## Interaction finishing pass
+
+User requests useful icons, hover effects and stronger contrast. Use existing Lucide icons for Options (sliders), saved quiz (clock) and Daily Challenge (calendar). Keep text labels; icons do not replace action names. Secondary hover uses the strong surface and brighter text; selected controls use the existing blue border/soft surface. Filled primary actions keep inverse text. Keyboard focus is a visible 2px blue outline; active feedback is inset border only. Disable transitions under reduced motion. No new palette or increased resting height.
+
+## Follow-up: persistent actions, route shortlist and shared layout
+
+User explicitly authorizes recommendations1–3, then physical-phone testing. Bind this extension to the existing locked Nocturne Orbital Console and interaction finishing pass. Every screen must read as the same product if placed side by side.
+
+### Persistent task actions
+
+Use one shared semantic action-area primitive inside the dock. Keep the primary task action visible when the task content scrolls; use a structural scroll-content/action-footer split or a proven sticky arrangement, not duplicate fixed buttons over the globe. Footer stays within the same bounded card, solid existing surface, border-top, existing44px desktop/48px touch controls and visible focus. It replaces the task's original action row, so no duplicate handlers/tab stops. Keep answers, save-error warnings and hints in accessible scroll content with enough bottom clearance. Native form submission/validation must still work through correct form association if actions move outside a form. Enter must submit only the current question; disabled/busy conditions remain exact.
+
+Apply to local Quiz Start, Confirm/Clear/Skip/Pause, feedback Next/Finish and paused Resume; expedition Preview Start/Resume, answering Confirm and feedback Continue/See results/Fly; Daily start/confirm/continue; competitive quiz actions and custom journey Start/Continue where they share bottom task flows. Preserve explicit stop/discard/ownership/save-failure guards, score rules, flight lifecycle and keyboard focus. Display one active action area, none when collapsed, stats-only or library-only. No action area over the canvas. On extremely short screens preserve scrollable content and primary action with internal scrolling; buttons may wrap naturally without hiding focused controls. Secondary actions can be quiet, but never remove required clear/pause/stop safeguards.
+
+### Route shortlist
+
+Default visible catalog = first3 matching routes ordered by meaningful current groups: unfinished journeys with saved progress first, then new, then completed, preserving existing catalog order within groups. "View all routes" expands the full matching catalog in place, with aria-expanded/aria-controls and optional truthful total count. Expanded state has "Show fewer routes"; on reduction return focus to toggle and ensure focused/selected content isn't stranded. Filter changes reset to shortlist; if <=3matches, show all and omit unnecessary toggle. Unavailable entries remain discoverable with Retry in the full catalog. Do not alter persistence or label incomplete data completed. Counts reflect full catalog/filter matches, not only visible rows.
+
+### Shared card layout
+
+Consolidate header, collapse action, body spacing, footer and interaction styles behind shared workspace primitives and semantic CSS classes/custom properties. Shared header accepts title/icon, detailsId, collapsed/onToggle, optional status/actions, optional disabled toggle and preserves mode-specific full-height/Options controls. Keep unique existing accessible titles/control IDs and preference behavior. Use current Button/Icon primitives and Lucide icons. All four modes adopt the common header, spacing and action-area model; task state stays in mode components. Remove duplicate/contradictory compact CSS declarations rather than appending another layer of overrides. Keep mode-specific layout rules isolated. Preserve native details full-width compatibility fix.
+
+### Validation and handoff
+
+Engineering delegation is split into shared layout/catalog and task actions to avoid edit overlap. Implement exactly this spec. Theme the design system with our locked tokens; do NOT redesign or re-implement its components. Do not commit/push or modify unrelated staged feature/security work. Read installed Next.js docs and React performance skill. Required tests: shortlist ordering/filter reset/toggle, native form submit semantics and state guards for task actions, collapse behavior. Verify browser desktop+390×844+short landscape, scrolling while primary action remains visible, search with focused input, selection/confirm and route preview; one canvas across mode changes. Physical-phone validation must identify the actual device/browser and include software-keyboard behavior; emulator/viewport tests must be labelled as such. Current tooling has no physical-phone interface, so continue software checks and prepare a concise real-device handoff if that remains unavailable.
+
+Preflight: no new palette/fonts/radii, no duplicated primary actions, no new navigation modes, no score/owner/sync changes. Accessibility, contrast, selected state and reduced-motion rules retained. Design revision: use a bounded internal action area instead of floating controls; route grouping is unchanged while initial row count is reduced. Scores/4: identity4, hierarchy4, consistency4, accessibility4, states4, copy3, restraint4, motion3 =30/32. Physical-device evidence remains a validation requirement, not a claim.

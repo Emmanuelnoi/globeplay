@@ -24,6 +24,10 @@ Deep-space, cinematic, and instrument-precise. The black globe field owns the fr
 
 ## Product identity
 
+The [Earth games prototype handoff](earth-games.md) extends this identity with
+clue-led mysteries and connected-country puzzles. It preserves the existing
+globe and tokens while player comparison determines a replacement for Expeditions.
+
 GlobePlay is an interactive geography observatory, not a generic dashboard. The globe is the primary workspace and the UI is a quiet field console placed around it. The visual language must feel spatial, precise, educational, and calm under prolonged use.
 
 The locked direction is **Nocturne Orbital Console**:
@@ -269,3 +273,19 @@ The user authorizes a restrained amber accent for the header notification card: 
 ### Angular-inspired quiz flow
 
 Quiz setup uses visible difficulty choices and a question-count slider; play uses a circular timer, explicit selection/confirm/clear, and optional automatic feedback advancement. Results lead with replay and globe return. All persistence, pause and ownership boundaries remain. See `angular-quiz-flow.md`.
+
+### Compact workbenches amendment (2026-10-23)
+
+The user requests substantially shorter, minimalist bottom cards across all four modes. [compact-workbenches.md](compact-workbenches.md) supersedes earlier dock composition and expanded caps: content-driven resting height, a single compact header, grouped horizontal controls, and labelled disclosure for secondary details. Target 180–240px resting desktop for Explore/Quiz/Rankings, up to 280px for the expedition manifest, with expanded content bounded to min(36dvh, 320px) desktop or min(40dvh, 360px) narrow; preserve explicit full expedition view. Keep existing identity, readable type, touch targets, semantic controls and truthful ownership/sync states. Do not achieve compactness merely by clipping content.
+
+### Learning entry amendment (2026-10-26)
+
+[learning-entry.md](learning-entry.md) adds a compact suggested activity, guest-accessible Your learning navigation and capability-aware Rankings visibility. Preserve the compact dock and all ownership/save guards; use existing Passport, quiz recovery/history and journey previews. Device progress is not combined with account totals. The server-rendered workspace starts in its requested mode.
+
+### Learning quality amendment (2026-10-27)
+
+[learning-quality.md](learning-quality.md) adds device-local delayed review with explicit saved feedback, separate recall measures, and indicator source/year disclosures. Preserve the compact frame, persistent task actions, source ownership and practice-scoring boundaries. No new visual identity or learner-facing implementation badges.
+
+### Answer before expedition travel (2026-10-27)
+
+Questions precede travel to their location. Save the answer, then reveal/fly to that answered stop, then show feedback. Continue opens the next question without destination labels or pre-answer movement. Keep the existing Nocturne controls, skip/reduced-motion alternatives, persistent footer, save/ownership guards and one globe. See [acceptance](../../docs/testing/EXPEDITION_ANSWER_BEFORE_TRAVEL.md); this supersedes earlier flight-before-next-question sequencing.

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { useAccount } from "@/components/account/use-account";
 import { Button } from "@/components/ui/button";
+import { WorkbenchActions } from "@/components/workspace/workbench-actions";
 import {
   getCountryById,
   searchCountries,
@@ -37,27 +38,29 @@ export function JourneyBuilder() {
   return (
     <details className="custom-journey">
       <summary>Build your journey</summary>
-      {owner ? (
-        <JourneySession key={owner} owner={owner} />
-      ) : (
-        <>
-          <p role="status">
-            {account.status === "error"
-              ? "Account verification unavailable. Saved account journeys remain separate."
-              : "Checking journey identity…"}
-          </p>
-          {account.status === "error" ? (
-            <div className="custom-journey-actions">
-              <Button onClick={account.refresh}>
-                Retry account verification
-              </Button>
-              <Button onClick={() => setDeviceOnly(true)}>
-                Use device journey
-              </Button>
-            </div>
-          ) : null}
-        </>
-      )}
+      <div className="custom-journey-panel">
+        {owner ? (
+          <JourneySession key={owner} owner={owner} />
+        ) : (
+          <>
+            <p role="status">
+              {account.status === "error"
+                ? "Account verification unavailable. Saved account journeys remain separate."
+                : "Checking journey identity…"}
+            </p>
+            {account.status === "error" ? (
+              <div className="custom-journey-actions">
+                <Button onClick={account.refresh}>
+                  Retry account verification
+                </Button>
+                <Button onClick={() => setDeviceOnly(true)}>
+                  Use device journey
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </details>
   );
 }
@@ -285,25 +288,30 @@ function JourneySession({ owner }: { owner: string }) {
                 );
               })}
             </ol>
-            <Button
-              variant="primary"
-              disabled={record.countries.length < 3}
-              onClick={() => transition(state.start)}
-            >
-              Start journey
-            </Button>
+            <WorkbenchActions label="Custom journey setup actions">
+              <Button
+                variant="primary"
+                disabled={record.countries.length < 3}
+                onClick={() => transition(state.start)}
+              >
+                Start journey
+              </Button>
+            </WorkbenchActions>
           </>
         ) : record.phase === "active" ? (
           <>
             <JourneyStop record={record} heading={heading} />
-            <div className="custom-journey-actions">
+            <WorkbenchActions
+              className="custom-journey-actions"
+              label="Custom journey continuation actions"
+            >
               <Button variant="primary" onClick={() => transition(state.next)}>
                 {record.index === record.countries.length - 1
                   ? "Finish journey"
                   : "Next stop"}
               </Button>
               <Button onClick={edit}>Edit journey</Button>
-            </div>
+            </WorkbenchActions>
             <ol className="custom-journey-itinerary" aria-label="Journey stops">
               {record.countries.map((id, index) => (
                 <li key={id}>
@@ -454,12 +462,15 @@ export function JourneySummary({
           </li>
         ))}
       </ol>
-      <div className="custom-journey-actions">
+      <WorkbenchActions
+        className="custom-journey-actions"
+        label="Custom journey result actions"
+      >
         <Button variant="primary" onClick={onEdit}>
           Edit journey
         </Button>
         <Button onClick={onRestart}>Start again</Button>
-      </div>
+      </WorkbenchActions>
     </section>
   );
 }

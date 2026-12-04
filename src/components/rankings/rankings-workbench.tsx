@@ -7,8 +7,6 @@ import {
 } from "@/lib/format-date-time";
 import { useEffect, useRef, useState } from "react";
 import {
-  ChevronDown,
-  ChevronUp,
   Medal,
   Trophy,
   RefreshCw,
@@ -17,6 +15,7 @@ import {
   Clock,
   Check,
 } from "lucide-react";
+import { WorkbenchHeader } from "@/components/workspace/workbench-header";
 import { DockIconAction } from "@/components/workspace/dock-icon-action";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -193,85 +192,74 @@ export function RankingsWorkbench() {
     );
   return (
     <section
-      className={`mode-workbench expedition-workbench rankings-workbench learning-dock${collapsed ? " mode-workbench--collapsed" : ""}`}
+      className={`mode-workbench expedition-workbench rankings-workbench learning-dock compact-workbench${collapsed ? " mode-workbench--collapsed" : ""}`}
       aria-labelledby="workbench-title"
       data-mode="rankings"
       data-collapsed={collapsed}
     >
-      <div className="expedition-workbench-header learning-dock-header">
-        <div className="learning-dock-title">
-          <div className="workbench-title-row">
-            <Icon icon={Medal} size={22} />
-            <h2 id="workbench-title">Rankings</h2>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="workbench-toggle"
-          aria-expanded={!collapsed}
-          aria-controls="rankings-details"
-          aria-label={`${collapsed ? "Expand" : "Collapse"} Rankings workbench`}
-          onClick={() =>
-            usePreferencesStore.getState().setCollapsed("rankings", !collapsed)
-          }
-        >
-          <Icon icon={collapsed ? ChevronUp : ChevronDown} size={18} />
-        </button>
-      </div>
+      <WorkbenchHeader
+        className="expedition-workbench-header"
+        icon={Medal}
+        title="Rankings"
+        collapsed={collapsed}
+        onToggle={() =>
+          usePreferencesStore.getState().setCollapsed("rankings", !collapsed)
+        }
+        detailsId="rankings-details"
+      />
       <div
         id="rankings-details"
         className="expedition-workbench-body learning-dock-body"
         hidden={collapsed}
       >
-        <div className="rankings-filters">
-          <fieldset className="rankings-periods">
-            <legend>Ranking period</legend>
-            <div>
-              {(["daily", "weekly", "monthly", "all-time"] as const).map(
-                (item) => (
-                  <label key={item} data-selected={period === item}>
-                    <input
-                      type="radio"
-                      name="ranking-period"
-                      value={item}
-                      checked={period === item}
-                      onChange={() => setPeriod(item)}
-                    />
-                    <span>
-                      {item === "all-time"
-                        ? "All time"
-                        : item.charAt(0).toUpperCase() + item.slice(1)}
-                    </span>
-                  </label>
-                ),
-              )}
-            </div>
-          </fieldset>
-          <label>
-            Mode
-            <select
-              value={mode}
-              onChange={(event) =>
-                setMode(event.target.value as RankingQuery["mode"])
-              }
-            >
-              {RANKING_MODES.map((item) => (
-                <option key={item} value={item}>
-                  {modeLabels[item]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <DockIconAction
-            label="Refresh rankings"
-            icon={RefreshCw}
-            onClick={() => setRefresh((value) => value + 1)}
-            disabled={view.status === "loading"}
-          />
-        </div>
-        <p className="rankings-context">
-          {period === "all-time" ? "All time" : formatDate(date)} · UTC
-        </p>
+        {view.status !== "unavailable" ? (
+          <div className="rankings-filters">
+            <fieldset className="rankings-periods">
+              <legend>Ranking period</legend>
+              <div>
+                {(["daily", "weekly", "monthly", "all-time"] as const).map(
+                  (item) => (
+                    <label key={item} data-selected={period === item}>
+                      <input
+                        type="radio"
+                        name="ranking-period"
+                        value={item}
+                        checked={period === item}
+                        onChange={() => setPeriod(item)}
+                      />
+                      <span>
+                        {item === "all-time"
+                          ? "All time"
+                          : item.charAt(0).toUpperCase() + item.slice(1)}
+                      </span>
+                    </label>
+                  ),
+                )}
+              </div>
+            </fieldset>
+            <label>
+              Mode
+              <select
+                value={mode}
+                onChange={(event) =>
+                  setMode(event.target.value as RankingQuery["mode"])
+                }
+              >
+                {RANKING_MODES.map((item) => (
+                  <option key={item} value={item}>
+                    {modeLabels[item]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <DockIconAction
+              label="Refresh rankings"
+              icon={RefreshCw}
+              onClick={() => setRefresh((value) => value + 1)}
+              disabled={view.status === "loading"}
+            />
+          </div>
+        ) : null}
         <div
           className="rankings-board-status"
           data-state={view.status}
@@ -295,6 +283,14 @@ export function RankingsWorkbench() {
                       : "No accepted results in this period yet."}
           </p>
         </div>
+        {view.status !== "loading" && !snapshot?.rows.length ? (
+          <Button
+            onClick={play}
+            aria-label={`Practice ${mode === "daily-world" ? "Daily World Challenge" : "a geography quiz"}`}
+          >
+            Practice
+          </Button>
+        ) : null}
         {snapshot?.rows.length ? (
           <dl className="rankings-overview">
             <div>
@@ -410,20 +406,18 @@ export function RankingsWorkbench() {
             </table>
           </div>
         ) : null}
-        {view.status !== "loading" && !snapshot?.rows.length ? (
-          <Button onClick={play}>
-            Practice{" "}
-            {mode === "daily-world"
-              ? "Daily World Challenge"
-              : "a geography quiz"}
-          </Button>
-        ) : null}
-        <p className="rankings-period-note">
-          {bounds
-            ? `${formatDate(bounds.start)} 00:00 UTC to ${formatDate(bounds.end)} 00:00 UTC (end exclusive)`
-            : `All accepted dates through ${formatDate(date)} UTC`}
-          . Content, generator and scoring version 1.
-        </p>
+        <details className="rankings-details">
+          <summary>Ranking details</summary>
+          <p className="rankings-context">
+            {period === "all-time" ? "All time" : formatDate(date)} · UTC
+          </p>
+          <p className="rankings-period-note">
+            {bounds
+              ? `${formatDate(bounds.start)} 00:00 UTC to ${formatDate(bounds.end)} 00:00 UTC (end exclusive)`
+              : `All accepted dates through ${formatDate(date)} UTC`}
+            . Content, generator and scoring version 1.
+          </p>
+        </details>
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
 import { choice, locate, pack, source, stops } from "./authoring";
+import { EDITORIAL_RECORDS } from "./editorial-records";
 
 const sources = [
   source(
@@ -47,6 +48,7 @@ const sources = [
 export default pack(
   {
     id: "wonders-of-the-world",
+    review: EDITORIAL_RECORDS["wonders-of-the-world"],
     title: "Wonders of the World",
     learningObjective:
       "Connect seven cultural and natural landmarks to their countries and landscapes.",

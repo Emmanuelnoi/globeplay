@@ -291,8 +291,21 @@ it("keeps the dated local result and review when result download fails", async (
   expect(
     screen.getByText("Local result only. No ranked score or automatic upload."),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Download result" }));
-  await screen.findByRole("alert");
+  // Force the failure; the test environment may provide a working implementation.
+  const original = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    value: () => {
+      throw new Error("Blob URLs unavailable");
+    },
+  });
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Download result" }));
+    await screen.findByRole("alert");
+  } finally {
+    if (original) Object.defineProperty(URL, "createObjectURL", original);
+    else Reflect.deleteProperty(URL, "createObjectURL");
+  }
   expect(screen.getByRole("alert")).toHaveTextContent(
     "Your saved challenge is unchanged",
   );

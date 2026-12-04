@@ -50,6 +50,9 @@ export function ExpeditionRoute({
             ? performance.now()
             : undefined;
       scene.flightId = flightId;
+      // The aircraft owns the camera during post-answer travel. Publishing the
+      // now-authorized endpoint must not snap there before the plane departs.
+      if (flightId) scene.focusOnChange = false;
       previous.current = {
         scope: scene.scope,
         count: scene.stops.length,

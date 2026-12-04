@@ -363,3 +363,12 @@ describe("non-punitive UTC streaks", () => {
     expect(() => dailyStreak([], "2026-02-30")).toThrow();
   });
 });
+
+it("gives each stage a specific hint", () => {
+  for (const date of ["2026-10-05", "2026-12-03", "2027-02-14"]) {
+    const { stages } = generateDailyChallenge(date);
+    const hints = stages.map(({ task }) => task.hints[0].text);
+    expect(new Set(hints).size).toBe(3);
+    for (const hint of hints) expect(hint).toMatch(/\d+°/);
+  }
+});

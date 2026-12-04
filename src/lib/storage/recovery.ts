@@ -2,6 +2,7 @@ import { openDB } from "idb";
 import { encodeStoredValue } from "./checksum";
 import { PROGRESS_DATABASE, ENTITY_STORES } from "./database";
 import { LEGACY_DATABASES } from "./legacy-adapter";
+import { parseReviewMetadata } from "../learning/review";
 import { SETTINGS_KEY, LEGACY_COLLAPSE_KEY } from "./repositories";
 import {
   isAccountMetadata,
@@ -134,6 +135,9 @@ export async function exportLocalProgress(storage: Pick<Storage, "getItem">) {
   const own = databases.find((db) => db.name === PROGRESS_DATABASE);
   if (own?.stores.metadata) {
     own.stores.metadata = own.stores.metadata.filter((entry) => {
+      const review = parseReviewMetadata(entry.value);
+      if (review && entry.key !== review.id)
+        throw new Error("Review backup identity mismatch");
       if (
         expeditionMetadataScope(entry.value) === "account" ||
         dailyMetadataScope(entry.value) === "account"

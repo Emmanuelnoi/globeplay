@@ -55,12 +55,12 @@ test("three-country keyboard journey reorders, restores each phase, preserves ot
       .getAttribute("data-geometry-count"),
   );
   await expect(
-    panel.getByRole("button", { name: "Start journey", exact: true }),
+    page.getByRole("button", { name: "Start journey", exact: true }),
   ).toBeDisabled();
   await add(page, "France");
   await add(page, "Japan");
   await expect(
-    panel.getByRole("button", { name: "Start journey", exact: true }),
+    page.getByRole("button", { name: "Start journey", exact: true }),
   ).toBeDisabled();
   await add(page, "Brazil");
   await panel.getByRole("button", { name: "Move Brazil up" }).focus();
@@ -76,7 +76,7 @@ test("three-country keyboard journey reorders, restores each phase, preserves ot
     panel.getByRole("list", { name: "Journey itinerary" }).locator("li"),
   ).toHaveCount(3);
   const progress = await otherProgress(page);
-  await panel
+  await page
     .getByRole("button", { name: "Start journey", exact: true })
     .focus();
   await page.keyboard.press("Enter");
@@ -87,7 +87,7 @@ test("three-country keyboard journey reorders, restores each phase, preserves ot
     "data-route-stop-count",
     "3",
   );
-  await panel.getByRole("button", { name: "Next stop", exact: true }).focus();
+  await page.getByRole("button", { name: "Next stop", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(
     panel.getByRole("heading", { name: /Stop 2 of 3 · Brazil/ }),
@@ -121,9 +121,14 @@ test("three-country keyboard journey reorders, restores each phase, preserves ot
     .click();
   panel = await open(page);
   await expect(canvas).toHaveAttribute("data-route-stop-count", "3");
-  await panel.getByRole("button", { name: "Next stop", exact: true }).focus();
+  await page.getByRole("button", { name: "Next stop", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await panel
+  // Each step moves focus to its heading on the next frame; wait for that so the
+  // key press below reaches the button.
+  await expect(
+    panel.getByRole("heading", { name: /Stop 3 of 3/ }),
+  ).toBeFocused();
+  await page
     .getByRole("button", { name: "Finish journey", exact: true })
     .focus();
   await page.keyboard.press("Enter");
@@ -148,9 +153,7 @@ test("three-country keyboard journey reorders, restores each phase, preserves ot
   await page.screenshot({
     path: info.outputPath("custom-journey-summary.png"),
   });
-  await panel
-    .getByRole("button", { name: "Edit journey", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Edit journey", exact: true }).click();
   await expect(canvas).toHaveAttribute("data-route-stop-count", "0");
   await expect(page.locator("canvas.globe-canvas")).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -197,12 +200,12 @@ test("five-country route prevents duplicates and sixth additions, restores remov
     panel.getByRole("button", { name: "Move Canada up" }),
   ).toBeFocused();
   await add(page, "Australia");
-  await panel
+  await page
     .getByRole("button", { name: "Start journey", exact: true })
     .click();
   for (let i = 0; i < 4; i++)
-    await panel.getByRole("button", { name: "Next stop", exact: true }).click();
-  await panel
+    await page.getByRole("button", { name: "Next stop", exact: true }).click();
+  await page
     .getByRole("button", { name: "Finish journey", exact: true })
     .click();
   await expect(
@@ -229,7 +232,7 @@ test("storage denial retains unsaved work, retry and text controls", async ({
   );
   await expect(panel.getByText(/Journey is unsaved/)).toBeVisible();
   for (const name of ["France", "Japan", "Brazil"]) await add(page, name);
-  await panel
+  await page
     .getByRole("button", { name: "Start journey", exact: true })
     .click();
   await expect(
@@ -238,7 +241,7 @@ test("storage denial retains unsaved work, retry and text controls", async ({
   await panel.getByRole("button", { name: "Retry saving journey" }).click();
   await expect(panel.getByText(/Journey is unsaved/)).toBeVisible();
   await expect(
-    panel.getByRole("button", { name: "Next stop", exact: true }),
+    page.getByRole("button", { name: "Next stop", exact: true }),
   ).toBeEnabled();
 });
 test("stale tabs retain their current draft and recover it after explicitly reloading", async ({
@@ -288,7 +291,7 @@ test("saved custom journey works offline with bundled facts and no new discovery
   await ready(page);
   let panel = await open(page);
   for (const name of ["France", "Japan", "Brazil"]) await add(page, name);
-  await panel
+  await page
     .getByRole("button", { name: "Start journey", exact: true })
     .click();
   await saved(page);
@@ -331,7 +334,7 @@ test("saved custom journey works offline with bundled facts and no new discovery
   await expect(
     panel.getByRole("heading", { name: /Stop 1 of 3 · France/ }),
   ).toBeVisible();
-  await panel.getByRole("button", { name: "Next stop", exact: true }).click();
+  await page.getByRole("button", { name: "Next stop", exact: true }).click();
   await expect(
     panel.getByRole("region", { name: "Stop comparison" }),
   ).toContainText("Japan");
@@ -376,16 +379,16 @@ test("corrupt saved state becomes a safe draft and enlarged reflow keeps compari
   const panel = await open(page);
   await expect(panel.getByText(/Saved journey needs review/)).toBeVisible();
   await expect(
-    panel.getByRole("button", { name: "Start journey", exact: true }),
+    page.getByRole("button", { name: "Start journey", exact: true }),
   ).toBeDisabled();
   await expect(
     panel.getByRole("list", { name: "Journey itinerary" }).locator("li"),
   ).toHaveCount(2);
   await add(page, "South Africa");
-  await panel
+  await page
     .getByRole("button", { name: "Start journey", exact: true })
     .click();
-  await panel.getByRole("button", { name: "Next stop", exact: true }).click();
+  await page.getByRole("button", { name: "Next stop", exact: true }).click();
   const comparison = panel.getByRole("region", { name: "Stop comparison" });
   await comparison.scrollIntoViewIfNeeded();
   await expect(comparison).toBeVisible();

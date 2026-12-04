@@ -1,4 +1,5 @@
 import { choice, locate, order, pack, source, stops } from "./authoring";
+import { EDITORIAL_RECORDS } from "./editorial-records";
 const sources = [
   source(
     "swiss",
@@ -23,6 +24,7 @@ const sources = [
 export default pack(
   {
     id: "border-quest",
+    review: EDITORIAL_RECORDS["border-quest"],
     title: "Border Quest",
     learningObjective:
       "Distinguish direct land neighbors, a connected route, and an enclave using a European journey.",

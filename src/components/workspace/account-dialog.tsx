@@ -3,6 +3,14 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRef, type RefObject } from "react";
+import type { LearningIntent } from "@/lib/workspace/navigation";
+
+const LearningOverview = dynamic(
+  () => import("../account/learning-overview").then((m) => m.LearningOverview),
+  {
+    loading: () => <p role="status">Loading your learning…</p>,
+  },
+);
 
 import {
   Dialog,
@@ -30,8 +38,9 @@ interface AccountDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   returnFocusRef?: RefObject<HTMLElement | null>;
-  view: "account" | "passport";
-  onViewChange: (view: "account" | "passport") => void;
+  view: "account" | "passport" | "learning";
+  onViewChange: (view: "account" | "passport" | "learning") => void;
+  onNavigate?: (intent: LearningIntent) => void;
   passportSource?: "device" | "account";
 }
 
@@ -42,9 +51,10 @@ export function AccountDialog({
   view,
   onViewChange,
   passportSource,
+  onNavigate,
 }: AccountDialogProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
-  function changeView(value: "account" | "passport") {
+  function changeView(value: "account" | "passport" | "learning") {
     onViewChange(value);
     requestAnimationFrame(() => titleRef.current?.focus());
   }
@@ -72,14 +82,24 @@ export function AccountDialog({
           ref={titleRef}
           tabIndex={-1}
         >
-          {view === "account" ? "Account" : "Passport"}
+          {view === "account"
+            ? "Account"
+            : view === "learning"
+              ? "Your learning"
+              : "Passport"}
         </DialogTitle>
         <DialogDescription className="sr-only">
-          Sign in or manage your account. Your progress stays on this device
-          unless you enable sync.
+          {view === "learning"
+            ? "Continue learning and review progress saved on this device without signing in."
+            : "Sign in or manage your account. Your progress stays on this device unless you enable sync."}
         </DialogDescription>
         {open ? (
-          view === "account" ? (
+          view === "learning" ? (
+            <LearningOverview
+              onNavigate={(intent) => onNavigate?.(intent)}
+              onOpenPassport={() => changeView("passport")}
+            />
+          ) : view === "account" ? (
             <AccountPanel />
           ) : (
             <Passport

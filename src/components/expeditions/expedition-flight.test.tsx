@@ -53,19 +53,19 @@ it("confirms for 180ms without taking focus or announcing extra live messages, t
   const question = screen.getByRole("button", { name: "Question control" });
   question.focus();
   arrive(flight.id);
-  expect(screen.getByText("Ready for the next stop")).toHaveAttribute(
+  expect(screen.getByText("Location revealed")).toHaveAttribute(
     "aria-hidden",
     "true",
   );
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(question).toHaveFocus();
   act(() => vi.advanceTimersByTime(179));
-  expect(screen.getByText("Ready for the next stop")).toBeInTheDocument();
+  expect(screen.getByText("Location revealed")).toBeInTheDocument();
   act(() => vi.advanceTimersByTime(1));
-  expect(screen.queryByText("Ready for the next stop")).not.toBeInTheDocument();
+  expect(screen.queryByText("Location revealed")).not.toBeInTheDocument();
   arrive(flight.id);
   view.rerender(<ExpeditionFlight scope="device:run" stopId="taj" />);
-  expect(screen.queryByText("Ready for the next stop")).not.toBeInTheDocument();
+  expect(screen.queryByText("Location revealed")).not.toBeInTheDocument();
 });
 
 it("scopes the cue to the exact run/stop and clears timers and hidden-tab cues", () => {
@@ -78,11 +78,11 @@ it("scopes the cue to the exact run/stop and clears timers and hidden-tab cues",
     screen.queryByRole("button", { name: "Skip travel" }),
   ).not.toBeInTheDocument();
   arrive(first.id);
-  expect(screen.queryByText("Ready for the next stop")).not.toBeInTheDocument();
+  expect(screen.queryByText("Location revealed")).not.toBeInTheDocument();
   view.rerender(<ExpeditionFlight scope="device:run" stopId="wall" />);
-  expect(screen.queryByText("Ready for the next stop")).not.toBeInTheDocument();
+  expect(screen.queryByText("Location revealed")).not.toBeInTheDocument();
   view.rerender(<ExpeditionFlight scope="device:run" stopId="taj" />);
-  expect(screen.getByText("Ready for the next stop")).toBeInTheDocument();
+  expect(screen.getByText("Location revealed")).toBeInTheDocument();
   vi.spyOn(document, "hidden", "get").mockReturnValue(true);
   fireEvent(document, new Event("visibilitychange"));
   expect(useFlightStore.getState().arrival).toBeNull();
@@ -103,12 +103,12 @@ it("reduced motion and already-expired restoration show no cue", () => {
   useFlightStore.getState().start(flight);
   arrive(flight.id);
   const view = render(<ExpeditionFlight scope="device:run" stopId="taj" />);
-  expect(screen.queryByText("Ready for the next stop")).not.toBeInTheDocument();
+  expect(screen.queryByText("Location revealed")).not.toBeInTheDocument();
   view.unmount();
   vi.unstubAllGlobals();
   useFlightStore.getState().start(command());
   arrive(useFlightStore.getState().command!.id);
   act(() => vi.advanceTimersByTime(200));
   render(<ExpeditionFlight scope="device:run" stopId="taj" />);
-  expect(screen.queryByText("Ready for the next stop")).not.toBeInTheDocument();
+  expect(screen.queryByText("Location revealed")).not.toBeInTheDocument();
 });

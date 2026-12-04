@@ -149,9 +149,7 @@ test("expeditions support all five tasks, feedback refresh, stamps and a stable 
           name:
             index === content.stops.length - 1
               ? "See results"
-              : id === "wonders-of-the-world"
-                ? `Fly to ${content.stops[index + 1].title.split(",")[0]}`
-                : "Continue to next stop",
+              : "Continue to next stop",
           exact: true,
         })
         .click();

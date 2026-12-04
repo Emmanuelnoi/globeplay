@@ -26,32 +26,11 @@ export function DiscoveryRibbon() {
         aria-label="Geographic discovery coverage"
         aria-busy={loading}
       >
-        <div
-          className="discovery-orbit"
-          role="img"
-          aria-label={
-            loading
-              ? "Opening discoveries"
-              : `${explored} of ${COUNTRY_CATALOG.length} countries explored`
-          }
-        >
-          <svg viewBox="0 0 80 80" aria-hidden="true">
-            <circle className="orbit-track" cx="40" cy="40" r="34" />
-            <circle
-              className="orbit-value"
-              cx="40"
-              cy="40"
-              r="34"
-              pathLength="100"
-              strokeDasharray={`${loading ? 0 : (explored / COUNTRY_CATALOG.length) * 100} 100`}
-            />
-          </svg>
-          <span>{loading ? "…" : explored}</span>
-        </div>
         <div className="discovery-orbit-copy">
-          <span>Explored</span>
           <strong>
-            {loading ? "Opening…" : `of ${COUNTRY_CATALOG.length} countries`}
+            {loading
+              ? "Opening…"
+              : `${explored} / ${COUNTRY_CATALOG.length} explored`}
           </strong>
           <Button
             variant="secondary"

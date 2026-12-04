@@ -206,7 +206,9 @@ describe("country search and facts", () => {
     useCountryStore.setState({ selectedCountryId: "FRA" });
     render(<CountryPreview />);
     const preview = screen.getByRole("region", { name: "Selected country" });
-    expect(preview.querySelectorAll("dt")).toHaveLength(4);
+    expect(
+      preview.querySelectorAll(".country-facts-grid > div > dt"),
+    ).toHaveLength(4);
     expect(preview).toHaveTextContent("Capital");
     expect(preview).toHaveTextContent("Population");
     expect(preview).toHaveTextContent("GDP per capita (USD)");
@@ -219,7 +221,9 @@ describe("country search and facts", () => {
     expect(preview).toHaveTextContent("Time zones");
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Less" }));
-    expect(preview.querySelectorAll("dt")).toHaveLength(4);
+    expect(
+      preview.querySelectorAll(".country-facts-grid > div > dt"),
+    ).toHaveLength(4);
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     act(() => useCountryStore.setState({ selectedCountryId: "JPN" }));
     expect(screen.getByRole("button", { name: "More" })).toHaveAttribute(
@@ -229,7 +233,7 @@ describe("country search and facts", () => {
     expect(
       screen
         .getByRole("region", { name: "Selected country" })
-        .querySelectorAll("dt"),
+        .querySelectorAll(".country-facts-grid > div > dt"),
     ).toHaveLength(4);
     fireEvent.click(
       screen.getByRole("button", { name: "Clear country selection" }),
@@ -249,6 +253,8 @@ describe("country search and facts", () => {
     expect(screen.getAllByText("Not available")).toHaveLength(3);
     expect(screen.getByText(/not live data/)).toBeVisible();
     expect(screen.getByText("Life expectancy (years)")).toBeVisible();
-    expect(screen.getByText(/km²$/)).toBeVisible();
+    expect(
+      screen.getByText(/km²$/, { selector: ".country-facts-grid > div > dd" }),
+    ).toBeVisible();
   });
 });

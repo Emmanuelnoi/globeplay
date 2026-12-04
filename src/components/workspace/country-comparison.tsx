@@ -28,6 +28,12 @@ import {
 } from "@/stores/comparison-store";
 import { useCountryStore } from "@/stores/country-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
+import { IndicatorEvidence } from "./indicator-evidence";
+import {
+  indicatorObservation,
+  INDICATORS,
+} from "@/lib/countries/indicator-observations";
+import type { IndicatorKey } from "@/data/country.types";
 
 const columns: {
   key: ComparisonSort;
@@ -132,6 +138,7 @@ export function CountryComparison() {
     <section
       id="country-comparison"
       className="country-comparison"
+      data-empty={!countries.length}
       aria-label="Country comparison"
       tabIndex={-1}
     >
@@ -402,6 +409,31 @@ export function CountryComparison() {
             </tbody>
           </table>
         </div>
+      ) : null}
+      {countries.length ? (
+        <details className="comparison-provenance">
+          <summary>Indicator sources and years</summary>
+          <p>
+            Values are a packaged snapshot, not live observations. Unknown
+            sources and years are not inferred from the catalog date.
+          </p>
+          {countries.map((country) => (
+            <section
+              key={country.id}
+              aria-label={`${country.name} indicator evidence`}
+            >
+              <h3>{country.name}</h3>
+              {(Object.keys(INDICATORS) as IndicatorKey[]).map((key) => (
+                <div key={key}>
+                  <strong>{INDICATORS[key].label}</strong>
+                  <IndicatorEvidence
+                    observation={indicatorObservation(country, key)}
+                  />
+                </div>
+              ))}
+            </section>
+          ))}
+        </details>
       ) : null}
     </section>
   );

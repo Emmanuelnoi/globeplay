@@ -1,5 +1,10 @@
 # Wonders flight rollout
 
+Sequence update (2026-10-27): flights now reveal a location only after its own
+answer is saved. Continue shows the next unanswered question without travel.
+The historical rollout below predates that change; see
+[answer-before-travel acceptance](../testing/EXPEDITION_ANSWER_BEFORE_TRAVEL.md).
+
 Date: 2026-10-14. Requested after the question-quality pass.
 
 ## Scope and behavior

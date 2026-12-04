@@ -10,6 +10,9 @@ import { useComparisonStore } from "@/stores/comparison-store";
 import { useCountryStore } from "@/stores/country-store";
 import { useDiscoveryStore } from "@/stores/discovery-store";
 import { CompareCountryButton } from "./country-comparison";
+import { IndicatorEvidence } from "./indicator-evidence";
+import { indicatorObservation } from "@/lib/countries/indicator-observations";
+import type { IndicatorKey } from "@/data/country.types";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 export function CountryFacts({
@@ -74,6 +77,14 @@ export function CountryFacts({
         ]
       : []),
   ];
+  const indicatorKeys: Record<string, IndicatorKey> = {
+    "Population (people)": "population",
+    "GDP per capita (USD)": "gdpPerCapita",
+    "HDI (0–1)": "hdi",
+    "Life expectancy (years)": "lifeExpectancy",
+    "Happiness (0–10)": "happiness",
+    Area: "area",
+  };
   return (
     <>
       <dl className="country-facts-grid">
@@ -91,7 +102,17 @@ export function CountryFacts({
                 label
               )}
             </dt>
-            <dd>{fact}</dd>
+            <dd>
+              {fact}
+              {indicatorKeys[label] ? (
+                <IndicatorEvidence
+                  observation={indicatorObservation(
+                    country,
+                    indicatorKeys[label],
+                  )}
+                />
+              ) : null}
+            </dd>
           </div>
         ))}
       </dl>

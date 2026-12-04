@@ -8,6 +8,8 @@ import { DIFFICULTIES, QUIZ_MODES, type RecentCountries } from "./contracts";
 import { QUESTION_TIME_LIMITS, scoreAnswer } from "./scoring";
 import { getCountryById } from "@/lib/countries/country-catalog";
 
+export { question as quizQuestionSchema };
+
 const number = z.number().finite().nonnegative().max(8_640_000_000_000_000);
 const count = number.int();
 const text = z.string().min(1).max(2000);

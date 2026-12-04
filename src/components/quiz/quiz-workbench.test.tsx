@@ -40,7 +40,21 @@ it("exposes four formats, three difficulties and four counts, then starts withou
       screen.getByRole("group", { name: "Choose a geography skill" }),
     ).getAllByRole("radio"),
   ).toHaveLength(4);
-  expect(screen.queryByLabelText("Quiz format")).not.toBeInTheDocument();
+  expect(
+    within(screen.getByLabelText("Quiz format")).getAllByRole("option"),
+  ).toHaveLength(4);
+  fireEvent.change(screen.getByLabelText("Quiz format"), {
+    target: { value: "flag-id" },
+  });
+  expect(
+    screen.getByRole("radio", { name: "Flag identification" }),
+  ).toBeChecked();
+  fireEvent.change(screen.getByLabelText("Quiz difficulty"), {
+    target: { value: "hard" },
+  });
+  expect(screen.getByRole("radio", { name: "Hard" })).toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "Easy" }));
+  expect(screen.getByLabelText("Quiz difficulty")).toHaveValue("easy");
   expect(
     within(screen.getByRole("group", { name: "Difficulty" })).getAllByRole(
       "radio",
@@ -59,6 +73,7 @@ it("exposes four formats, three difficulties and four counts, then starts withou
   expect(format).toHaveAccessibleDescription("Connect countries and capitals");
   fireEvent.click(format);
   expect(format).toBeChecked();
+  expect(screen.getByLabelText("Quiz format")).toHaveValue("capital-match");
   fireEvent.change(screen.getByLabelText("Question count"), {
     target: { value: "5" },
   });
@@ -73,6 +88,7 @@ it("exposes four formats, three difficulties and four counts, then starts withou
   fireEvent.click(radio);
   expect(useQuizStore.getState().session!.results).toHaveLength(0);
   expect(screen.getByRole("button", { name: "Confirm answer" })).toBeEnabled();
+  fireEvent.click(screen.getByText("More actions", { exact: true }));
   fireEvent.click(screen.getByRole("button", { name: "Clear answer" }));
   expect(useQuizStore.getState().session!.selected).toBeNull();
   expect(confirm).toBeDisabled();
@@ -157,14 +173,37 @@ it("timeout stays in feedback until Next and terminal results never claim to be 
 it("stop confirmation pauses and cancellation resumes; confirmed stop is not completion", async () => {
   await useQuizStore.getState().start(config);
   render(<QuizWorkbench />);
+  fireEvent.click(screen.getByText("More actions", { exact: true }));
   fireEvent.click(screen.getByRole("button", { name: "Stop quiz" }));
   expect(useQuizStore.getState().session!.status).toBe("paused");
   fireEvent.click(screen.getByRole("button", { name: "Keep playing" }));
   expect(useQuizStore.getState().session!.status).toBe("question");
+  fireEvent.click(screen.getByText("More actions", { exact: true }));
   fireEvent.click(screen.getByRole("button", { name: "Stop quiz" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, stop quiz" }));
   expect(screen.getByRole("heading", { name: "Quiz stopped" })).toBeVisible();
   expect(useQuizStore.getState().session!.status).toBe("stopped");
+});
+it("stop confirmation replaces the feedback footer and cancellation restores one footer", async () => {
+  await useQuizStore.getState().start(config);
+  const { container } = render(<QuizWorkbench />);
+  const autoNext = screen.getByRole("checkbox", {
+    name: "Auto-next",
+  }) as HTMLInputElement;
+  if (autoNext.checked) fireEvent.click(autoNext);
+  fireEvent.click(screen.getByText("More actions", { exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Skip question" }));
+  expect(useQuizStore.getState().session!.status).toBe("feedback");
+  expect(container.querySelectorAll(".workbench-action-host")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Stop quiz" }));
+  expect(
+    screen.getByRole("group", { name: "Confirm stopping quiz" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Next question" })).toBeNull();
+  expect(container.querySelectorAll(".workbench-action-host")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Keep playing" }));
+  expect(screen.getByRole("button", { name: "Next question" })).toBeVisible();
+  expect(container.querySelectorAll(".workbench-action-host")).toHaveLength(1);
 });
 it("every canonical flag has a packaged asset, with no country-name answer leak in its alt text", async () => {
   for (const country of COUNTRY_CATALOG)

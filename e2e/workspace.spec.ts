@@ -276,7 +276,7 @@ test("keeps the compact stage heading on a narrow viewport", async ({
   expect(geometry.bottomInset).toBeGreaterThanOrEqual(0);
 });
 
-test("keeps four primary modes and Account reachable at 320px", async ({
+test("keeps local learning and Account reachable at 320px", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
@@ -286,7 +286,7 @@ test("keeps four primary modes and Account reachable at 320px", async ({
     "Explore & Compare",
     "Quiz Arcade",
     "World Expeditions",
-    "Rankings",
+    "Your learning",
   ]) {
     await expect(
       page.getByRole("button", { name: label, exact: true }),

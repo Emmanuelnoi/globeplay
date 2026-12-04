@@ -122,3 +122,23 @@ it("projects only the reached stage, without keys, explanations or undisclosed h
     expect(serialized).not.toContain(name);
   expect(view.task?.hint).toBeNull();
 });
+it("withholds sources that could name an answer until its stage is answered", () => {
+  const issued = run();
+  const challenge = generateDailyChallenge(issued.date);
+  const before = rankedDailyRunView(issued);
+  expect(before.sources).toEqual([]);
+  expect(before.task?.task.sourceIds).toEqual([]);
+  const answered = advanceRankedDailyRun(issued, owner, {
+    type: "answer",
+    stageId: "locate",
+    answer: "USA",
+  })!;
+  const after = rankedDailyRunView({
+    ...issued,
+    checkpoint: answered.checkpoint,
+    revision: issued.revision + 1,
+  });
+  expect(after.sources.map(({ id }) => id)).toEqual(
+    challenge.stages[0].task.sourceIds,
+  );
+});

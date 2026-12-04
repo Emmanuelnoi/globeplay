@@ -37,10 +37,23 @@ async function readState(page: Page): Promise<QuizState> {
     }
   });
 }
+// Narrow screens keep recovery, stats and Daily behind an Options toggle.
+async function openOptions(page: Page) {
+  await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(1);
+  const options = page.getByRole("button", { name: "Options", exact: true });
+  if (await options.isVisible()) await options.click();
+}
 async function start(page: Page) {
-  await page
-    .getByRole("radio", { name: "Flag identification", exact: true })
-    .check();
+  // Wait for the lazy dock before asking which control this width shows.
+  await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(1);
+  if (await page.getByLabel("Quiz format", { exact: true }).isVisible())
+    await page
+      .getByLabel("Quiz format", { exact: true })
+      .selectOption("flag-id");
+  else
+    await page
+      .getByRole("radio", { name: "Flag identification", exact: true })
+      .check();
   await page
     .getByRole("slider", { name: "Question count", exact: true })
     .fill("5");
@@ -96,6 +109,8 @@ test("selected country answers focus the globe; paused recovery, review, practic
     path: testInfo.outputPath("quiz-selected-country.png"),
   });
   await page.reload();
+  await openOptions(page);
+  await page.locator(".quiz-recovery-disclosure > summary").click();
   await page.getByRole("button", { name: "Recover saved quiz" }).click();
   await expect(page.locator(".quiz-workbench")).toHaveAttribute(
     "data-quiz-status",
@@ -188,6 +203,7 @@ test("selected country answers focus the globe; paused recovery, review, practic
     page.getByRole("heading", { name: "Last game", exact: true }),
   ).toBeVisible();
   await page.reload();
+  await openOptions(page);
   await page.getByRole("button", { name: "View stats", exact: true }).click();
   await expect(
     page.locator('.quiz-stat-tiles [data-metric="games"] dd'),
@@ -213,9 +229,16 @@ test("denied quiz storage keeps answers usable and never claims they are saved",
   await expect(
     page.getByRole("heading", { name: "Quiz Arcade", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("radio", { name: "Flag identification", exact: true })
-    .check();
+  // Wait for the lazy dock before asking which control this width shows.
+  await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(1);
+  if (await page.getByLabel("Quiz format", { exact: true }).isVisible())
+    await page
+      .getByLabel("Quiz format", { exact: true })
+      .selectOption("flag-id");
+  else
+    await page
+      .getByRole("radio", { name: "Flag identification", exact: true })
+      .check();
   await page
     .getByRole("checkbox", { name: "Auto-next", exact: true })
     .uncheck();

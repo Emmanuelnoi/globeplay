@@ -1,11 +1,8 @@
 "use client";
 
-import {
-  flightStopLabel,
-  isFlightPilotLeg,
-} from "@/lib/expeditions/flight-pilot";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { WorkbenchActions } from "@/components/workspace/workbench-actions";
 import type { Expedition } from "@/lib/expeditions/contracts";
 import type { Journey } from "@/lib/expeditions/journey";
 import { TaskControls, answerLabel } from "./task-controls";
@@ -15,7 +12,6 @@ import { ExploreLayersAction } from "../geography/explore-layers-action";
 
 export function ExpeditionRunner({
   pack,
-  flightPilotEnabled = true,
   journey,
   busy,
   onSubmit,
@@ -25,7 +21,6 @@ export function ExpeditionRunner({
   onCandidate,
 }: {
   pack: Expedition;
-  flightPilotEnabled?: boolean;
   journey: Journey;
   busy: boolean;
   onSubmit: (answer: string | string[]) => void;
@@ -89,9 +84,6 @@ export function ExpeditionRunner({
           <p id={progressId}>
             Stop {index + 1} of {pack.stops.length} · {pack.title}
           </p>
-          <Button variant="ghost" disabled={busy} onClick={onExit}>
-            Save & exit
-          </Button>
         </div>
         <RouteItinerary
           pack={pack}
@@ -165,16 +157,25 @@ export function ExpeditionRunner({
               <ExploreLayersAction packId={pack.id} busy={busy} />
               <LandmarkFeedback pack={pack} journey={journey} />
               <p>Available points after hints: {evaluation.possiblePoints}</p>
-              <Button variant="primary" disabled={busy} onClick={onContinue}>
-                {index === pack.stops.length - 1
-                  ? "See results"
-                  : flightPilotEnabled && isFlightPilotLeg(pack, index)
-                    ? `Fly to ${flightStopLabel(pack.stops[index + 1].title)}`
+              <WorkbenchActions label="Expedition continuation actions">
+                <Button variant="primary" disabled={busy} onClick={onContinue}>
+                  {index === pack.stops.length - 1
+                    ? "See results"
                     : "Continue to next stop"}
-              </Button>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={onExit}
+                >
+                  Save & exit
+                </Button>
+              </WorkbenchActions>
             </div>
           ) : (
             <form
+              id={`${progressId}-answer`}
               onSubmit={(event) => {
                 event.preventDefault();
                 if (
@@ -218,15 +219,28 @@ export function ExpeditionRunner({
                     </div>
                   ))}
                 </div>
-                <Button
-                  variant="primary"
-                  type="submit"
-                  disabled={
-                    busy || !answer || (Array.isArray(answer) && !answer.length)
-                  }
-                >
-                  Confirm answer
-                </Button>
+                <WorkbenchActions label="Expedition answer actions">
+                  <Button
+                    variant="primary"
+                    type="submit"
+                    form={`${progressId}-answer`}
+                    disabled={
+                      busy ||
+                      !answer ||
+                      (Array.isArray(answer) && !answer.length)
+                    }
+                  >
+                    Confirm answer
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={onExit}
+                  >
+                    Save & exit
+                  </Button>
+                </WorkbenchActions>
               </div>
             </form>
           )}

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { GlobeWorkspace } from "./globe-workspace";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
@@ -8,7 +9,9 @@ vi.mock("./use-local-progress", () => ({ useLocalProgress: () => {} }));
 vi.mock("./use-comparison-url", () => ({ useComparisonUrl: () => {} }));
 vi.mock("./globe-stage", () => ({ GlobeStage: () => <div>Globe</div> }));
 vi.mock("./mode-workbench", () => ({
-  ModeWorkbench: () => <div>Workbench</div>,
+  ModeWorkbench: ({ mode }: { mode: string }) => (
+    <div data-rendered-mode={mode}>Workbench</div>
+  ),
 }));
 vi.mock("./account-dialog", () => ({ AccountDialog: () => null }));
 vi.mock("../account/account-prompt", () => ({ AccountPrompt: () => null }));
@@ -28,6 +31,16 @@ beforeEach(() => {
   useWorkspaceStore.setState({ activeMode: "expeditions", announcement: "" });
   useExpeditionRouteStore.setState({ active: false, unsaved: false });
   useGeographyLayerStore.setState({ selected: [], expanded: false });
+});
+it("server-renders the requested mode without mutating another request's client store", () => {
+  useWorkspaceStore.setState({ activeMode: "explore" });
+  expect(renderToString(<GlobeWorkspace initialMode="quiz" />)).toContain(
+    'data-rendered-mode="quiz"',
+  );
+  expect(
+    renderToString(<GlobeWorkspace initialMode="expeditions" />),
+  ).toContain('data-rendered-mode="expeditions"');
+  expect(useWorkspaceStore.getState().activeMode).toBe("explore");
 });
 it("opens relevant teaching layers only after the checkpoint is saved", async () => {
   render(<GlobeWorkspace initialMode="expeditions" />);
@@ -63,4 +76,14 @@ it("blocks mode and browser history changes during an unsaved checkpoint, then p
   act(() => useExpeditionRouteStore.getState().setProgressState(true, false));
   fireEvent.click(screen.getByRole("button", { name: "Change mode" }));
   expect(useWorkspaceStore.getState().activeMode).toBe("quiz");
+});
+it("opens Daily instead of a game left in the URL", () => {
+  window.history.replaceState(null, "", "/?mode=quiz&game=disaster");
+  render(<GlobeWorkspace initialMode="quiz" />);
+  act(() => {
+    window.dispatchEvent(new CustomEvent("globeplay:open-daily"));
+  });
+  const query = new URL(window.location.href).searchParams;
+  expect(query.get("daily")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(query.has("game")).toBe(false);
 });

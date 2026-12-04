@@ -96,6 +96,14 @@ export const expeditionSchema = z
     review: z.strictObject({
       status: z.enum(["draft", "reviewed"]),
       reviewedOn: date.optional(),
+      reviewerRole: z.enum(["agent-editorial", "human-editorial"]).optional(),
+      contentVersion: z.number().int().positive().optional(),
+      contentDigest: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
+      evidence: z.string().min(1).max(300).optional(),
+      recordedOn: date.optional(),
     }),
     sources: z.array(source).min(1).max(50),
     prerequisiteIds: z.array(id).max(10),

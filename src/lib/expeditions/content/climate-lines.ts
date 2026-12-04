@@ -1,4 +1,5 @@
 import { choice, pack, source, stops, taskBase } from "./authoring";
+import { EDITORIAL_RECORDS } from "./editorial-records";
 const sources = [
   source(
     "climate",
@@ -16,6 +17,7 @@ const sources = [
 export default pack(
   {
     id: "climate-lines",
+    review: EDITORIAL_RECORDS["climate-lines"],
     title: "Climate Lines",
     learningObjective:
       "Use latitude and elevation to reason about broad climate patterns without assigning one climate to an entire country.",

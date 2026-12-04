@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve, sep } from "node:path";
+import { editorialRevisionIssues } from "../src/lib/expeditions/editorial";
 import {
   catalogDependencyIssues,
   releaseContentIssues,
@@ -65,12 +66,17 @@ for (const { name: file, load } of inputs) {
     if (seen.has(pack.id)) throw new Error("Duplicate pack ID");
     seen.add(pack.id);
     if (release) {
-      const issues = releaseContentIssues(pack);
+      const issues = [
+        ...releaseContentIssues(pack),
+        ...(await editorialRevisionIssues(pack)),
+      ];
       if (issues.length) {
         for (const issue of issues) console.error(`${pack.id}: ${issue}`);
         process.exitCode = 1;
         continue;
       }
+      if (!(await stat(resolve(pack.review.evidence!))).isFile())
+        throw new Error("Editorial evidence file is missing");
     }
     for (const asset of pack.offlineAssets) {
       const publicRoot = resolve("public");

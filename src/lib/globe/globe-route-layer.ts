@@ -61,7 +61,9 @@ export function validRouteCommand(command: GlobeRouteCommand): boolean {
     stops.length <= 8 &&
     progress &&
     Number.isInteger(progress.total) &&
-    progress.total >= 3 &&
+    // A mystery reveal or the start of a border puzzle can contain one place.
+    // Expedition pack minimum lengths belong to content validation, not rendering.
+    progress.total >= 1 &&
     progress.total <= 8 &&
     Number.isInteger(progress.current) &&
     progress.current >= 0 &&

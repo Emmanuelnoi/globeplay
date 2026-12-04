@@ -60,7 +60,7 @@ beforeEach(() => {
     unsaved: false,
     route: null,
   });
-  usePreferencesStore.setState({ collapsed: {} });
+  usePreferencesStore.setState({ collapsed: {}, expeditionTravel: "animated" });
   mocks.load.mockReset().mockResolvedValue({ status: "empty" });
   mocks.list.mockReset().mockResolvedValue([]);
   mocks.save
@@ -116,7 +116,7 @@ async function start() {
   );
   await screen.findByLabelText("Find a country");
 }
-it("keeps an unsaved reveal until identity verification changes, then clears it before loading the next owner", async () => {
+it("keeps unsaved feedback without revealing geography, then clears the scene when identity changes", async () => {
   mocks.account.status = "ready";
   mocks.account.user = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
   const view = render(<ExpeditionWorkbench />);
@@ -128,7 +128,7 @@ it("keeps an unsaved reveal until identity verification changes, then clears it 
   fireEvent.click(screen.getByRole("button", { name: /^Canada$/ }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm answer" }));
   await screen.findByRole("button", { name: "Retry checkpoint save" });
-  expect(useLandmarkStore.getState().command?.landmarks).toHaveLength(1);
+  expect(useLandmarkStore.getState().command?.landmarks).toHaveLength(0);
   mocks.account.status = "loading";
   mocks.account.user = null;
   view.rerender(<ExpeditionWorkbench />);
@@ -162,22 +162,30 @@ it("resets dock scroll and focuses feedback and the next question", async () => 
     screen.getByText(/Petra, Jordan revealed on the globe/),
   ).toBeInTheDocument();
   expect(dock.scrollTop).toBe(0);
-  const next = screen.getByRole("button", { name: "Fly to Taj Mahal" });
+  const next = screen.getByRole("button", { name: "Continue to next stop" });
   await waitFor(() => expect(next).toBeEnabled());
   dock.scrollTop = 400;
   fireEvent.click(next);
-  await waitFor(() =>
-    expect(useFlightStore.getState().command?.to.id).toBe(wonders.stops[1].id),
-  );
+  expect(useFlightStore.getState().command).toBeNull();
   expect(
     useLandmarkStore.getState().command?.landmarks.map((item) => item.id),
   ).toEqual(["petra"]);
-  act(() => useFlightStore.getState().clear());
   const question = await screen.findByRole("heading", {
     name: wonders.stops[1].task.prompt,
   });
   await waitFor(() => expect(question).toHaveFocus());
   expect(dock.scrollTop).toBe(0);
+  fireEvent.click(screen.getByRole("radio", { name: "Mausoleum" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm answer" }));
+  await screen.findByRole("button", { name: "Skip travel" });
+  expect(useFlightStore.getState().command?.to.id).toBe(wonders.stops[1].id);
+  expect(useExpeditionRouteStore.getState().route?.focusOnChange).toBe(false);
+  act(() => useFlightStore.getState().clear());
+  await waitFor(() =>
+    expect(
+      screen.getByRole("heading", { name: "Correct · 100 points" }),
+    ).toHaveFocus(),
+  );
 });
 it("marks unsaved synchronously, preserves failed hints across history, warns on unload and retries", async () => {
   render(<ExpeditionWorkbench />);
@@ -218,7 +226,7 @@ it("keeps a CAS-conflicting answer until the explicitly labelled discard action"
   expect(screen.getByText("Your answer: Canada")).toBeInTheDocument();
   expect(
     useLandmarkStore.getState().command?.landmarks.map((item) => item.id),
-  ).toEqual(["petra"]);
+  ).toEqual([]);
   fireEvent.click(
     screen.getByRole("button", {
       name: "Discard unsaved answer and reload saved progress",
@@ -229,13 +237,14 @@ it("keeps a CAS-conflicting answer until the explicitly labelled discard action"
   expect(useLandmarkStore.getState().command).toBeNull();
 });
 
-async function openPilotFeedback() {
+async function openPilotQuestion() {
   let journey = startJourney(wonders, "device");
   for (const answer of ["JOR", "tomb", "CHN", "australia"]) {
     journey = submitJourneyAnswer(wonders, journey, answer);
     if (journey.checkpoint.attempts.length < 4)
       journey = continueJourney(wonders, journey);
   }
+  journey = continueJourney(wonders, journey);
   mocks.load.mockResolvedValue({
     status: "ready",
     record: {
@@ -251,11 +260,14 @@ async function openPilotFeedback() {
     "/?mode=expeditions&expedition=wonders-of-the-world",
   );
   render(<ExpeditionWorkbench />);
-  return screen.findByRole("button", { name: "Fly to Serengeti" });
+  const input = await screen.findByLabelText("Find a country");
+  fireEvent.change(input, { target: { value: "Tanzania" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tanzania" }));
+  return screen.getByRole("button", { name: "Confirm answer" });
 }
 
-it("starts the pilot only after the next checkpoint commits and hides the question", async () => {
-  const fly = await openPilotFeedback();
+it("starts travel only after the destination answer commits and hides feedback during flight", async () => {
+  const fly = await openPilotQuestion();
   expect(useLandmarkStore.getState().command?.landmarks).toHaveLength(4);
   expect(useLandmarkStore.getState().command?.reveal).toBeUndefined();
   let resolveSave!: (value: unknown) => void;
@@ -286,12 +298,12 @@ it("starts the pilot only after the next checkpoint commits and hides the questi
   ).not.toBeInTheDocument();
   act(() => useFlightStore.getState().clear());
   expect(
-    await screen.findByRole("button", { name: "Confirm answer" }),
+    await screen.findByRole("button", { name: "Continue to next stop" }),
   ).toBeInTheDocument();
 });
 
-it("natural arrival opens the saved task immediately, focuses it once and performs no checkpoint write", async () => {
-  const fly = await openPilotFeedback();
+it("natural arrival opens saved feedback immediately, focuses it once and performs no checkpoint write", async () => {
+  const fly = await openPilotQuestion();
   fireEvent.click(fly);
   await screen.findByRole("button", { name: "Skip travel" });
   const command = useFlightStore.getState().command!;
@@ -305,29 +317,27 @@ it("natural arrival opens the saved task immediately, focuses it once and perfor
         .finish({ id: command.id, reason: "arrived" } as GlobeFlightReport),
     );
     const question = screen.getByRole("heading", {
-      name: wonders.stops[4].task.prompt,
+      name: "Correct · 100 points",
     });
     expect(question).toHaveFocus();
     expect(
       focus.mock.contexts.filter((target) => target === question),
     ).toHaveLength(1);
-    expect(screen.getByText("Ready for the next stop")).toBeInTheDocument();
+    expect(screen.getByText("Location revealed")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Confirm answer" }),
+      screen.getByRole("button", { name: "Continue to next stop" }),
     ).toBeInTheDocument();
-    expect(useLandmarkStore.getState().command?.landmarks).toHaveLength(4);
-    expect(useExpeditionRouteStore.getState().route?.stops).toHaveLength(4);
+    expect(useLandmarkStore.getState().command?.landmarks).toHaveLength(5);
+    expect(useExpeditionRouteStore.getState().route?.stops).toHaveLength(5);
     act(() => vi.advanceTimersByTime(180));
-    expect(
-      screen.queryByText("Ready for the next stop"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Location revealed")).not.toBeInTheDocument();
     expect(question).toHaveFocus();
     expect(
       focus.mock.contexts.filter((target) => target === question),
     ).toHaveLength(1);
     expect(mocks.save).toHaveBeenCalledTimes(writes);
     expect(mocks.save.mock.calls.at(-1)![2].checkpoint.attempts).toHaveLength(
-      4,
+      5,
     );
   } finally {
     focus.mockRestore();
@@ -387,7 +397,7 @@ it("a replay can display its first question while the prior completed record is 
   );
   fireEvent.click(replay);
   expect(screen.getByLabelText("Find a country")).toBeInTheDocument();
-  expect(screen.queryByText("Ready for the next stop")).not.toBeInTheDocument();
+  expect(screen.queryByText("Location revealed")).not.toBeInTheDocument();
   expect(useFlightStore.getState().command).toBeNull();
   await act(async () => finish());
   expect(screen.getByLabelText("Find a country")).toBeInTheDocument();
@@ -395,7 +405,7 @@ it("a replay can display its first question while the prior completed record is 
 });
 
 it("save failure cannot depart; retry preserves the pilot intent", async () => {
-  const fly = await openPilotFeedback();
+  const fly = await openPilotQuestion();
   mocks.save.mockRejectedValueOnce(new Error("Storage denied"));
   fireEvent.click(fly);
   const retry = await screen.findByRole("button", {
@@ -407,8 +417,48 @@ it("save failure cannot depart; retry preserves the pilot intent", async () => {
   expect(useFlightStore.getState().command?.from.id).toBe("reef");
 });
 
+it("does not reveal a destination while its answer save is pending and still travels after a wrong answer", async () => {
+  const submit = await openPilotQuestion();
+  expect(useFlightStore.getState().command).toBeNull();
+  expect(screen.queryByText("Serengeti, Tanzania")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Find a country"), {
+    target: { value: "Canada" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Canada" }));
+  mocks.save.mockRejectedValueOnce(new Error("Storage denied"));
+  fireEvent.click(submit);
+  await screen.findByRole("button", { name: "Retry checkpoint save" });
+  expect(useFlightStore.getState().command).toBeNull();
+  expect(useExpeditionRouteStore.getState().route?.stops).toHaveLength(4);
+  expect(useLandmarkStore.getState().command?.landmarks).toHaveLength(4);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Retry checkpoint save" }),
+  );
+  await screen.findByRole("button", { name: "Skip travel" });
+  expect(useFlightStore.getState().command?.to.id).toBe("serengeti");
+  expect(useFlightStore.getState().command?.journey?.ordinal).toBe(5);
+  act(() => useFlightStore.getState().clear());
+  expect(
+    await screen.findByRole("heading", { name: "Not quite · 0 points" }),
+  ).toBeVisible();
+});
+
+it("instant travel reveals the saved answer without starting an aircraft", async () => {
+  usePreferencesStore.setState({ expeditionTravel: "instant" });
+  const submit = await openPilotQuestion();
+  fireEvent.click(submit);
+  expect(
+    await screen.findByRole("heading", { name: "Correct · 100 points" }),
+  ).toBeVisible();
+  await waitFor(() =>
+    expect(useExpeditionRouteStore.getState().unsaved).toBe(false),
+  );
+  expect(useFlightStore.getState().command).toBeNull();
+  expect(useExpeditionRouteStore.getState().route?.stops).toHaveLength(5);
+});
+
 it("excludes travel from the persisted active learning time", async () => {
-  const fly = await openPilotFeedback();
+  const fly = await openPilotQuestion();
   fireEvent.click(fly);
   await screen.findByRole("button", { name: "Skip travel" });
   const before = mocks.save.mock.calls.at(-1)![3].activeMilliseconds;
@@ -416,14 +466,17 @@ it("excludes travel from the persisted active learning time", async () => {
   try {
     act(() => vi.advanceTimersByTime(10_000));
     act(() => useFlightStore.getState().clear());
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue to next stop" }),
+    );
+    await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: /Hint 1/ }));
     await act(async () => {});
     expect(mocks.save.mock.calls.at(-1)![3].activeMilliseconds).toBe(before);
     act(() => vi.advanceTimersByTime(2_000));
-    fireEvent.change(screen.getByLabelText("Find a country"), {
-      target: { value: "Tanzania" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Tanzania" }));
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Argentina and Brazil" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Confirm answer" }));
     await act(async () => {});
     expect(mocks.save.mock.calls.at(-1)![3].activeMilliseconds).toBeGreaterThan(
@@ -431,5 +484,29 @@ it("excludes travel from the persisted active learning time", async () => {
     );
   } finally {
     vi.useRealTimers();
+  }
+});
+
+it("hides unfinished games and ignores their links unless the build opts in", async () => {
+  const buttons = ["Try Disaster Response", "Find Me on Earth", "Border Dash"];
+  vi.stubEnv("NEXT_PUBLIC_GLOBEPLAY_PROTOTYPES", "");
+  try {
+    for (const game of ["disaster", "mystery", "borders"]) {
+      window.history.replaceState(null, "", `/?mode=expeditions&game=${game}`);
+      const view = render(<ExpeditionWorkbench />);
+      expect(
+        (await screen.findAllByRole("button", { name: "Preview route" }))[0],
+      ).toBeInTheDocument();
+      for (const name of buttons)
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      view.unmount();
+    }
+    window.history.replaceState(null, "", "/?mode=expeditions");
+    vi.stubEnv("NEXT_PUBLIC_GLOBEPLAY_PROTOTYPES", "1");
+    render(<ExpeditionWorkbench />);
+    for (const name of buttons)
+      expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+  } finally {
+    vi.unstubAllEnvs();
   }
 });

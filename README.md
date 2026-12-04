@@ -2,24 +2,26 @@
 
 GlobePlay is a local-first geography learning app. Explore a 3D globe, compare countries, practice with quizzes, and follow expeditions through real places. Guest play works without an account, and progress saves in this browser.
 
-[Open GlobePlay](https://globeplay.vercel.app/) · [Run locally](#run-locally) · [Release checklist](docs/testing/SPRINT9_RELEASE_ACCEPTANCE.md)
+[Open GlobePlay](https://globeplay.vercel.app/) · [Run locally](#run-locally) · [Current status](docs/STATUS.md)
 
 ![GlobePlay Explore workspace with a 3D globe, country search, and geography layers](docs/geography-layers/desktop-all-layers.png)
 
 ## What you can do
 
-| Activity        | How it works                                                                                                                                                               |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Explore**     | Search by country or capital, compare up to five countries, turn on geography layers, and build a custom itinerary. Country facts and comparisons also work without WebGL. |
-| **Quiz Arcade** | Play four quiz formats, read the explanations, and practice missed questions. Saved quiz sessions can resume after a reload.                                               |
-| **Journeys**    | Follow guided World Expeditions, unlock Wonders on the globe, or try the three-stage Daily World Challenge.                                                                |
-| **Passport**    | See discoveries, quiz history, and expedition stamps from this device.                                                                                                     |
+| Activity          | How it works                                                                                                                                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Explore**       | Search by country or capital, compare up to five countries, turn on geography layers, and build a custom itinerary. Country facts and comparisons also work without WebGL. |
+| **Quiz Arcade**   | Play four quiz formats, read the explanations, and practice missed questions. Saved quiz sessions can resume after a reload.                                               |
+| **Journeys**      | Follow guided World Expeditions, unlock Wonders on the globe, or try the three-stage Daily World Challenge.                                                                |
+| **Your learning** | See device progress, review eligible quiz mistakes over time, and open the Passport. Review attempts are tracked separately from quiz scores.                              |
 
-Country facts show when a value is unavailable. Guided expeditions link to sources for their stops. [Expedition content review](docs/testing/EXPEDITION_CONTENT_REVIEW.md)
+Country indicators show their source and observation year when available. Expedition packs use a draft and review workflow before release. [Content governance](docs/CONTENT_GOVERNANCE.md)
 
-### World Missions prototype
+### World Missions playtest
 
-**Disaster Response** is being prototyped locally. You have five turns to supply three communities after a storm. Use the map and forecast to choose among trucks, boats, and helicopters. Terrain, weather, and cargo capacity shape each delivery, and your attempt resumes from the same browser.
+**Disaster Response** is the current local prototype. You have five turns to supply three communities after a storm. Use the map and forecast to choose among trucks, boats, and helicopters. Terrain, weather, and cargo capacity shape each delivery, and your attempt resumes from the same browser.
+
+In the checkout with the prototype, start the dev server and choose **Journeys → World Missions → Try Disaster Response**. [Open the local mission](http://localhost:3000/?mode=expeditions&game=disaster) · [Playtest notes](docs/planning/RESUME_WORLD_MISSIONS.md)
 
 ## Run locally
 
@@ -65,6 +67,6 @@ GlobePlay uses Next.js App Router, React, TypeScript, and Three.js. React drives
 
 ## Contributing and releases
 
-`main` is the protected production branch. GitHub Actions runs the required quality and browser checks on pull requests. With deployments enabled, Actions sends passing pull requests to Vercel Preview and passing `main` builds to Vercel Production. [Contributing](CONTRIBUTING.md) · [Deployment runbook](docs/deployment/VERCEL_CI_CD.md)
+`main` is the protected production branch. GitHub Actions runs the required quality and browser checks on pull requests. With deployments enabled, Actions sends passing pull requests to Vercel Preview and passing `main` builds to Vercel Production. [Contributing](CONTRIBUTING.md) · [Deployment runbook](docs/deployment/VERCEL_CI_CD.md) · [Remaining release work](docs/STATUS.md)
 
 GlobePlay is available under the [MIT License](LICENSE).

@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Binoculars, Gamepad2, Medal, Route } from "lucide-react";
+import { COUNTRY_CATALOG } from "@/lib/countries/country-catalog";
 
 import type { WorkspaceMode } from "@/stores/workspace-store";
 
@@ -23,8 +24,8 @@ export const modeContent: Record<WorkspaceMode, ModeContent> = {
     action: "Search countries",
     status: "Select countries on the globe or search by name.",
     icon: Binoculars,
-    metric: "239",
-    metricLabel: "country profiles",
+    metric: String(COUNTRY_CATALOG.length),
+    metricLabel: "country and territory profiles",
   },
   quiz: {
     eyebrow: "Field 02 / Prepared",

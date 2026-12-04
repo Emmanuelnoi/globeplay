@@ -53,7 +53,7 @@ export function createFlightPilot(
   };
 }
 
-/** Landmark-only label keeps controls compact without exposing the next country answer. */
+/** Compact label for the location revealed after its answer is committed. */
 export function flightStopLabel(title: string) {
   return title.split(",")[0].trim();
 }

@@ -42,7 +42,7 @@ test("keyboard search focuses the globe and exposes country facts without replac
     path: test.info().outputPath("country-preview.png"),
   });
   const facts = page.getByRole("region", { name: "Selected country" });
-  await expect(facts.locator("dt")).toHaveCount(4);
+  await expect(facts.locator(".country-facts-grid > div > dt")).toHaveCount(4);
   await expect(facts).toHaveCSS(
     "width",
     page.viewportSize()!.width <= 720 ? "208px" : "220px",
@@ -87,7 +87,7 @@ test("keyboard search focuses the globe and exposes country facts without replac
   ).toEqual([]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Less", exact: true }).click();
-  await expect(facts.locator("dt")).toHaveCount(4);
+  await expect(facts.locator(".country-facts-grid > div > dt")).toHaveCount(4);
   await page
     .getByRole("button", { name: "Collapse Explore & Compare workbench" })
     .click();
@@ -362,10 +362,14 @@ test("country search and facts fit a 320px touch viewport", async ({
   await page.getByRole("button", { name: "Explore Ivory Coast" }).click();
   const initialFacts = page.locator(".country-preview-details");
   await expect(page.locator(".country-preview")).toHaveCSS("width", "208px");
-  await expect(initialFacts.locator("dt")).toHaveCount(4);
+  await expect(
+    initialFacts.locator(".country-facts-grid > div > dt"),
+  ).toHaveCount(4);
   const factsReachable = await initialFacts.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
-    return [...element.querySelectorAll("dd")].every((fact) => {
+    return [
+      ...element.querySelectorAll(".country-facts-grid > div > dd"),
+    ].every((fact) => {
       // The compact pane scrolls when the comparison dock reduces globe height.
       fact.scrollIntoView({ block: "nearest" });
       const box = fact.getBoundingClientRect();
@@ -380,14 +384,19 @@ test("country search and facts fit a 320px touch viewport", async ({
   await expect(context).toHaveText("Exploring · In comparison");
   const contextBox = await context.boundingBox();
   expect(contextBox!.height).toBeLessThanOrEqual(32);
-  await expect(initialFacts.locator("dd")).toHaveCount(4);
+  await expect(
+    initialFacts.locator(".country-facts-grid > div > dd"),
+  ).toHaveCount(4);
   const compactContentFits = await page
     .locator(".country-preview")
     .evaluate((card) => {
       const bounds = card.getBoundingClientRect();
       return [
-        ...card.querySelectorAll("dd, .country-preview-actions button"),
+        ...card.querySelectorAll(
+          ".country-facts-grid > div > dd, .country-preview-actions button",
+        ),
       ].every((element) => {
+        element.scrollIntoView({ block: "nearest" });
         const box = element.getBoundingClientRect();
         return (
           box.left >= bounds.left &&

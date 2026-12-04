@@ -77,6 +77,19 @@ function shuffled<T>(items: readonly T[], next: () => number): T[] {
   return result;
 }
 
+function nearby({
+  latitude,
+  longitude,
+}: {
+  latitude: number;
+  longitude: number;
+}) {
+  return `${Math.abs(Math.round(latitude))}° ${latitude < 0 ? "S" : "N"}, ${Math.abs(Math.round(longitude))}° ${longitude < 0 ? "W" : "E"}`;
+}
+function fromEquator(place: { capital: string; latitude: number }) {
+  return `${place.capital} is about ${Math.abs(Math.round(place.latitude))}° ${place.latitude < 0 ? "south" : "north"} of the equator`;
+}
+
 /** A deterministic private answer snapshot. Pure validation is NOT ranked acceptance. */
 export function generateDailyChallenge(
   date: string,
@@ -94,11 +107,11 @@ export function generateDailyChallenge(
   const common = {
     version: 1 as const,
     points: 100,
-    hints: [{ text: "Use the reference information in this stage.", cost: 20 }],
   };
   const locate: ExpeditionTask = {
     ...common,
     type: "locate-country",
+    hints: [{ text: `Look near ${nearby(first)}.`, cost: 20 }],
     prompt: `Select the country whose capital is ${first.capital}.`,
     accessiblePrompt: "Choose a country on the globe or by its name in search.",
     explanation: `${first.capital} is the capital of ${first.country}.`,
@@ -109,6 +122,7 @@ export function generateDailyChallenge(
   const comparison: ExpeditionTask = {
     ...common,
     type: "compare-insight",
+    hints: [{ text: `${fromEquator(left)}. ${fromEquator(right)}.`, cost: 20 }],
     prompt: "Which supplied capital reference point is farther north?",
     accessiblePrompt:
       "Compare the signed latitude measurements. A higher latitude is farther north.",
@@ -134,6 +148,12 @@ export function generateDailyChallenge(
   const route: ExpeditionTask = {
     ...common,
     type: "route-clue",
+    hints: [
+      {
+        text: `The destination starts with “${destination.capital[0]}” and is near ${nearby(destination)}.`,
+        cost: 20,
+      },
+    ],
     prompt: `The atlas handoff ends in ${destination.country}. Which capital is the destination?`,
     accessiblePrompt:
       "Choose the destination capital from the supplied country clue.",

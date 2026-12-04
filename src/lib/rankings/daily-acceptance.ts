@@ -115,13 +115,19 @@ export function rankedDailyRunView(rawRun: DailyRun) {
       ? checkpoint.attempts.length - 1
       : checkpoint.attempts.length;
   const stage = publicChallenge.stages[stageIndex];
+  const answeredSourceIds = new Set(
+    challenge.stages
+      .slice(0, checkpoint.attempts.length)
+      .flatMap((answered) => answered.task.sourceIds),
+  );
   let task = null;
   if (stage && checkpoint.phase === "answering") {
     const { hints: _hints, ...publicTask } = stage.task;
     void _hints;
     task = {
       id: stage.id,
-      task: publicTask,
+      // Source IDs and titles can name the answer before it is submitted.
+      task: { ...publicTask, sourceIds: [] },
       hint: checkpoint.currentHints.length ? stage.task.hints[0].text : null,
     };
   }
@@ -135,7 +141,9 @@ export function rankedDailyRunView(rawRun: DailyRun) {
     phase: checkpoint.phase,
     completedStages: checkpoint.attempts.length,
     task,
-    sources: challenge.sources,
+    sources: challenge.sources.filter((source) =>
+      answeredSourceIds.has(source.id),
+    ),
     feedback:
       checkpoint.phase === "feedback"
         ? {

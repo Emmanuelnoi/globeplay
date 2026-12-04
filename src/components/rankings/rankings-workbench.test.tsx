@@ -48,6 +48,10 @@ it("lets anonymous visitors read real public rows and explains units and UTC per
   ).toBeInTheDocument();
   expect(
     screen.getByText(/UTC/, { selector: ".rankings-context" }),
+  ).not.toBeVisible();
+  fireEvent.click(screen.getByText("Ranking details", { selector: "summary" }));
+  expect(
+    screen.getByText(/UTC/, { selector: ".rankings-context" }),
   ).toBeVisible();
   expect(screen.getByText(/00:00 UTC.*end exclusive/)).toBeVisible();
   expect(screen.getAllByRole("combobox")).toHaveLength(1);
@@ -90,6 +94,9 @@ it("does not confuse unavailable deployment with an empty ranking table", async 
   mocks.fetch.mockResolvedValue({ status: "unavailable" });
   render(<RankingsWorkbench />);
   await screen.findByText("Rankings unavailable");
+  expect(screen.queryByRole("group", { name: "Ranking period" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Mode" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Refresh rankings" })).toBeNull();
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Practice Daily World Challenge" }),
