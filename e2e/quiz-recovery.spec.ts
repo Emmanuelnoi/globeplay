@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { narrowQuizSetup, openQuizOptions } from "./quiz-setup";
 import { COUNTRY_CATALOG } from "../src/lib/countries/country-catalog";
 import type { QuizState } from "../src/lib/quiz/quiz-reducer";
 async function saved(page: Page) {
@@ -37,16 +38,12 @@ async function readState(page: Page): Promise<QuizState> {
     }
   });
 }
-// Narrow screens keep recovery, stats and Daily behind an Options toggle.
-async function openOptions(page: Page) {
-  await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(1);
-  const options = page.getByRole("button", { name: "Options", exact: true });
-  if (await options.isVisible()) await options.click();
-}
 async function start(page: Page) {
   // Wait for the lazy dock before asking which control this width shows.
-  await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(1);
-  if (await page.getByLabel("Quiz format", { exact: true }).isVisible())
+  await expect(
+    page.getByRole("button", { name: "Start quiz", exact: true }),
+  ).toBeVisible();
+  if (narrowQuizSetup(page))
     await page
       .getByLabel("Quiz format", { exact: true })
       .selectOption("flag-id");
@@ -109,7 +106,7 @@ test("selected country answers focus the globe; paused recovery, review, practic
     path: testInfo.outputPath("quiz-selected-country.png"),
   });
   await page.reload();
-  await openOptions(page);
+  await openQuizOptions(page);
   await page.locator(".quiz-recovery-disclosure > summary").click();
   await page.getByRole("button", { name: "Recover saved quiz" }).click();
   await expect(page.locator(".quiz-workbench")).toHaveAttribute(
@@ -203,7 +200,7 @@ test("selected country answers focus the globe; paused recovery, review, practic
     page.getByRole("heading", { name: "Last game", exact: true }),
   ).toBeVisible();
   await page.reload();
-  await openOptions(page);
+  await openQuizOptions(page);
   await page.getByRole("button", { name: "View stats", exact: true }).click();
   await expect(
     page.locator('.quiz-stat-tiles [data-metric="games"] dd'),
@@ -230,8 +227,10 @@ test("denied quiz storage keeps answers usable and never claims they are saved",
     page.getByRole("heading", { name: "Quiz Arcade", exact: true }),
   ).toBeVisible();
   // Wait for the lazy dock before asking which control this width shows.
-  await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(1);
-  if (await page.getByLabel("Quiz format", { exact: true }).isVisible())
+  await expect(
+    page.getByRole("button", { name: "Start quiz", exact: true }),
+  ).toBeVisible();
+  if (narrowQuizSetup(page))
     await page
       .getByLabel("Quiz format", { exact: true })
       .selectOption("flag-id");

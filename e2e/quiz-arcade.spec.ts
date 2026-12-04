@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { narrowQuizSetup, openQuizOptions } from "./quiz-setup";
 
 test("desktop navigation releases empty rail space so quiz controls remain clickable", async ({
   page,
@@ -36,12 +37,11 @@ async function setup(page: Page, mode: string, difficulty = "easy") {
     "flag-id": "Flag identification",
     "facts-guess": "Country facts",
   };
-  // The lazy dock and streamed markup must settle before choosing a control.
+  // Streamed markup exists while hidden, so wait for a control people can see.
   await expect(
     page.getByRole("button", { name: "Start quiz", exact: true }),
-  ).toHaveCount(1);
-  await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(1);
-  if (await page.getByLabel("Quiz format", { exact: true }).isVisible()) {
+  ).toBeVisible();
+  if (narrowQuizSetup(page)) {
     await page.getByLabel("Quiz format", { exact: true }).selectOption(mode);
     await page
       .getByLabel("Quiz difficulty", { exact: true })
@@ -306,16 +306,7 @@ test("packaged flag quizzes start offline after the anonymous shell is prepared"
     await page.getByRole("button", { name: "Quiz Arcade" }).click();
   } else {
     await page.reload();
-    // Wait for the lazy dock before asking whether this width uses Options.
-    await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(
-      1,
-    );
-    if (
-      await page
-        .getByRole("button", { name: "Options", exact: true })
-        .isVisible()
-    )
-      await page.getByRole("button", { name: "Options", exact: true }).click();
+    await openQuizOptions(page);
     await page.locator(".quiz-recovery-disclosure > summary").click();
     await page.getByRole("button", { name: "Recover saved quiz" }).click();
   }
