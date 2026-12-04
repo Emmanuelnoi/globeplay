@@ -203,6 +203,61 @@ export function QuizWorkbench({ visible = true }: { visible?: boolean }) {
       ? getCountryById(session.selected)?.name
       : session?.selected;
 
+  // Score and time live in the header so the body can open on the question.
+  const hud =
+    session && question ? (
+      <div className="quiz-hud" role="group" aria-label="Quiz score and time">
+        <span>
+          <Icon icon={Trophy} size={16} />
+          <span className="sr-only">Score </span>
+          <strong>{session.score}</strong>
+        </span>
+        <span>
+          <Icon icon={Flame} size={16} />
+          <span className="sr-only">Streak </span>
+          <strong>{session.streak}</strong>
+        </span>
+        <span
+          className="quiz-clock"
+          role="timer"
+          aria-live="off"
+          aria-label="Time remaining"
+          data-urgency={
+            status === "question" && time <= 5_000
+              ? "danger"
+              : status === "question" && time <= 10_000
+                ? "warning"
+                : "normal"
+          }
+        >
+          <svg viewBox="0 0 56 56" aria-hidden="true">
+            <circle className="quiz-clock-track" cx="28" cy="28" r="24" />
+            <circle
+              className="quiz-clock-arc"
+              cx="28"
+              cy="28"
+              r="24"
+              pathLength="100"
+              strokeDasharray={`${(100 * time) / QUESTION_TIME_LIMITS[session.configuration.difficulty]} 100`}
+            />
+          </svg>
+          <span>
+            {formatCountdown(time)}
+            <small>s</small>
+          </span>
+        </span>
+        <span className="quiz-hud-mode">
+          {session.configuration.practice ? "Practice · " : ""}
+          {quizModeLabels[session.configuration.mode]} ·{" "}
+          {session.configuration.difficulty}
+        </span>
+        <span className="quiz-hud-count">
+          <span className="sr-only">Question </span>
+          {session.index + 1}/{session.questions.length}
+        </span>
+      </div>
+    ) : null;
+
   const stopButton = (
     <Button
       type="button"
@@ -256,7 +311,9 @@ export function QuizWorkbench({ visible = true }: { visible?: boolean }) {
           session
             ? terminal
               ? "Finished"
-              : `${session.index + 1}/${session.questions.length}`
+              : collapsed
+                ? `${session.index + 1}/${session.questions.length}`
+                : hud
             : null
         }
         actions={
@@ -486,62 +543,6 @@ export function QuizWorkbench({ visible = true }: { visible?: boolean }) {
           </div>
         ) : question ? (
           <>
-            <div className="quiz-answer-progress">
-              <span>
-                {session.results.length} of {session.questions.length} answered
-              </span>
-              <progress
-                aria-label="Questions answered"
-                value={session.results.length}
-                max={session.questions.length}
-              />
-            </div>
-            <div className="quiz-hud" aria-label="Quiz score and time">
-              <span>
-                <Icon icon={Trophy} size={16} />
-                <span className="sr-only">Score </span>
-                <strong>{session.score}</strong>
-              </span>
-              <span>
-                <Icon icon={Flame} size={16} />
-                <span className="sr-only">Streak </span>
-                <strong>{session.streak}</strong>
-              </span>
-              <span
-                className="quiz-clock"
-                role="timer"
-                aria-live="off"
-                aria-label="Time remaining"
-                data-urgency={
-                  status === "question" && time <= 5_000
-                    ? "danger"
-                    : status === "question" && time <= 10_000
-                      ? "warning"
-                      : "normal"
-                }
-              >
-                <svg viewBox="0 0 56 56" aria-hidden="true">
-                  <circle className="quiz-clock-track" cx="28" cy="28" r="24" />
-                  <circle
-                    className="quiz-clock-arc"
-                    cx="28"
-                    cy="28"
-                    r="24"
-                    pathLength="100"
-                    strokeDasharray={`${(100 * time) / QUESTION_TIME_LIMITS[session.configuration.difficulty]} 100`}
-                  />
-                </svg>
-                <span>
-                  {formatCountdown(time)}
-                  <small>s</small>
-                </span>
-              </span>
-              <span>
-                {session.configuration.practice ? "Practice · " : ""}
-                {quizModeLabels[session.configuration.mode]} ·{" "}
-                {session.configuration.difficulty}
-              </span>
-            </div>
             <p className="sr-only" role="status" aria-live="polite">
               {status === "question" && time > 0 && time <= 10_000
                 ? "Ten seconds or less remaining."
@@ -561,12 +562,6 @@ export function QuizWorkbench({ visible = true }: { visible?: boolean }) {
                 {question.prompt}
               </h3>
             </div>
-            {status === "question" || status === "paused" ? (
-              <p className="geography-layer-note">
-                Geography layers are hidden during quizzes. Explore layers after
-                answering.
-              </p>
-            ) : null}
             {status === "paused" ? (
               <div className="quiz-paused">
                 <p>Quiz paused. Your answer is kept; the timer is stopped.</p>
@@ -708,6 +703,12 @@ export function QuizWorkbench({ visible = true }: { visible?: boolean }) {
                 </WorkbenchActions>
               </>
             )}
+            {status === "question" || status === "paused" ? (
+              <p className="geography-layer-note">
+                Geography layers are hidden during quizzes. Explore layers after
+                answering.
+              </p>
+            ) : null}
             <label className="quiz-auto-next">
               <input
                 type="checkbox"

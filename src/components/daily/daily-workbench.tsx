@@ -480,9 +480,6 @@ function DailySession({
       >
         {!competitive ? (
           <div className="daily-stage-navigation">
-            <span className="daily-selected-date">
-              {formatDate(date)} · UTC learning challenge
-            </span>
             <ol aria-label="Daily challenge stages">
               {["Locate a country", "Compare latitudes", "Solve a clue"].map(
                 (label, position) => (
@@ -514,21 +511,7 @@ function DailySession({
                 ),
               )}
             </ol>
-            <progress
-              aria-label="Daily stages answered"
-              value={journey?.checkpoint.attempts.length ?? 0}
-              max={3}
-            />
           </div>
-        ) : null}
-        {!competitive ? (
-          <p className="expedition-owner">
-            {owner === "device"
-              ? "Device learning"
-              : "Account learning on this device"}{" "}
-            · {date < today ? "Practice · " : ""}
-            {formatDate(date)} UTC · not ranked
-          </p>
         ) : null}
         {identityChanged ? (
           <p role="status">
@@ -700,6 +683,14 @@ function DailySession({
               onExit={exit}
             />
           )
+        ) : null}
+        {!competitive ? (
+          <p className="expedition-owner">
+            {date < today ? "Practice · " : ""}
+            {formatDate(date)} (UTC) · Saved{" "}
+            {owner === "device" ? "on this device" : "to your account here"} ·
+            not ranked
+          </p>
         ) : null}
         {!competitive ? (
           <details
@@ -891,11 +882,6 @@ function DailyStage({
   }, [task.type, feedback, busy]);
   return (
     <div className="daily-stage">
-      <div className="expedition-stop-bar">
-        <p>
-          Stage {index + 1} of 3 · {stage.id}
-        </p>
-      </div>
       {feedback && evaluation ? (
         <div className="expedition-feedback">
           <h3 ref={heading} tabIndex={-1}>
@@ -936,6 +922,7 @@ function DailyStage({
             answer={answer}
             onChange={select}
             preserveOptionOrder
+            showPrompt={false}
             disabled={busy}
           />
           {hinted ? (

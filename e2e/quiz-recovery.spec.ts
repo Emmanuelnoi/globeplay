@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { narrowQuizSetup, openQuizOptions } from "./quiz-setup";
+import { narrowQuizSetup, openQuizOptions, quizSetupReady } from "./quiz-setup";
 import { COUNTRY_CATALOG } from "../src/lib/countries/country-catalog";
 import type { QuizState } from "../src/lib/quiz/quiz-reducer";
 async function saved(page: Page) {
@@ -40,9 +40,7 @@ async function readState(page: Page): Promise<QuizState> {
 }
 async function start(page: Page) {
   // Wait for the lazy dock before asking which control this width shows.
-  await expect(
-    page.getByRole("button", { name: "Start quiz", exact: true }),
-  ).toBeVisible();
+  await quizSetupReady(page);
   if (narrowQuizSetup(page))
     await page
       .getByLabel("Quiz format", { exact: true })
@@ -227,9 +225,7 @@ test("denied quiz storage keeps answers usable and never claims they are saved",
     page.getByRole("heading", { name: "Quiz Arcade", exact: true }),
   ).toBeVisible();
   // Wait for the lazy dock before asking which control this width shows.
-  await expect(
-    page.getByRole("button", { name: "Start quiz", exact: true }),
-  ).toBeVisible();
+  await quizSetupReady(page);
   if (narrowQuizSetup(page))
     await page
       .getByLabel("Quiz format", { exact: true })

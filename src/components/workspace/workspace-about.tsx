@@ -132,8 +132,8 @@ export function WorkspaceAbout() {
                       answer.
                     </li>
                     <li>
-                      Hidden tabs pause the quiz. Auto-next moves on after 2
-                      seconds; turn it off to read at your own pace.
+                      Hidden tabs pause the quiz. Auto-next moves on 2 seconds
+                      after a correct answer. Missed answers wait for you.
                     </li>
                     <li>
                       Practice runs are separate from personal bests and

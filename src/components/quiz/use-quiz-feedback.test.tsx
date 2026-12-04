@@ -33,6 +33,19 @@ function send(type: "skip" | "next") {
     });
   });
 }
+function answerCorrectly() {
+  act(() => {
+    const session = useQuizStore.getState().session!;
+    const question = session.questions[session.index];
+    dispatch({
+      type: "select",
+      questionId: question.id,
+      answer: question.correctAnswer,
+      now: Date.now(),
+    });
+    dispatch({ type: "confirm", questionId: question.id, now: Date.now() });
+  });
+}
 function advance(milliseconds: number) {
   act(() => vi.advanceTimersByTime(milliseconds));
 }
@@ -64,7 +77,7 @@ afterEach(() => {
 });
 it("advances an observed answer once after two visible seconds", () => {
   renderHook(() => useQuizFeedback(true));
-  send("skip");
+  answerCorrectly();
   advance(1_999);
   expect(useQuizStore.getState().session!.status).toBe("feedback");
   advance(1);
@@ -77,10 +90,10 @@ it("advances an observed answer once after two visible seconds", () => {
 });
 it("manual Next cancels the old deadline without advancing a newer question twice", () => {
   renderHook(() => useQuizFeedback(true));
-  send("skip");
+  answerCorrectly();
   advance(1_000);
   send("next");
-  send("skip");
+  answerCorrectly();
   advance(1_000);
   expect(useQuizStore.getState().session!.index).toBe(1);
   advance(1_000);
@@ -88,7 +101,7 @@ it("manual Next cancels the old deadline without advancing a newer question twic
 });
 it("turning Auto-next off cancels feedback, and explicit re-enabling starts a fresh delay", () => {
   const { result } = renderHook(() => useQuizFeedback(true));
-  send("skip");
+  answerCorrectly();
   advance(1_000);
   act(() => result.current.setAutoNext(false));
   advance(3_000);
@@ -99,11 +112,25 @@ it("turning Auto-next off cancels feedback, and explicit re-enabling starts a fr
   advance(1);
   expect(useQuizStore.getState().session!.index).toBe(1);
 });
+it("a missed answer waits for the learner until they ask to move on", () => {
+  const { result } = renderHook(() => useQuizFeedback(true));
+  send("skip");
+  advance(10_000);
+  expect(useQuizStore.getState().session!.index).toBe(0);
+  expect(result.current.autoNext).toBe(true);
+  act(() => result.current.setAutoNext(false));
+  act(() => result.current.setAutoNext(true));
+  advance(2_000);
+  expect(useQuizStore.getState().session!.index).toBe(1);
+  answerCorrectly();
+  advance(2_000);
+  expect(useQuizStore.getState().session!.index).toBe(2);
+});
 it.each(["hidden", "collapsed", "mode", "save error"] as const)(
   "%s cancels feedback and returning does not silently restart it",
   (reason) => {
     const { result } = renderHook(() => useQuizFeedback(true));
-    send("skip");
+    answerCorrectly();
     advance(500);
     act(() => {
       if (reason === "hidden") {
@@ -166,7 +193,7 @@ it("final feedback completes through the ordinary next reducer event", () => {
     send("next");
   }
   renderHook(() => useQuizFeedback(true));
-  send("skip");
+  answerCorrectly();
   advance(2_000);
   expect(useQuizStore.getState().session!.status).toBe("completed");
   expect(useQuizStore.getState().session!.results).toHaveLength(5);

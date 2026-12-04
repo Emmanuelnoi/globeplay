@@ -9,11 +9,20 @@ export function narrowQuizSetup(page: Page) {
   return page.viewportSize()!.width <= 639;
 }
 
-/** Narrow screens keep recovery, stats and Daily behind an Options toggle. */
-export async function openQuizOptions(page: Page) {
+/**
+ * Streaming briefly leaves a second, hidden copy of the setup form in the page.
+ * Wait for one visible copy before choosing anything in it.
+ */
+export async function quizSetupReady(page: Page) {
+  await expect(page.getByLabel("Quiz format", { exact: true })).toHaveCount(1);
   await expect(
     page.getByRole("button", { name: "Start quiz", exact: true }),
   ).toBeVisible();
+}
+
+/** Narrow screens keep recovery, stats and Daily behind an Options toggle. */
+export async function openQuizOptions(page: Page) {
+  await quizSetupReady(page);
   if (!narrowQuizSetup(page)) return;
   const options = page.getByRole("button", { name: "Options", exact: true });
   // A press before hydration finishes is lost, so repeat it until it registers.
