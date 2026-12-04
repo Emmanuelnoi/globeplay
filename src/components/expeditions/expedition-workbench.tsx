@@ -41,6 +41,7 @@ import { ExpeditionRunner } from "./expedition-runner";
 import { ExpeditionResults } from "./expedition-results";
 import { ExpeditionLandmarks } from "./expedition-landmarks";
 import { ExpeditionRoute } from "./expedition-route";
+import { prototypesEnabled } from "@/lib/prototypes";
 import { expeditionRouteScope } from "@/lib/expeditions/route-presentation";
 
 const DailyWorkbench = dynamic(
@@ -147,7 +148,7 @@ function ExpeditionRoutes({
   owner: string;
   identityChanged: boolean;
 }) {
-  const [game, setGame] = useState<string | null>(() =>
+  const [requestedGame, setGame] = useState<string | null>(() =>
     typeof window === "undefined"
       ? null
       : new URL(window.location.href).searchParams.get("game"),
@@ -187,6 +188,8 @@ function ExpeditionRoutes({
     window.history.pushState(null, "", url);
     setDate(next);
   };
+  // A shared or bookmarked game link must not open a hidden prototype.
+  const game = prototypesEnabled() ? requestedGame : null;
   return game === "disaster" ? (
     <DisasterResponseWorkbench owner={owner} onBack={() => openGame(null)} />
   ) : game === "mystery" || game === "borders" ? (
@@ -702,32 +705,42 @@ function ExpeditionSession({
         ) : null}
         {view === "library" ? (
           <>
-            <section
-              className="earth-games-entry"
-              aria-labelledby="world-missions-entry-title"
-            >
-              <h3 id="world-missions-entry-title">World Missions</h3>
-              <p>
-                Plan emergency deliveries around changing weather and terrain.
-              </p>
-              <Button variant="primary" onClick={() => onOpenGame("disaster")}>
-                Try Disaster Response
-              </Button>
-            </section>
-            <section
-              className="earth-games-entry"
-              aria-label="Try the new games"
-            >
-              <h3>Try the new games</h3>
-              <p>
-                Follow clues to find countries or connect them by their land
-                borders.
-              </p>
-              <Button onClick={() => onOpenGame("mystery")}>
-                Find Me on Earth
-              </Button>{" "}
-              <Button onClick={() => onOpenGame("borders")}>Border Dash</Button>
-            </section>
+            {prototypesEnabled() ? (
+              <>
+                <section
+                  className="earth-games-entry"
+                  aria-labelledby="world-missions-entry-title"
+                >
+                  <h3 id="world-missions-entry-title">World Missions</h3>
+                  <p>
+                    Plan emergency deliveries around changing weather and
+                    terrain.
+                  </p>
+                  <Button
+                    variant="primary"
+                    onClick={() => onOpenGame("disaster")}
+                  >
+                    Try Disaster Response
+                  </Button>
+                </section>
+                <section
+                  className="earth-games-entry"
+                  aria-label="Try the new games"
+                >
+                  <h3>Try the new games</h3>
+                  <p>
+                    Follow clues to find countries or connect them by their land
+                    borders.
+                  </p>
+                  <Button onClick={() => onOpenGame("mystery")}>
+                    Find Me on Earth
+                  </Button>{" "}
+                  <Button onClick={() => onOpenGame("borders")}>
+                    Border Dash
+                  </Button>
+                </section>
+              </>
+            ) : null}
             <ExpeditionLibrary
               entries={entries}
               progress={progress}

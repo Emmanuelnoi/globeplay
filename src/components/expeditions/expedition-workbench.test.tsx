@@ -486,3 +486,27 @@ it("excludes travel from the persisted active learning time", async () => {
     vi.useRealTimers();
   }
 });
+
+it("hides unfinished games and ignores their links unless the build opts in", async () => {
+  const buttons = ["Try Disaster Response", "Find Me on Earth", "Border Dash"];
+  vi.stubEnv("NEXT_PUBLIC_GLOBEPLAY_PROTOTYPES", "");
+  try {
+    for (const game of ["disaster", "mystery", "borders"]) {
+      window.history.replaceState(null, "", `/?mode=expeditions&game=${game}`);
+      const view = render(<ExpeditionWorkbench />);
+      expect(
+        (await screen.findAllByRole("button", { name: "Preview route" }))[0],
+      ).toBeInTheDocument();
+      for (const name of buttons)
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      view.unmount();
+    }
+    window.history.replaceState(null, "", "/?mode=expeditions");
+    vi.stubEnv("NEXT_PUBLIC_GLOBEPLAY_PROTOTYPES", "1");
+    render(<ExpeditionWorkbench />);
+    for (const name of buttons)
+      expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

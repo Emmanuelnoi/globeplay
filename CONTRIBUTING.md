@@ -31,9 +31,12 @@ pnpm format:check
 pnpm typecheck
 pnpm lint
 pnpm test:run
-pnpm build
-pnpm e2e
+NEXT_PUBLIC_GLOBEPLAY_PROTOTYPES=1 pnpm build
+NEXT_PUBLIC_GLOBEPLAY_PROTOTYPES=1 pnpm e2e
 ```
+
+The flag includes the unfinished games in the build under test. Without it, as
+in production, they are hidden and their specs are skipped.
 
 GitHub Actions repeats the same checks. A pull request should not merge while
 the `Quality checks` or `Browser and accessibility smoke tests` job is failing.

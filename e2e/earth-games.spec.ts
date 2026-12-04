@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// Must match the flag the app was built with; CI sets it for both steps.
+test.skip(
+  process.env.NEXT_PUBLIC_GLOBEPLAY_PROTOTYPES !== "1",
+  "Prototype games are hidden in this build.",
+);
+
 async function selectCountry(page: Page, name: string) {
   await page.getByLabel("Find a country", { exact: true }).fill(name);
   await page.getByRole("button", { name, exact: true }).click();

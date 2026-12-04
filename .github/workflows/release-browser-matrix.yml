@@ -15,6 +15,7 @@ concurrency:
 env:
   NEXT_TELEMETRY_DISABLED: 1
   GLOBEPLAY_RELEASE_MATRIX: 1
+  NEXT_PUBLIC_GLOBEPLAY_PROTOTYPES: "1"
 
 jobs:
   browser-matrix:
