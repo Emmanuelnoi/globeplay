@@ -328,13 +328,12 @@ test("first use of the lazy Daily runner works offline after the workspace downl
   await answer(page, 0, todayChallenge);
   if (webkit) {
     // Verify persisted state after remount. A true Safari offline hard reload
-    // remains a manual release gate.
+    // remains a manual release gate. The URL keeps the Daily date, so returning
+    // to World Expeditions reopens the run without visiting the library.
     await page.getByRole("button", { name: "Explore & Compare" }).click();
+    await expect(page.locator(".daily-workbench")).toHaveCount(0);
     await page
       .getByRole("button", { name: "World Expeditions", exact: true })
-      .click();
-    await page
-      .getByRole("button", { name: "Try Daily World Challenge", exact: true })
       .click();
   } else {
     await page.reload();
