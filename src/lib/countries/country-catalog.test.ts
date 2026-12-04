@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COUNTRY_DATA } from "@/data/country-data";
+import { withSourcedIndicators } from "./sourced-country";
 import {
   COUNTRY_CATALOG,
   getCountryById,
@@ -93,7 +94,7 @@ describe("canonical country catalog", () => {
       );
       expect(source).toBeDefined();
       expect(country).toEqual({
-        ...source,
+        ...withSourcedIndicators(source!, country.id),
         id: country.id,
         code: country.id,
         alpha2: country.alpha2,

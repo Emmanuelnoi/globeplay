@@ -8,7 +8,11 @@ import {
   freezeDaily,
   type DailyVersions,
 } from "./contracts";
-import { DAILY_CAPITAL_SNAPSHOT } from "./snapshot";
+import {
+  DAILY_CAPITAL_POOL,
+  DAILY_CAPITAL_SNAPSHOT,
+  DAILY_POOL_START,
+} from "./snapshot";
 
 const stageSchema = z.strictObject({
   id: z.enum(["locate", "compare", "route"]),
@@ -90,6 +94,50 @@ function fromEquator(place: { capital: string; latitude: number }) {
   return `${place.capital} is about ${Math.abs(Math.round(place.latitude))}° ${place.latitude < 0 ? "south" : "north"} of the equator`;
 }
 
+type DailyPlace = (typeof DAILY_CAPITAL_POOL)[number];
+const DAY = 86_400_000;
+const PLACES_PER_DAY = 4;
+const MINIMUM_LATITUDE_GAP = 2;
+
+/** The day's four places, then extra capitals offered only as wrong answers. */
+function dailyPlaces(
+  date: string,
+  seed: string,
+  next: () => number,
+): readonly DailyPlace[] {
+  if (date < DAILY_POOL_START) return shuffled(DAILY_CAPITAL_SNAPSHOT, next);
+  // Deal the whole pool before any place comes up again.
+  const day = (Date.parse(date) - Date.parse(DAILY_POOL_START)) / DAY;
+  const days = DAILY_CAPITAL_POOL.length / PLACES_PER_DAY;
+  const deck = shuffled(
+    DAILY_CAPITAL_POOL,
+    seeded(`cycle ${Math.floor(day / days)}|${seed}`),
+  );
+  const start = (day % days) * PLACES_PER_DAY;
+  const places = deck.slice(start, start + PLACES_PER_DAY);
+  const others = shuffled(
+    deck.filter((place) => !places.includes(place)),
+    next,
+  ).slice(0, 3);
+  // "Farther north" needs two clearly different latitudes.
+  for (const [left, right] of [
+    [1, 2],
+    [1, 3],
+    [0, 1],
+    [2, 3],
+    [0, 2],
+    [0, 3],
+  ]) {
+    const gap = Math.abs(places[left].latitude - places[right].latitude);
+    if (gap < MINIMUM_LATITUDE_GAP) continue;
+    const [first, destination] = places.filter(
+      (_, index) => index !== left && index !== right,
+    );
+    return [first, places[left], places[right], destination, ...others];
+  }
+  return [...places, ...others];
+}
+
 /** A deterministic private answer snapshot. Pure validation is NOT ranked acceptance. */
 export function generateDailyChallenge(
   date: string,
@@ -97,11 +145,11 @@ export function generateDailyChallenge(
 ): DailyChallenge {
   dailyDateSchema.parse(date);
   dailyVersionsSchema.parse(versions);
-  const next = seeded(
-    `${date}|${versions.contentVersion}|${versions.generatorVersion}|${versions.scoringVersion}`,
-  );
-  const [first, left, right, destination, ...rest] = shuffled(
-    DAILY_CAPITAL_SNAPSHOT,
+  const version = `${versions.contentVersion}|${versions.generatorVersion}|${versions.scoringVersion}`;
+  const next = seeded(`${date}|${version}`);
+  const [first, left, right, destination, ...rest] = dailyPlaces(
+    date,
+    version,
     next,
   );
   const common = {

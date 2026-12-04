@@ -20,7 +20,7 @@ export type IndicatorObservation = IndicatorEvidence & {
   value: number | null;
   unit: string;
   label: string;
-  snapshot: "October 2025";
+  snapshot: string;
   curation: string;
 };
 /** Legacy curation tags identify a method, not a publisher or a reference year. */
@@ -55,7 +55,7 @@ export function indicatorObservation(
     value: typeof raw === "number" && Number.isFinite(raw) ? raw : null,
     label: definition.label,
     unit: definition.unit,
-    snapshot: "October 2025",
+    snapshot: evidence?.retrievedOn ?? "October 2025",
     referenceYear,
     sourceTitle,
     sourceUrl,
@@ -68,8 +68,10 @@ export function indicatorObservation(
         : evidence?.quality === "estimated" || tag?.startsWith("estimated-")
           ? "estimated"
           : "unknown",
-    curation: tag?.startsWith("manual-")
-      ? "Manually curated legacy value"
-      : tag || "Legacy catalog value; method unspecified",
+    curation: evidence?.retrievedOn
+      ? "Copied from the linked source"
+      : tag?.startsWith("manual-")
+        ? "Manually curated legacy value"
+        : tag || "Legacy catalog value; method unspecified",
   };
 }

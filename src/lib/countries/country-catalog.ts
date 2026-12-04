@@ -1,6 +1,7 @@
 import { COUNTRY_DATA } from "@/data/country-data";
 import type { CountryDataRecord } from "@/data/country.types";
 import { COUNTRY_IDENTITIES } from "./country-identities";
+import { withSourcedIndicators } from "./sourced-country";
 
 export interface Country extends Omit<CountryDataRecord, "timezones"> {
   readonly alpha2: string;
@@ -32,7 +33,7 @@ const countries = COUNTRY_IDENTITIES.map((identity): Country => {
     throw new Error(`Missing or duplicate country: ${identity.id}`);
   }
   const country: Country = Object.freeze({
-    ...source,
+    ...withSourcedIndicators(source, identity.id),
     id: identity.id,
     code: identity.id,
     alpha2: identity.alpha2,

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { getCountryById } from "../countries/country-catalog";
 import { DAILY_VERSIONS, dailyDateSchema, utcDailyDate } from "./contracts";
-import { DAILY_CAPITAL_SNAPSHOT } from "./snapshot";
+import {
+  DAILY_CAPITAL_POOL,
+  DAILY_CAPITAL_SNAPSHOT,
+  DAILY_POOL_START,
+} from "./snapshot";
 import {
   dailyPublicView,
   evaluateDailyAnswers,
@@ -371,4 +376,54 @@ it("gives each stage a specific hint", () => {
     expect(new Set(hints).size).toBe(3);
     for (const hint of hints) expect(hint).toMatch(/\d+°/);
   }
+});
+
+describe("wider capital pool", () => {
+  const from = (offset: number) =>
+    new Date(Date.parse(DAILY_POOL_START) + offset * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+  const places = (date: string) =>
+    generateDailyChallenge(date).sources.map((source) => source.id);
+
+  it("has unique, valid places", () => {
+    expect(DAILY_CAPITAL_POOL).toHaveLength(52);
+    for (const key of ["id", "countryId", "capital"] as const)
+      expect(new Set(DAILY_CAPITAL_POOL.map((place) => place[key])).size).toBe(
+        52,
+      );
+    for (const place of DAILY_CAPITAL_POOL) {
+      const country = getCountryById(place.countryId);
+      expect(country?.name).toBe(place.country);
+      expect(country?.capital).toBe(place.capital);
+    }
+  });
+  it("keeps the original six places before the start date", () => {
+    const original = new Set<string>(
+      DAILY_CAPITAL_SNAPSHOT.map((place) => place.id),
+    );
+    for (let offset = -60; offset < 0; offset++)
+      expect(places(from(offset)).every((id) => original.has(id))).toBe(true);
+  });
+  it("uses every place once per 13-day cycle", () => {
+    for (let cycle = 0; cycle < 20; cycle++) {
+      const used = Array.from({ length: 13 }, (_, day) =>
+        places(from(cycle * 13 + day)),
+      ).flat();
+      expect(new Set(used).size).toBe(52);
+    }
+  });
+  it("keeps comparisons clear and route options distinct", () => {
+    for (let offset = 0; offset < 1000; offset++) {
+      const { stages } = generateDailyChallenge(from(offset));
+      const compare = stages[1].task;
+      const route = stages[2].task;
+      if (compare.type !== "compare-insight" || route.type !== "route-clue")
+        throw new Error("Unexpected stage order");
+      const [left, right] = compare.measurements!.map(({ value }) => value);
+      expect(Math.abs(left - right)).toBeGreaterThanOrEqual(2);
+      expect(new Set(route.options.map(({ id }) => id)).size).toBe(4);
+      expect(route.options.map(({ id }) => id)).toContain(route.answerId);
+    }
+  });
 });

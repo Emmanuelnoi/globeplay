@@ -5,7 +5,7 @@ import { sessionSchema, type Session } from "../storage/schemas";
 import { encodeStoredValue } from "../storage/checksum";
 import { parseQuizJournal, quizQuestionSchema } from "../quiz/journal";
 import { completedSession } from "../quiz/quiz-reducer";
-import { questionUsesEstimate } from "../quiz/fact-quality";
+import { isOutdatedFactQuestion } from "../quiz/fact-quality";
 import type { QuizState } from "../quiz/quiz-reducer";
 import type { QuizQuestion } from "../quiz/contracts";
 import type { IDBPTransaction } from "idb";
@@ -162,7 +162,7 @@ function eligible(
     session.data.configuration.practice ||
     metadata.has(`cloud-quiz-origin:${seed.payload.sessionId}`) ||
     metadata.has(`cloud-guest-quiz:${seed.payload.sessionId}`) ||
-    questionUsesEstimate(seed.payload.question)
+    isOutdatedFactQuestion(seed.payload.question)
   )
     return false;
   const question = session.data.questions.find(
