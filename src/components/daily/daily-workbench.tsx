@@ -34,7 +34,7 @@ import {
 import { dailyResultText, dailyResultCard } from "@/lib/daily/share";
 import { captureProductEvent } from "@/lib/observability";
 import { dailyStreak } from "@/lib/daily/history";
-import { DAILY_CAPITAL_SNAPSHOT } from "@/lib/daily/snapshot";
+import { DAILY_CAPITAL_POOL } from "@/lib/daily/snapshot";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useExpeditionRouteStore } from "@/stores/expedition-route-store";
 import { useOfflineStore } from "@/stores/offline-store";
@@ -216,17 +216,15 @@ function DailySession({
     const places = visibleStages.map((stage) => {
       const task = stage.task;
       if (task.type === "locate-country")
-        return DAILY_CAPITAL_SNAPSHOT.find(
+        return DAILY_CAPITAL_POOL.find(
           (place) => place.countryId === task.answerCountryId,
         )!;
       if (task.type === "compare-insight")
-        return DAILY_CAPITAL_SNAPSHOT.find(
+        return DAILY_CAPITAL_POOL.find(
           (place) => place.countryId === task.countryIds[0],
         )!;
       if (task.type === "route-clue")
-        return DAILY_CAPITAL_SNAPSHOT.find(
-          (place) => place.id === task.answerId,
-        )!;
+        return DAILY_CAPITAL_POOL.find((place) => place.id === task.answerId)!;
       throw new Error("Unsupported daily task");
     });
     state.publishRoute(routeLease.current, {
