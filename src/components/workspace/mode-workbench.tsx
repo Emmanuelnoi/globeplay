@@ -14,15 +14,21 @@ import { usePreferencesStore } from "@/stores/preferences-store";
 import { GeographyLayers } from "../geography/geography-layer-controls";
 import { LearningStart } from "./learning-start";
 import type { LearningIntent } from "@/lib/workspace/navigation";
-const JourneyBuilder = dynamic(() =>
-  import("../custom-journey/journey-builder").then(
-    (module) => module.JourneyBuilder,
-  ),
+// `loading` gives each panel its own Suspense boundary. Without one, switching
+// to Explore leaves the previous mode mounted until both chunks arrive.
+const JourneyBuilder = dynamic(
+  () =>
+    import("../custom-journey/journey-builder").then(
+      (module) => module.JourneyBuilder,
+    ),
+  { loading: () => null },
 );
-const DiscoveryCollection = dynamic(() =>
-  import("../discoveries/discovery-collection").then(
-    (module) => module.DiscoveryCollection,
-  ),
+const DiscoveryCollection = dynamic(
+  () =>
+    import("../discoveries/discovery-collection").then(
+      (module) => module.DiscoveryCollection,
+    ),
+  { loading: () => null },
 );
 
 const QuizWorkbench = dynamic(

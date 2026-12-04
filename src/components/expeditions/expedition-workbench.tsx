@@ -366,7 +366,18 @@ function ExpeditionSession({
       );
       if (target && document.activeElement !== target)
         target.focus({ preventScroll: true });
-      if (panel.current) panel.current.scrollTop = 0;
+      if (panel.current) {
+        panel.current.scrollTop = 0;
+        // The compact dock is shorter than the route summary plus a challenge.
+        // Start at the question or feedback; the summary stays one scroll up.
+        if (view === "runner" && target)
+          panel.current.scrollTop = Math.max(
+            0,
+            target.getBoundingClientRect().top -
+              panel.current.getBoundingClientRect().top -
+              8,
+          );
+      }
     }
   }, [view, collapsed, routeIndex, displayedPhase, flight]);
   const preview = useCallback(

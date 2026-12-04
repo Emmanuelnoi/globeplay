@@ -603,7 +603,10 @@
   background: var(--accent-soft);
 }
 .mode-workbench.learning-dock.compact-workbench
-  button:not(:disabled):not(.bg-accent):is(:hover, :focus-visible) {
+  button:not(:disabled):not(.bg-accent):not(.comparison-remove):is(
+    :hover,
+    :focus-visible
+  ) {
   color: var(--foreground);
   border-color: var(--accent);
   background-color: var(--surface-strong);
@@ -935,13 +938,79 @@
     max-height: 45dvh;
   }
 }
+/* Short landscape: header, body and actions sit side by side so the dock can
+   stay shallow enough to leave the globe at least 45% of the viewport. */
 @media (max-height: 500px) and (orientation: landscape) {
+  .mode-workbench.learning-dock.compact-workbench {
+    flex-direction: row;
+    max-height: min(40dvh, calc(55dvh - 100px));
+  }
+  .mode-workbench.learning-dock.compact-workbench:not([data-collapsed="true"])
+    .learning-dock-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-content: center;
+    width: 204px;
+    padding-inline: 8px;
+    gap: 0 4px;
+  }
+  .mode-workbench.learning-dock.compact-workbench:not([data-collapsed="true"])
+    .learning-dock-title {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .mode-workbench.learning-dock.compact-workbench:not([data-collapsed="true"])
+    .learning-dock-title
+    > svg {
+    display: none;
+  }
+  .mode-workbench.learning-dock.compact-workbench:not([data-collapsed="true"])
+    .learning-dock-title
+    h2 {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .mode-workbench.learning-dock.compact-workbench:not([data-collapsed="true"])
+    .workbench-header-status {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .mode-workbench.learning-dock.compact-workbench:not([data-collapsed="true"])
+    .workbench-header-actions {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .mode-workbench.learning-dock.compact-workbench:not([data-collapsed="true"])
+    .workbench-header-actions:has(.explore-comparison-count) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .mode-workbench.learning-dock.compact-workbench:not([data-collapsed="true"])
+    .explore-comparison-count {
+    margin: 0;
+    text-align: left;
+  }
+  .mode-workbench.learning-dock.compact-workbench:not([data-collapsed="true"])
+    .workbench-toggle {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .mode-workbench.learning-dock.compact-workbench[data-collapsed="true"]
+    .learning-dock-header {
+    width: 100%;
+  }
+  .mode-workbench.learning-dock.compact-workbench > .workbench-action-host {
+    max-width: 40%;
+    overflow-y: auto;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+    padding: 4px 8px;
+  }
   .mode-workbench.learning-dock.compact-workbench
     .workbench-secondary-actions-panel {
-    max-height: calc(40dvh - 64px);
-  }
-  .mode-workbench.learning-dock.compact-workbench {
-    max-height: 40dvh;
+    position: static;
+    max-width: 100%;
+    max-height: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
