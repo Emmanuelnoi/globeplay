@@ -20,12 +20,29 @@ export function hasEstimatedFact(country: Country, factType: string): boolean {
   return indicatorObservation(country, key).quality === "estimated";
 }
 
-/** Saved questions may predate the generator's estimate filter. */
-export function questionUsesEstimate(question: QuizQuestion): boolean {
-  const { factType } = question.metadata;
-  if (question.type !== "facts-guess" || !factType) return false;
+/**
+ * Saved questions may have been written from placeholder values that the catalog
+ * has since corrected. Keep one only if today's values still support its answer.
+ */
+export function isOutdatedFactQuestion(question: QuizQuestion): boolean {
+  const { factType, factValue, direction } = question.metadata;
+  if (
+    question.type !== "facts-guess" ||
+    !factType ||
+    !Object.hasOwn(INDICATOR_BY_FACT, factType)
+  )
+    return false;
+  const key = INDICATOR_BY_FACT[factType as keyof typeof INDICATOR_BY_FACT];
+  const answer = countryByName.get(question.correctAnswer)?.[key];
+  // The stored explanation quotes this value, so it must match exactly.
+  if (!direction || typeof answer !== "number" || answer !== factValue)
+    return true;
   return (question.choices ?? []).some((name) => {
-    const country = countryByName.get(name);
-    return country !== undefined && hasEstimatedFact(country, factType);
+    if (name === question.correctAnswer) return false;
+    const value = countryByName.get(name)?.[key];
+    return (
+      typeof value !== "number" ||
+      (direction === "highest" ? value >= answer : value <= answer)
+    );
   });
 }

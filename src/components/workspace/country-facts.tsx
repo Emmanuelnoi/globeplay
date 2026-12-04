@@ -118,8 +118,8 @@ export function CountryFacts({
       </dl>
       {expanded ? (
         <p className="country-data-note">
-          Packaged October 2025 catalog snapshot, not live data. Source years
-          and coverage vary; some indicators are estimated.
+          Packaged October 2025 catalog snapshot, not live data, with some later
+          World Bank figures. Source years and coverage vary.
         </p>
       ) : null}
     </>

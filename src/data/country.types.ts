@@ -11,6 +11,8 @@ export interface IndicatorEvidence {
   readonly sourceTitle: string | null;
   readonly sourceUrl: string | null;
   readonly quality: "verified" | "estimated" | "unknown";
+  /** When the value was copied from its source, as an ISO date. */
+  readonly retrievedOn?: string;
 }
 export interface CountryDataRecord {
   readonly indicatorEvidence?: Readonly<

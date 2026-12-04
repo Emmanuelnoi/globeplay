@@ -6,6 +6,7 @@
     "node": "22.x"
   },
   "scripts": {
+    "data:indicators": "tsx scripts/update-sourced-indicators.mts",
     "expeditions:validate": "tsx scripts/validate-expeditions.mts",
     "expeditions:digests": "tsx scripts/expedition-review-digests.mts",
     "dev": "next dev",
