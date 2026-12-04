@@ -13,18 +13,25 @@ function canAdvance() {
   );
 }
 
-/** Only observed answers may auto-advance. Recovery and interruptions wait for the learner. */
+/**
+ * Only observed correct answers may auto-advance. Missed answers, recovery and
+ * interruptions wait for the learner, unless they turn Auto-next on during feedback.
+ */
 export function useQuizFeedback(visible: boolean) {
   const sessionId = useQuizStore((state) => state.session?.sessionId);
   const questionId = useQuizStore(
     (state) => state.session?.questions[state.session.index]?.id,
   );
   const status = useQuizStore((state) => state.session?.status);
+  const correct = useQuizStore(
+    (state) => state.session?.results[state.session.index]?.isCorrect === true,
+  );
   const failed = useQuizStore((state) => state.saveStatus === "error");
   const [enabled, setEnabled] = useState(
     () => useQuizStore.getState().session?.status !== "feedback",
   );
   const eligible = useRef<string | null>(null);
+  const requested = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -35,8 +42,12 @@ export function useQuizFeedback(visible: boolean) {
       const current = useQuizStore.getState().session;
       if (value && !canAdvance()) return;
       if (value && current?.status === "feedback")
-        eligible.current = `${current.sessionId}:${current.questions[current.index].id}`;
-      if (!value) cancel();
+        requested.current =
+          eligible.current = `${current.sessionId}:${current.questions[current.index].id}`;
+      if (!value) {
+        requested.current = null;
+        cancel();
+      }
       setEnabled(value);
     },
     [cancel],
@@ -87,6 +98,7 @@ export function useQuizFeedback(visible: boolean) {
       !sessionId ||
       !questionId ||
       eligible.current !== key ||
+      (!correct && requested.current !== key) ||
       !canAdvance()
     )
       return;
@@ -107,6 +119,15 @@ export function useQuizFeedback(visible: boolean) {
       }
     }, 2_000);
     return cancel;
-  }, [sessionId, questionId, status, enabled, visible, failed, cancel]);
+  }, [
+    sessionId,
+    questionId,
+    status,
+    correct,
+    enabled,
+    visible,
+    failed,
+    cancel,
+  ]);
   return { autoNext: enabled, setAutoNext };
 }

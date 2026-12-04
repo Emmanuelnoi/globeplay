@@ -329,9 +329,6 @@
 .mode-workbench.learning-dock.compact-workbench .quiz-auto-next {
   margin: 0;
 }
-.mode-workbench.learning-dock.compact-workbench .quiz-answer-progress {
-  margin-block: 4px;
-}
 .mode-workbench.learning-dock.compact-workbench .quiz-hud {
   margin-block: 4px;
 }
@@ -1153,5 +1150,119 @@
   }
   .learning-start-actions button {
     min-height: 48px;
+  }
+}
+/* Play states open on the question: status sits in the header, notes come last. */
+.mode-workbench.learning-dock.compact-workbench .quiz-hud {
+  flex-wrap: nowrap;
+  gap: 16px;
+  margin: 0;
+}
+.mode-workbench.learning-dock.compact-workbench .quiz-hud > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mode-workbench.learning-dock.compact-workbench .quiz-hud .quiz-clock,
+.mode-workbench.learning-dock.compact-workbench .quiz-hud .quiz-clock svg {
+  width: 44px;
+  height: 44px;
+}
+.mode-workbench.learning-dock.compact-workbench .quiz-hud .quiz-clock {
+  display: grid;
+  flex: 0 0 44px;
+}
+.mode-workbench.learning-dock.compact-workbench .geography-layer-note {
+  margin-block: 8px 0;
+}
+.mode-workbench.learning-dock.compact-workbench .quiz-feedback p {
+  margin-block: 0 4px;
+}
+.mode-workbench.learning-dock.daily-workbench .daily-stage-navigation {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.mode-workbench.learning-dock.daily-workbench .daily-stage-navigation ol {
+  margin-block: 4px 8px;
+}
+.mode-workbench.learning-dock.daily-workbench .daily-stage h3 {
+  margin-block: 0 4px;
+}
+.mode-workbench.learning-dock.daily-workbench .daily-stage form > div {
+  display: flex;
+  flex-direction: column;
+}
+.mode-workbench.learning-dock.daily-workbench
+  .daily-stage
+  .expedition-comparison {
+  order: 1;
+}
+@media (max-width: 639px) {
+  .mode-workbench.learning-dock.quiz-workbench:is(
+      [data-quiz-status="question"],
+      [data-quiz-status="feedback"],
+      [data-quiz-status="paused"]
+    ),
+  .mode-workbench.learning-dock.daily-workbench:is(
+      [data-daily-phase="answering"],
+      [data-daily-phase="feedback"]
+    ) {
+    --workbench-max-height: min(44dvh, 380px);
+  }
+  .mode-workbench.learning-dock.compact-workbench .quiz-hud {
+    gap: 12px;
+  }
+  .mode-workbench.learning-dock.compact-workbench .quiz-hud > .quiz-hud-mode {
+    display: none;
+  }
+  /* Long country names must fit two lines so all four answers stay in view. */
+  .mode-workbench.learning-dock.quiz-workbench .quiz-choice,
+  .mode-workbench.learning-dock.daily-workbench .quiz-choice {
+    gap: 6px;
+    padding: 4px 6px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .mode-workbench.learning-dock.quiz-workbench .quiz-choice-index {
+    display: none;
+  }
+  .mode-workbench.learning-dock.daily-workbench .daily-stage h3 {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .mode-workbench.learning-dock.daily-workbench
+    .quiz-choices:has(> .quiz-choice:nth-of-type(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* The heading stays available to assistive technology. */
+  .mode-workbench.learning-dock.quiz-workbench:has(.quiz-hud)
+    .learning-dock-title
+    h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .mode-workbench.learning-dock.compact-workbench .quiz-hud {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  .mode-workbench.learning-dock.compact-workbench .quiz-hud > .quiz-hud-mode {
+    display: none;
+  }
+  .mode-workbench.learning-dock.quiz-workbench:is(
+      [data-quiz-status="question"],
+      [data-quiz-status="feedback"],
+      [data-quiz-status="paused"]
+    ),
+  .mode-workbench.learning-dock.daily-workbench:is(
+      [data-daily-phase="answering"],
+      [data-daily-phase="feedback"]
+    ) {
+    --workbench-max-height: min(40dvh, calc(55dvh - 100px));
   }
 }
