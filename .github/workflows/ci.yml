@@ -114,9 +114,11 @@ jobs:
 
   deploy-preview:
     name: Deploy Vercel preview
+    # Dependabot runs cannot read the Vercel secrets, so they skip the preview.
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
       vars.VERCEL_DEPLOYMENTS_ENABLED == 'true'
     needs: [quality, browser-smoke]
     runs-on: ubuntu-latest
