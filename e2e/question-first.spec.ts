@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { getCountryById } from "../src/lib/countries/country-catalog";
 import { generateDailyChallenge } from "../src/lib/daily/challenge";
-import { narrowQuizSetup } from "./quiz-setup";
+import { narrowQuizSetup, quizSetupReady } from "./quiz-setup";
 
 const sizes = [
   { width: 390, height: 664 },
@@ -45,7 +45,7 @@ for (const size of sizes) {
         name: "Start quiz",
         exact: true,
       });
-      await expect(start).toBeVisible();
+      await quizSetupReady(page);
       if (narrowQuizSetup(page))
         await page
           .getByLabel("Quiz format", { exact: true })

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { narrowQuizSetup, openQuizOptions } from "./quiz-setup";
+import { narrowQuizSetup, openQuizOptions, quizSetupReady } from "./quiz-setup";
 
 test("desktop navigation releases empty rail space so quiz controls remain clickable", async ({
   page,
@@ -38,9 +38,7 @@ async function setup(page: Page, mode: string, difficulty = "easy") {
     "facts-guess": "Country facts",
   };
   // Streamed markup exists while hidden, so wait for a control people can see.
-  await expect(
-    page.getByRole("button", { name: "Start quiz", exact: true }),
-  ).toBeVisible();
+  await quizSetupReady(page);
   if (narrowQuizSetup(page)) {
     await page.getByLabel("Quiz format", { exact: true }).selectOption(mode);
     await page
@@ -228,9 +226,9 @@ test("no-WebGL fallback, deadline feedback and stop confirmation work at 320px",
   await page.clock.fastForward(45_000);
   await expect(page.getByText("Time’s up", { exact: true })).toBeVisible();
   await page.clock.fastForward(5_000);
-  await expect(
-    page.locator(".quiz-workbench .workbench-header-status"),
-  ).toHaveText("1/5");
+  await expect(page.locator(".quiz-workbench .quiz-hud-count")).toHaveText(
+    "Question 1/5",
+  );
   await noBlockingAxe(page);
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.locator(".quiz-workbench")).toHaveAttribute(
